@@ -167,15 +167,20 @@ pub struct RustokeApp {
     _audio: AudioHost,
     fullscreen: bool,
     add: AddSongState,
+    model_input: String,
+    model_error: Option<String>,
 }
 
 impl RustokeApp {
     pub fn new(shared: Arc<Shared>, audio: AudioHost) -> Self {
+        let model_input = shared.demucs_model();
         Self {
             shared,
             _audio: audio,
             fullscreen: false,
             add: AddSongState::new(),
+            model_input,
+            model_error: None,
         }
     }
 
@@ -551,7 +556,15 @@ impl eframe::App for RustokeApp {
                     .inner_margin(Margin::same(14)),
             )
             .show(ui, |ui| {
-                sidebar(ui, &self.shared, &dto, &queue, &failed);
+                sidebar(
+                    ui,
+                    &self.shared,
+                    &dto,
+                    &queue,
+                    &failed,
+                    &mut self.model_input,
+                    &mut self.model_error,
+                );
             });
 
         egui::CentralPanel::default()
@@ -646,12 +659,116 @@ fn card_frame() -> egui::Frame {
         .stroke(Stroke::new(1.0, BORDER))
 }
 
+/// Preset Demucs models (name, Thai description).
+const DEMUCS_PRESETS: &[(&str, &str)] = &[
+    ("htdemucs", "ค่าเริ่มต้น — สมดุลคุณภาพและความเร็ว"),
+    ("htdemucs_ft", "คุณภาพสูงสุด — ช้ากว่าค่าเริ่มต้นประมาณ 4 เท่า"),
+    ("htdemucs_6s", "แยก 6 stems (ร้อง/เบส/กลอง/เปียโน/กีตาร์/อื่น ๆ)"),
+    ("mdx_extra_q", "quantized — เบาและเร็วขึ้น คุณภาพต่ำกว่า htdemucs"),
+    ("mdx_q", "quantized เล็กที่สุด — เร็วและเบาที่สุด"),
+    ("mdx_extra", "MDX extra — คุณภาพสูงกว่าแบบ quantized แต่ช้ากว่า"),
+    ("hdemucs_mmi", "รุ่นก่อนหน้า — เร็วกว่าแต่คุณภาพต่ำกว่า htdemucs"),
+];
+
+fn demucs_model_card(
+    ui: &mut egui::Ui,
+    shared: &Arc<Shared>,
+    model_input: &mut String,
+    error: &mut Option<String>,
+) {
+    let current = shared.demucs_model();
+    card_frame().show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("🎚").size(15.0));
+            ui.label(RichText::new("โมเดลแยกเสียง").font(bold(15.0)).color(TEXT));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                badge(ui, &current, CYAN, alpha(CYAN, 28));
+            });
+        });
+        ui.add_space(4.0);
+
+        let mut chosen: Option<String> = None;
+        egui::ComboBox::from_id_salt("demucs_model_preset")
+            .selected_text(RichText::new(&current).size(13.0).color(TEXT))
+            .width(ui.available_width())
+            .show_ui(ui, |ui| {
+                for (name, desc) in DEMUCS_PRESETS {
+                    let selected = current == *name;
+                    if ui
+                        .selectable_label(selected, *name)
+                        .on_hover_text(*desc)
+                        .clicked()
+                        && !selected
+                    {
+                        chosen = Some((*name).to_string());
+                    }
+                }
+            });
+
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let edit_w = (ui.available_width() - 66.0).max(120.0);
+            let resp = ui.add(
+                egui::TextEdit::singleline(model_input)
+                    .hint_text("หรือพิมพ์ชื่อโมเดลเอง")
+                    .desired_width(edit_w)
+                    .margin(Margin::symmetric(8, 6)),
+            );
+            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let apply_btn = egui::Button::new(RichText::new("ใช้").font(bold(13.0)).color(WHITE))
+                .fill(alpha(CYAN, 110))
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(56.0, 30.0));
+            if ui
+                .add(apply_btn)
+                .on_hover_text("ใช้โมเดลนี้กับเพลงถัดไป")
+                .clicked()
+                || enter
+            {
+                chosen = Some(model_input.trim().to_string());
+            }
+        });
+
+        let desc = DEMUCS_PRESETS
+            .iter()
+            .find(|(name, _)| *name == current)
+            .map(|(_, desc)| *desc)
+            .unwrap_or("โมเดลกำหนดเอง");
+        ui.label(RichText::new(desc).size(11.0).color(MUTED));
+        ui.add(
+            egui::Label::new(
+                RichText::new(
+                    "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
+                )
+                .size(10.5)
+                .color(DIM),
+            )
+            .wrap(),
+        );
+        if let Some(err) = error.as_ref() {
+            ui.label(RichText::new(format!("⚠ {err}")).size(11.0).color(RED));
+        }
+
+        if let Some(name) = chosen {
+            match shared.set_demucs_model(&name) {
+                Ok(saved) => {
+                    *model_input = saved;
+                    *error = None;
+                }
+                Err(e) => *error = Some(e),
+            }
+        }
+    });
+}
+
 fn sidebar(
     ui: &mut egui::Ui,
     shared: &Arc<Shared>,
     dto: &StateDto,
     queue: &[GuiQueueItem],
     failed: &[GuiQueueItem],
+    model_input: &mut String,
+    model_error: &mut Option<String>,
 ) {
     let tunnel_url = dto.server.tunnel_url.clone();
     let tunnel_failed = dto.server.tunnel_error.is_some()
@@ -711,6 +828,8 @@ fn sidebar(
         }
     });
 
+    ui.add_space(10.0);
+    demucs_model_card(ui, shared, model_input, model_error);
     ui.add_space(10.0);
 
     // Queue card fills the remaining sidebar height.

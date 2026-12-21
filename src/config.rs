@@ -1,4 +1,6 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_PORT: u16 = 8787;
 pub const DEFAULT_QUEUE_LIMIT: usize = 3;
@@ -36,6 +38,72 @@ impl Default for Config {
     }
 }
 
+#[derive(Default, Debug, Serialize, Deserialize)]
+struct SavedSettings {
+    #[serde(default)]
+    demucs_model: Option<String>,
+}
+
+pub fn saved_settings_path() -> PathBuf {
+    crate::installer::app_data_dir().join("settings.json")
+}
+
+/// Trim and validate a Demucs model name typed by the user.
+pub fn validate_demucs_model(raw: &str) -> Result<String, String> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err("กรุณาเลือกหรือพิมพ์ชื่อโมเดล Demucs".to_string());
+    }
+    if name.chars().count() > 80 {
+        return Err("ชื่อโมเดลยาวเกินไป (สูงสุด 80 ตัวอักษร)".to_string());
+    }
+    if name.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("ชื่อโมเดลต้องไม่มีช่องว่างหรืออักขระควบคุม".to_string());
+    }
+    Ok(name.to_string())
+}
+
+/// Load the model saved from the desktop GUI, if any.
+pub fn load_saved_demucs_model() -> Option<String> {
+    load_demucs_model_from(&saved_settings_path())
+}
+
+fn load_demucs_model_from(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let settings: SavedSettings = serde_json::from_str(&text).ok()?;
+    settings
+        .demucs_model
+        .as_deref()
+        .and_then(|m| validate_demucs_model(m).ok())
+}
+
+/// Persist the selected model for future launches (keeps any other settings fields).
+pub fn save_demucs_model(raw: &str) -> Result<String, String> {
+    save_demucs_model_to(&saved_settings_path(), raw)
+}
+
+fn save_demucs_model_to(path: &Path, raw: &str) -> Result<String, String> {
+    let model = validate_demucs_model(raw)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
+    }
+    let mut obj = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    obj.insert(
+        "demucs_model".to_string(),
+        serde_json::Value::String(model.clone()),
+    );
+    let json = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
+        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
+    std::fs::write(path, json)
+        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
+    Ok(model)
+}
+
 pub fn help_text() -> &'static str {
     "Rustoke — คาราโอเกะบนเดสก์ท็อป (Rust + egui)
 
@@ -60,6 +128,9 @@ impl Config {
     /// (including `--help`, which the caller should print and exit successfully).
     pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Self, String> {
         let mut cfg = Config::default();
+        if let Some(model) = load_saved_demucs_model() {
+            cfg.demucs_model = model;
+        }
 
         if let Ok(v) = std::env::var("RUSTOKE_PORT") {
             if let Ok(p) = v.trim().parse::<u16>() {
@@ -154,6 +225,23 @@ mod tests {
         let c = Config::parse_args(vec!["rustoke".into(), "--port=7000".into()]).unwrap();
         assert_eq!(c.port, 7000);
         assert!(c.cache_root.ends_with("p7000/cache"));
+    }
+
+    #[test]
+    fn validate_model_names() {
+        assert_eq!(validate_demucs_model(" htdemucs ").unwrap(), "htdemucs");
+        assert!(validate_demucs_model("").is_err());
+        assert!(validate_demucs_model("ht demucs").is_err());
+    }
+
+    #[test]
+    fn saved_model_roundtrip() {
+        let path = std::env::temp_dir()
+            .join(format!("rustoke-settings-test-{}.json", uuid::Uuid::new_v4()));
+        assert_eq!(load_demucs_model_from(&path), None);
+        assert_eq!(save_demucs_model_to(&path, " mdx_extra_q ").unwrap(), "mdx_extra_q");
+        assert_eq!(load_demucs_model_from(&path).as_deref(), Some("mdx_extra_q"));
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

@@ -72,6 +72,8 @@ struct SearchCacheEntry {
 
 pub struct Shared {
     pub config: Config,
+    /// Currently active Demucs model (changeable from the desktop GUI at runtime).
+    pub demucs_model: Mutex<String>,
     pub inner: Mutex<Inner>,
     pub engine: EngineHandle,
     pub http: reqwest::Client,
@@ -110,8 +112,10 @@ impl Shared {
             .connect_timeout(Duration::from_secs(8))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
+        let demucs_model = config.demucs_model.clone();
         Arc::new(Self {
             config,
+            demucs_model: Mutex::new(demucs_model),
             inner: Mutex::new(Inner::new()),
             engine,
             http,
@@ -153,6 +157,18 @@ impl Shared {
 
     pub fn demucs_program(&self) -> String {
         installer::resolve_demucs(&self.config.demucs)
+    }
+
+    /// Demucs model currently used for songs that have not started separating yet.
+    pub fn demucs_model(&self) -> String {
+        self.demucs_model.lock().unwrap().clone()
+    }
+
+    /// Persist a new Demucs model and activate it for the next song immediately.
+    pub fn set_demucs_model(&self, name: &str) -> Result<String, String> {
+        let saved = crate::config::save_demucs_model(name)?;
+        *self.demucs_model.lock().unwrap() = saved.clone();
+        Ok(saved)
     }
 
     pub fn cloudflared_program(&self) -> String {
@@ -775,13 +791,17 @@ async fn run_pipeline(
     }
 
     // 2) Separate vocals / instrumental with Demucs.
+    // Read the model at separation time so a GUI change applies to queued songs
+    // that have not begun separating yet (a song already separating keeps its model).
+    let mut demucs_cfg = cfg.clone();
+    demucs_cfg.demucs_model = shared.demucs_model();
     update_song(shared, song_id, |s| s.status = SongStatus::Separating);
     let (instrumental, vocals) = {
         let permit = tokio::select! {
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.demucs_sem.acquire() => p.map_err(|_| "ระบบแยกเสียงหยุดทำงาน".to_string())?,
         };
-        let res = media::separate_vocals(cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
+        let res = media::separate_vocals(&demucs_cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
             .await
             .map_err(|e| e.message("Demucs"));
         drop(permit);
