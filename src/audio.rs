@@ -965,6 +965,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pcm_f32le_stereo_parsing() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&0.25f32.to_le_bytes());
+        bytes.extend_from_slice(&(-0.5f32).to_le_bytes());
+        bytes.extend_from_slice(&1.0f32.to_le_bytes());
+        bytes.extend_from_slice(&0.0f32.to_le_bytes());
+        bytes.extend_from_slice(&[0u8; 3]); // trailing partial sample ignored
+        let frames = parse_pcm_f32le_stereo(&bytes);
+        assert_eq!(frames, vec![[0.25, -0.5], [1.0, 0.0]]);
+    }
+
+    #[test]
     fn cloudflare_url_parsing() {
         let line = "2026-01-01T00:00:00Z INF |  https://funny-name-1234.trycloudflare.com  |";
         assert_eq!(

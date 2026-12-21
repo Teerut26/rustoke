@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "src/audio.rs": {
-    "mtime": 1797882006.7953124,
-    "seen": 1797882077.3566332,
-    "ast_hash": "9ab46d31620283253b35707c01ea6826",
+    "mtime": 1797882627.5655367,
+    "seen": 1797882720.3268962,
+    "ast_hash": "1e8a8589d84eb63e6dce7999f200c39d",
     "semantic_hash": ""
   },
   "src/config.rs": {
@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "src/gui.rs": {
-    "mtime": 1797882056.15222,
-    "seen": 1797882077.3566349,
-    "ast_hash": "482c729cd09d0c232cc963c778f62078",
+    "mtime": 1797882627.5652447,
+    "seen": 1797882720.326899,
+    "ast_hash": "a61b072ace4126606b4236280fb0504c",
     "semantic_hash": ""
   },
   "src/lyrics.rs": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "src/main.rs": {
-    "mtime": 1797872714.8407636,
-    "seen": 1797873084.238235,
-    "ast_hash": "28c6c1684eafaae4c1fff7172bf05d03",
+    "mtime": 1797882537.7841206,
+    "seen": 1797882720.326901,
+    "ast_hash": "f2a14c38282e6c001a2f7c625b0e2497",
     "semantic_hash": ""
   },
   "src/media.rs": {
@@ -42,21 +42,21 @@
     "semantic_hash": ""
   },
   "src/model.rs": {
-    "mtime": 1797882006.7999318,
-    "seen": 1797882077.35664,
-    "ast_hash": "ae989e6454649b7e32fe31c617ba227b",
+    "mtime": 1797882627.5654447,
+    "seen": 1797882720.326903,
+    "ast_hash": "4ab02d8d48e06923240aefa7f084fb43",
     "semantic_hash": ""
   },
   "src/server.rs": {
-    "mtime": 1797882006.8003726,
-    "seen": 1797882077.356641,
-    "ast_hash": "ddbf1a2b39b646b33a53d7bd99c1945c",
+    "mtime": 1797882533.325527,
+    "seen": 1797882720.326904,
+    "ast_hash": "ad1261d9d38aa893164ede5ae6581337",
     "semantic_hash": ""
   },
   "src/state.rs": {
-    "mtime": 1797882006.8012874,
-    "seen": 1797882077.356642,
-    "ast_hash": "b514c346d22d12647421c3ca6544018c",
+    "mtime": 1797882627.565447,
+    "seen": 1797882720.326905,
+    "ast_hash": "9622111486ec0d101f68e83834713a0f",
     "semantic_hash": ""
   },
   "src/tunnel.rs": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797878991.0381844,
-    "seen": 1797879021.865848,
-    "ast_hash": "479afd8e9a113d06d8f23987b7159151",
+    "mtime": 1797882659.5183434,
+    "seen": 1797882720.326911,
+    "ast_hash": "d33ce604d86539e344e99be176fa14f7",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "web/index.html": {
-    "mtime": 1797878350.4830387,
-    "seen": 1797878392.70896,
-    "ast_hash": "68e4fd4edbac9fb3458fbdb7bffafbf6",
+    "mtime": 1797882608.046125,
+    "seen": 1797882720.326913,
+    "ast_hash": "e781bb72c280824cd1813e57a308ab1d",
     "semantic_hash": ""
   },
   "push-tag.sh": {
@@ -108,9 +108,15 @@
     "semantic_hash": ""
   },
   "src/youtube.rs": {
-    "mtime": 1797882006.802767,
-    "seen": 1797882077.3566442,
-    "ast_hash": "6273c703f078f2e159b4c41ef7979f81",
+    "mtime": 1797882461.8363929,
+    "seen": 1797882720.3269079,
+    "ast_hash": "0833697275a619e7320bc5909b4ae461",
+    "semantic_hash": ""
+  },
+  "src/video.rs": {
+    "mtime": 1797882705.565519,
+    "seen": 1797882720.326907,
+    "ast_hash": "de35e3ae0c79496fe81f0255263210e6",
     "semantic_hash": ""
   }
 }

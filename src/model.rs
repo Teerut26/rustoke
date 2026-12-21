@@ -151,3 +151,39 @@ pub struct SearchResult {
     pub artist: String,
     pub duration_secs: Option<f64>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn play_mode_parse_aliases() {
+        assert_eq!(PlayMode::parse(None).unwrap(), PlayMode::Karaoke);
+        assert_eq!(PlayMode::parse(Some("")).unwrap(), PlayMode::Karaoke);
+        assert_eq!(PlayMode::parse(Some("karaoke")).unwrap(), PlayMode::Karaoke);
+        assert_eq!(PlayMode::parse(Some("1")).unwrap(), PlayMode::Karaoke);
+        assert_eq!(PlayMode::parse(Some("video")).unwrap(), PlayMode::Video);
+        assert_eq!(PlayMode::parse(Some("2")).unwrap(), PlayMode::Video);
+        assert_eq!(
+            PlayMode::parse(Some("video_karaoke")).unwrap(),
+            PlayMode::VideoKaraoke
+        );
+        assert_eq!(
+            PlayMode::parse(Some("video-karaoke")).unwrap(),
+            PlayMode::VideoKaraoke
+        );
+        assert_eq!(PlayMode::parse(Some("3")).unwrap(), PlayMode::VideoKaraoke);
+        assert!(PlayMode::parse(Some("unknown")).is_err());
+    }
+
+    #[test]
+    fn play_mode_properties() {
+        assert!(!PlayMode::Karaoke.is_video());
+        assert!(PlayMode::Video.is_video());
+        assert!(PlayMode::VideoKaraoke.is_video());
+        assert!(PlayMode::Karaoke.cuts_vocals());
+        assert!(!PlayMode::Video.cuts_vocals());
+        assert!(PlayMode::VideoKaraoke.cuts_vocals());
+        assert_eq!(PlayMode::VideoKaraoke.key(), "video_karaoke");
+    }
+}

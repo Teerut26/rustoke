@@ -2012,7 +2012,7 @@ fn effects_panel(
     });
 
     ui.add_space(8.0);
-    if current_mode == Some(PlayMode::Video) {
+    if current_mode.is_some_and(|m| !m.cuts_vocals()) {
         ui.label(
             RichText::new("โหมดวิดีโอ (ไม่ตัดเสียง): เล่นเสียงต้นฉบับจากวิดีโอ")
                 .size(11.5)

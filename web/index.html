@@ -66,6 +66,20 @@
   .step { display: none; }
   .pill { margin-left: auto; color: var(--dim); font-size: 11.5px; font-weight: 600; }
   .search-row { display: flex; gap: 8px; }
+  .mode-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .mode-opt { position: relative; display: inline-flex; align-items: center; }
+  .mode-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .mode-opt span {
+    display: inline-block; padding: 6px 11px;
+    border: 1px solid var(--card-border); border-radius: 999px;
+    color: var(--muted); font-size: 12px; cursor: pointer; user-select: none;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .mode-opt input:checked + span {
+    background: var(--accent); color: var(--accent-ink);
+    border-color: transparent; font-weight: 700;
+  }
+  .mode-hint { margin-top: 6px; }
   #queryInput {
     flex: 1; min-width: 0; height: 46px; padding: 0 14px;
     background: var(--surface); color: var(--text);
@@ -268,6 +282,12 @@
                placeholder="ค้นหาชื่อเพลง หรือวางลิงก์ YouTube" maxlength="300" aria-label="ค้นหาชื่อเพลงหรือลิงก์ YouTube">
         <button id="submitBtn" class="btn primary" type="submit">ค้นหา</button>
       </form>
+      <div class="mode-row" role="radiogroup" aria-label="โหมดการเล่น">
+        <label class="mode-opt"><input type="radio" name="playMode" value="karaoke" checked><span>คาราโอเกะ</span></label>
+        <label class="mode-opt"><input type="radio" name="playMode" value="video"><span>วิดีโอ</span></label>
+        <label class="mode-opt"><input type="radio" name="playMode" value="video_karaoke"><span>วิดีโอ + ตัดเสียงร้อง</span></label>
+      </div>
+      <div id="modeHint" class="hint mode-hint">โหมดคาราโอเกะ: ตัดเสียงร้อง + แสดงเนื้อเพลง</div>
       <div id="hintLine" class="hint">เพิ่มได้อีก <b id="quotaText">–</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน</div>
       <div id="searchStatus" class="status-line hidden"></div>
       <div id="results" class="results"></div>
@@ -344,7 +364,21 @@
     searching: false,
     adding: false,
     toastTimer: null,
-    offline: false
+    offline: false,
+    mode: 'karaoke',
+    lastQuery: ''
+  };
+
+  var MODE_LABELS = {
+    karaoke: 'คาราโอเกะ',
+    video: 'วิดีโอ',
+    video_karaoke: 'วิดีโอ · ตัดเสียง'
+  };
+
+  var MODE_HINTS = {
+    karaoke: 'โหมดคาราโอเกะ: ตัดเสียงร้อง + แสดงเนื้อเพลง',
+    video: 'โหมดวิดีโอ: ค้นหาแบบเติมคำว่า “karaoke” ต่อท้ายอัตโนมัติ แล้วสตรีมวิดีโอ (ไม่ตัดเสียง ไม่มีเนื้อเพลง)',
+    video_karaoke: 'โหมดวิดีโอ + ตัดเสียงร้อง: ค้นหาแบบเติมคำว่า “karaoke” ต่อท้าย แล้วสตรีมวิดีโอพร้อมเสียงดนตรีที่ตัดเสียงร้อง'
   };
 
   var STATUS = {
@@ -491,6 +525,9 @@
     sub.appendChild(el('span', 'dot', '•'));
     sub.appendChild(el('span', '', 'เพิ่มโดย ' + (np.owner_name || 'ไม่ทราบชื่อ')));
     if (np.is_mine) sub.appendChild(el('span', 'badge mine', 'ของฉัน'));
+    if (np.mode && np.mode !== 'karaoke') {
+      sub.appendChild(el('span', 'badge', MODE_LABELS[np.mode] || np.mode));
+    }
     top.appendChild(sub);
     var badge = el('span', 'badge ' + (np.paused ? 'warn' : 'live'), np.paused ? 'หยุดชั่วคราว' : 'กำลังเล่น');
     if (np.duration_secs) top.appendChild(el('div', 'now-duration', 'ความยาว ' + fmtTime(np.duration_secs)));
@@ -516,6 +553,10 @@
       meta.appendChild(el('span', '', item.artist || 'YouTube'));
       meta.appendChild(el('span', 'dot', '•'));
       meta.appendChild(el('span', '', 'เพิ่มโดย ' + (item.owner_name || 'ไม่ทราบชื่อ')));
+      if (item.mode && item.mode !== 'karaoke') {
+        meta.appendChild(el('span', 'dot', '•'));
+        meta.appendChild(el('span', '', MODE_LABELS[item.mode] || item.mode));
+      }
       if (item.duration_secs) {
         meta.appendChild(el('span', 'dot', '•'));
         meta.appendChild(el('span', '', fmtTime(item.duration_secs)));
@@ -691,8 +732,14 @@
     updateResultButtons();
   }
 
+  function updateModeHint() {
+    var hint = $('modeHint');
+    if (hint) hint.textContent = MODE_HINTS[state.mode] || '';
+  }
+
   function doSearch(q) {
     state.searching = true;
+    state.lastQuery = q;
     updateSubmitLabel();
     setSearchStatus('กำลังค้นหา YouTube...', '');
     post('/search', { q: q }).then(function (res) {
@@ -725,10 +772,17 @@
       video_id: r.video_id,
       title: r.title,
       artist: r.artist,
-      duration_secs: r.duration_secs
+      duration_secs: r.duration_secs,
+      mode: state.mode,
+      query: state.lastQuery || r.title
     }).then(function () {
       state.addedIds[r.video_id] = true;
-      toast('เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง');
+      var addedMsg = state.mode === 'karaoke'
+        ? 'เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง'
+        : (state.mode === 'video'
+          ? 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: จะค้นหาแบบเติม karaoke แล้วสตรีมวิดีโอ'
+          : 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: กำลังเตรียมเสียงดนตรี');
+      toast(addedMsg);
       return refreshState();
     }).catch(function (e) {
       if (e.message && e.message.indexOf('อยู่ในคิวแล้ว') !== -1) state.addedIds[r.video_id] = true;
@@ -746,8 +800,15 @@
     state.adding = true;
     updateSubmitLabel();
     setSearchStatus('กำลังตรวจสอบลิงก์ YouTube...', '');
-    post('/queue', { client_id: store.cid, name: store.name, url: url }).then(function () {
-      toast('เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง');
+    post('/queue', {
+      client_id: store.cid,
+      name: store.name,
+      url: url,
+      mode: state.mode
+    }).then(function () {
+      toast(state.mode === 'karaoke'
+        ? 'เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง'
+        : 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ');
       $('queryInput').value = '';
       state.results = [];
       renderResults();
@@ -806,6 +867,15 @@
 
   $('queryInput').addEventListener('input', updateSubmitLabel);
 
+  document.querySelectorAll('input[name="playMode"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      if (radio.checked) {
+        state.mode = radio.value;
+        updateModeHint();
+      }
+    });
+  });
+
   $('userChip').addEventListener('click', openNameModal);
   $('nameSave').addEventListener('click', saveName);
   $('nameCancel').addEventListener('click', closeNameModal);
@@ -850,6 +920,7 @@
   // ---------------- Boot ----------------
   updateUserChip();
   if (!store.name) openNameModal();
+  updateModeHint();
   updateSubmitLabel();
   refreshState();
   setInterval(function () {

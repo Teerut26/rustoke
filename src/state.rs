@@ -1695,4 +1695,13 @@ mod tests {
         ]);
         assert!(pick_candidate(&inner).is_none());
     }
+
+    #[test]
+    fn karaoke_query_appends_suffix_once() {
+        assert_eq!(Shared::karaoke_query("เพลงรัก"), "เพลงรัก karaoke");
+        assert_eq!(Shared::karaoke_query("  รัก  "), "รัก karaoke");
+        assert_eq!(Shared::karaoke_query("karaoke รัก"), "karaoke รัก");
+        assert_eq!(Shared::karaoke_query("KARAOKE"), "KARAOKE");
+        assert_eq!(Shared::karaoke_query(""), "karaoke");
+    }
 }

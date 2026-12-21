@@ -143,14 +143,6 @@ impl VideoPlayer {
     pub fn error(&self) -> Option<String> {
         self.shared.lock().unwrap().error.clone()
     }
-
-    pub fn is_active(&self) -> bool {
-        self.shared.lock().unwrap().active
-    }
-
-    pub fn current_seq(&self) -> u64 {
-        self.shared.lock().unwrap().seq
-    }
 }
 
 fn spawn_decoder(
@@ -263,6 +255,7 @@ fn run(
                 }
                 Err(e) => {
                     if !stop.load(Ordering::SeqCst) {
+                        eprintln!("[video] {e}");
                         shared.lock().unwrap().error = Some(e);
                     }
                     break;
@@ -301,7 +294,10 @@ fn run(
                 // position is far from the end of the track.
                 let remaining = snap.duration_secs - snap.position_secs;
                 if remaining > 1.0 && snap.position_secs > 0.2 {
-                    shared.lock().unwrap().error = read_failed;
+                    if let Some(err) = read_failed {
+                        eprintln!("[video] {err}");
+                        shared.lock().unwrap().error = Some(err);
+                    }
                 }
             }
             break;
