@@ -12,7 +12,8 @@ use crate::config::{self, Config, MAX_SONG_DURATION_SECS};
 use crate::installer::{self, InstallDto, InstallState};
 use crate::lyrics;
 use crate::media::{self, Deps};
-use crate::model::{Lyrics, SearchResult, Song, SongStatus};
+use crate::model::{Lyrics, PlayMode, SearchResult, Song, SongStatus};
+use crate::video::VideoPlayer;
 
 const CANCELLED_MSG: &str = "__cancelled__";
 
@@ -91,6 +92,7 @@ pub struct Shared {
     /// Cached signed-in `TVHTML5` innertube-rs client (account fallback).
     pub yt_account_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
     pub tunnel: Mutex<TunnelState>,
+    pub video: VideoPlayer,
     pub tools_changed: Notify,
     pub runtime: std::sync::OnceLock<tokio::runtime::Handle>,
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
@@ -138,6 +140,7 @@ impl Shared {
             yt_client: tokio::sync::Mutex::new(None),
             yt_account_client: tokio::sync::Mutex::new(None),
             tunnel: Mutex::new(tunnel),
+            video: VideoPlayer::new(),
             tools_changed: Notify::new(),
             runtime: std::sync::OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
@@ -269,6 +272,7 @@ impl Shared {
             }
         }
         self.engine.stop();
+        self.video.stop();
     }
 
     /// Remove the ephemeral cache root (all downloaded/separated files).
@@ -342,6 +346,39 @@ impl Shared {
         } else {
             None
         }
+    }
+
+    /// Build the YouTube search query used by the video modes ("<base> karaoke").
+    pub fn karaoke_query(base: &str) -> String {
+        let b = base.trim();
+        if b.is_empty() {
+            "karaoke".to_string()
+        } else if b.to_ascii_lowercase().contains("karaoke") {
+            b.to_string()
+        } else {
+            format!("{b} karaoke")
+        }
+    }
+
+    /// For video modes, resolve the video that will actually be played by
+    /// searching YouTube with "karaoke" appended to the song's search text and
+    /// taking the first result.
+    pub async fn resolve_karaoke_meta(
+        self: &Arc<Self>,
+        meta: &SearchResult,
+        query: Option<&str>,
+    ) -> Result<SearchResult, String> {
+        let base = query
+            .map(str::trim)
+            .filter(|q| !q.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("{} {}", meta.title, meta.artist));
+        let q = Self::karaoke_query(&base);
+        let results = self.search(&q).await?;
+        results
+            .into_iter()
+            .next()
+            .ok_or_else(|| "ไม่พบวิดีโอคาราโอเกะจากผลการค้นหา".to_string())
     }
 
     /// Resolve a pasted YouTube link into metadata.
@@ -506,14 +543,19 @@ impl Shared {
         client_id: &str,
         raw_name: &str,
         meta: SearchResult,
+        mode: PlayMode,
     ) -> Result<Song, String> {
-        self.enqueue_with_limit(client_id, raw_name, meta, true)
+        self.enqueue_with_limit(client_id, raw_name, meta, mode, true)
     }
 
     /// Add a song directly from the desktop app. The host machine is not bound by
     /// the per-person queue limit (other fairness rules still apply).
-    pub fn enqueue_desktop(self: &Arc<Self>, meta: SearchResult) -> Result<Song, String> {
-        self.enqueue_with_limit(DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, meta, false)
+    pub fn enqueue_desktop(
+        self: &Arc<Self>,
+        meta: SearchResult,
+        mode: PlayMode,
+    ) -> Result<Song, String> {
+        self.enqueue_with_limit(DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, meta, mode, false)
     }
 
     fn enqueue_with_limit(
@@ -521,6 +563,7 @@ impl Shared {
         client_id: &str,
         raw_name: &str,
         meta: SearchResult,
+        mode: PlayMode,
         enforce_limit: bool,
     ) -> Result<Song, String> {
         let client_id = client_id.trim();
@@ -622,6 +665,7 @@ impl Shared {
                 owner_id: client_id.to_string(),
                 owner_name: name,
                 added_seq,
+                mode,
                 status: SongStatus::Queued,
                 workdir,
                 instrumental_path: None,
@@ -678,6 +722,7 @@ impl Shared {
             let current = inner.current.take();
             if current.is_some() {
                 self.engine.stop();
+                self.video.stop();
             }
             current
         };
@@ -695,6 +740,7 @@ impl Shared {
                 inner.current = None;
             }
             self.engine.stop();
+            self.video.stop();
             let mut failed = song;
             failed.status = SongStatus::Failed(message);
             failed.instrumental_path = None;
@@ -703,6 +749,68 @@ impl Shared {
         }
         let _ = std::fs::remove_dir_all(workdir);
         self.notify.notify_one();
+    }
+
+    async fn resolve_video_streams_for_song(
+        self: &Arc<Self>,
+        video_id: &str,
+    ) -> Result<crate::youtube::VideoStreams, String> {
+        let client = self
+            .youtube_client()
+            .await
+            .map_err(|e| self.decorate_youtube_error(e))?;
+        match crate::youtube::resolve_video_streams(&client, video_id).await {
+            Ok(streams) => Ok(streams),
+            Err(primary) => {
+                if self.youtube_is_logged_in() && crate::youtube::is_login_error(&primary) {
+                    if let Ok(acct) = self.youtube_account_client().await {
+                        if let Ok(streams) =
+                            crate::youtube::resolve_video_streams(&acct, video_id).await
+                        {
+                            return Ok(streams);
+                        }
+                    }
+                }
+                Err(self.decorate_youtube_error(primary))
+            }
+        }
+    }
+
+    /// Decode the remote audio stream directly to stereo PCM in memory (no file
+    /// is written to disk). Used by the video mode that keeps original vocals.
+    async fn decode_stream_audio(&self, url: &str) -> Result<Vec<[f32; 2]>, String> {
+        let rate = self.engine.output_rate().max(8000);
+        let args: Vec<String> = vec![
+            "-hide_banner".into(),
+            "-loglevel".into(),
+            "error".into(),
+            "-user_agent".into(),
+            "Mozilla/5.0".into(),
+            "-i".into(),
+            url.to_string(),
+            "-vn".into(),
+            "-f".into(),
+            "f32le".into(),
+            "-ac".into(),
+            "2".into(),
+            "-ar".into(),
+            rate.to_string(),
+            "pipe:1".into(),
+        ];
+        let cancel = CancellationToken::new();
+        let out = crate::media::run_command(
+            &self.config.ffmpeg,
+            &args,
+            Duration::from_secs(1800),
+            &cancel,
+        )
+        .await
+        .map_err(|e| e.message("ffmpeg (สตรีมเสียงวิดีโอ)"))?;
+        let pcm = crate::audio::parse_pcm_f32le_stereo(&out.stdout);
+        if pcm.is_empty() {
+            return Err("ไม่ได้รับข้อมูลเสียงจากวิดีโอ".to_string());
+        }
+        Ok(pcm)
     }
 
     /// One scheduler pass: finish current if ended; start the next ready song in
@@ -729,22 +837,68 @@ impl Shared {
             song
         };
 
-        let (Some(instrumental), Some(vocals)) = (
-            next.instrumental_path.clone(),
-            next.vocal_path.clone(),
-        ) else {
-            self.load_failed(next, "ไม่พบไฟล์เสียงที่แยกไว้".to_string());
-            return;
+        // Video modes need fresh direct stream URLs (they expire over time).
+        let video_streams = if next.mode.is_video() {
+            match self.resolve_video_streams_for_song(&next.video_id).await {
+                Ok(streams) => Some(streams),
+                Err(e) => {
+                    self.load_failed(next, format!("ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ: {e}"));
+                    return;
+                }
+            }
+        } else {
+            None
         };
 
-        let engine = self.engine.clone();
-        let result = tokio::task::spawn_blocking(move || {
-            engine.load_wavs(&instrumental, &vocals)
-        })
-        .await;
+        let load_result: Result<f64, String> = if next.mode == PlayMode::Video {
+            let streams = video_streams.as_ref().unwrap();
+            match self.decode_stream_audio(&streams.audio_url).await {
+                Ok(pcm) => {
+                    let engine = self.engine.clone();
+                    match tokio::task::spawn_blocking(move || {
+                        engine.load_pcm(pcm, Vec::new(), 1.0)
+                    })
+                    .await
+                    {
+                        Ok(result) => result,
+                        Err(join_err) => {
+                            Err(format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}"))
+                        }
+                    }
+                }
+                Err(e) => Err(e),
+            }
+        } else {
+            let (Some(instrumental), Some(vocals)) = (
+                next.instrumental_path.clone(),
+                next.vocal_path.clone(),
+            ) else {
+                self.load_failed(next, "ไม่พบไฟล์เสียงที่แยกไว้".to_string());
+                return;
+            };
 
-        match result {
-            Ok(Ok(_duration)) => {
+            let engine = self.engine.clone();
+            match tokio::task::spawn_blocking(move || {
+                engine.load_wavs(&instrumental, &vocals)
+            })
+            .await
+            {
+                Ok(result) => result,
+                Err(join_err) => Err(format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}")),
+            }
+        };
+
+        match load_result {
+            Ok(_duration) => {
+                if let Some(streams) = video_streams {
+                    self.video.start(
+                        self.config.ffmpeg.clone(),
+                        streams.video_url,
+                        self.engine.clone(),
+                    );
+                } else {
+                    self.video.stop();
+                }
                 {
                     let mut inner = self.inner.lock().unwrap();
                     inner.play_seq += 1;
@@ -754,17 +908,22 @@ impl Shared {
                         .insert(next.owner_id.clone(), seq);
                 }
                 eprintln!(
-                    "[play] ▶ เริ่มเล่น \"{}\" — {} (เพิ่มโดย {})",
-                    next.title, next.artist, next.owner_name
+                    "[play] ▶ เริ่มเล่น \"{}\" — {} (เพิ่มโดย {} · โหมด {})",
+                    next.title,
+                    next.artist,
+                    next.owner_name,
+                    next.mode.short_label()
                 );
                 self.engine.play();
                 self.notify.notify_one();
             }
-            Ok(Err(e)) => {
-                self.load_failed(next, format!("โหลดไฟล์เสียงไม่สำเร็จ: {e}"));
-            }
-            Err(join_err) => {
-                self.load_failed(next, format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}"));
+            Err(e) => {
+                let msg = if next.mode == PlayMode::Video {
+                    format!("โหลดเสียงจากสตรีมวิดีโอไม่สำเร็จ: {e}")
+                } else {
+                    format!("โหลดไฟล์เสียงไม่สำเร็จ: {e}")
+                };
+                self.load_failed(next, msg);
             }
         }
     }
@@ -804,6 +963,7 @@ impl Shared {
             artist: c.artist.clone(),
             owner_name: c.owner_name.clone(),
             is_mine: !client_id.is_empty() && c.owner_id == client_id,
+            mode: c.mode.key().to_string(),
             duration_secs: snap.duration_secs.max(0.0),
             paused: snap.paused || !snap.has_track,
         });
@@ -817,6 +977,7 @@ impl Shared {
                     artist: s.artist.clone(),
                     owner_name: s.owner_name.clone(),
                     is_mine: !client_id.is_empty() && s.owner_id == client_id,
+                    mode: s.mode.key().to_string(),
                     status: s.status.key().to_string(),
                     duration_secs: s.duration_secs,
                     progress_pct,
@@ -861,6 +1022,7 @@ pub struct GuiQueueItem {
     pub title: String,
     pub artist: String,
     pub owner_name: String,
+    pub mode: PlayMode,
     pub status: SongStatus,
     pub duration_secs: Option<f64>,
     pub progress_pct: Option<u8>,
@@ -874,6 +1036,7 @@ fn gui_item(s: &Song) -> GuiQueueItem {
         title: s.title.clone(),
         artist: s.artist.clone(),
         owner_name: s.owner_name.clone(),
+        mode: s.mode,
         status: s.status.clone(),
         duration_secs: s.duration_secs,
         progress_pct,
@@ -943,6 +1106,7 @@ struct SongInfo {
     artist: String,
     owner_name: String,
     duration_secs: Option<f64>,
+    mode: PlayMode,
 }
 
 struct Prepared {
@@ -961,6 +1125,7 @@ fn song_info(shared: &Shared, song_id: &str) -> Option<SongInfo> {
         artist: s.artist.clone(),
         owner_name: s.owner_name.clone(),
         duration_secs: s.duration_secs,
+        mode: s.mode,
     })
 }
 
@@ -1030,10 +1195,32 @@ async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: Cancellation
     song_log(
         &song_id,
         format!(
-            "เริ่มเตรียมเพลง \"{}\" — {} (เพิ่มโดย {}) [{}]",
-            info.title, info.artist, info.owner_name, info.url
+            "เริ่มเตรียมเพลง \"{}\" — {} (เพิ่มโดย {}) [{} · โหมด {}]",
+            info.title,
+            info.artist,
+            info.owner_name,
+            info.url,
+            info.mode.short_label()
         ),
     );
+    if info.mode == PlayMode::Video {
+        // Video mode without vocal removal streams directly from YouTube:
+        // nothing to download or separate before it can play.
+        update_song(&shared, &song_id, |s| {
+            s.status = SongStatus::Ready;
+            s.progress_pct = None;
+            s.prep_started = None;
+        });
+        let mut inner = shared.inner.lock().unwrap();
+        inner.jobs.remove(&song_id);
+        drop(inner);
+        song_log(
+            &song_id,
+            "โหมดวิดีโอ (ไม่ตัดเสียง): ไม่ต้องดาวน์โหลด/แยกเสียง — พร้อมเล่นทันที",
+        );
+        shared.notify.notify_one();
+        return;
+    }
     let cfg = shared.config.clone();
     let result = run_pipeline(&shared, &cfg, &song_id, &info, &cancel).await;
 
@@ -1223,27 +1410,35 @@ async fn run_pipeline(
         return Err(CANCELLED_MSG.to_string());
     }
 
-    // 3) Synced lyrics from LRCLIB (non-fatal).
-    update_song(shared, song_id, |s| {
-        s.status = SongStatus::FetchingLyrics;
-        s.progress_pct = None;
-    });
-    song_log(song_id, "ขั้นที่ 3/3 โหลดเนื้อเพลง (LRCLIB)…");
-    let lyrics_started = Instant::now();
+    // 3) Synced lyrics from LRCLIB (non-fatal). Video modes never show lyrics.
+    let lyrics = if info.mode == PlayMode::VideoKaraoke {
+        song_log(song_id, "โหมดวิดีโอ (ตัดเสียงร้อง): ข้ามการโหลดเนื้อเพลง");
+        Lyrics::default()
+    } else {
+        update_song(shared, song_id, |s| {
+            s.status = SongStatus::FetchingLyrics;
+            s.progress_pct = None;
+        });
+        song_log(song_id, "ขั้นที่ 3/3 โหลดเนื้อเพลง (LRCLIB)…");
+        let lyrics_started = Instant::now();
+        let duration_secs = media::wav_duration_secs(&instrumental).or(info.duration_secs);
+        let lyrics =
+            lyrics::fetch_lyrics(&shared.http, &info.title, &info.artist, duration_secs).await;
+        song_log(
+            song_id,
+            format!(
+                "✓ เนื้อเพลง synced={} lines, plain={} ({})",
+                lyrics.synced.len(),
+                lyrics.plain.is_some(),
+                fmt_dur(lyrics_started.elapsed())
+            ),
+        );
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_MSG.to_string());
+        }
+        lyrics
+    };
     let duration_secs = media::wav_duration_secs(&instrumental).or(info.duration_secs);
-    let lyrics = lyrics::fetch_lyrics(&shared.http, &info.title, &info.artist, duration_secs).await;
-    song_log(
-        song_id,
-        format!(
-            "✓ เนื้อเพลง synced={} lines, plain={} ({})",
-            lyrics.synced.len(),
-            lyrics.plain.is_some(),
-            fmt_dur(lyrics_started.elapsed())
-        ),
-    );
-    if cancel.is_cancelled() {
-        return Err(CANCELLED_MSG.to_string());
-    }
 
     Ok(Prepared {
         instrumental,
@@ -1353,6 +1548,7 @@ pub struct NowPlayingDto {
     pub artist: String,
     pub owner_name: String,
     pub is_mine: bool,
+    pub mode: String,
     pub duration_secs: f64,
     pub paused: bool,
 }
@@ -1364,6 +1560,7 @@ pub struct QueueItemDto {
     pub artist: String,
     pub owner_name: String,
     pub is_mine: bool,
+    pub mode: String,
     pub status: String,
     pub duration_secs: Option<f64>,
     pub progress_pct: Option<u8>,
@@ -1421,6 +1618,7 @@ mod tests {
             owner_id: owner.into(),
             owner_name: owner.into(),
             added_seq: seq,
+            mode: PlayMode::Karaoke,
             status,
             workdir: std::env::temp_dir().join(format!("rustoke-test-{seq}")),
             instrumental_path: None,

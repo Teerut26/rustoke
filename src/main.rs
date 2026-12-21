@@ -11,6 +11,7 @@ mod model;
 mod server;
 mod state;
 mod tunnel;
+mod video;
 mod youtube;
 mod youtube_auth;
 

@@ -807,59 +807,15 @@
       "source_location": ""
     },
     {
-      "id": "src_model",
-      "label": "model.rs",
+      "id": "src_audio_audiohost_drop",
+      "label": ".drop()",
       "_origin": "ast",
       "community": 1,
       "community_name": "Shared",
       "file_type": "code",
-      "norm_label": "model.rs",
-      "source_file": "src/model.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_model_lyricline",
-      "label": "LyricLine",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "lyricline",
-      "source_file": "src/model.rs",
-      "source_location": "L60"
-    },
-    {
-      "id": "src_model_lyrics",
-      "label": "Lyrics",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "lyrics",
-      "source_file": "src/model.rs",
-      "source_location": "L46"
-    },
-    {
-      "id": "src_model_lyrics_is_empty",
-      "label": ".is_empty()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_empty()",
-      "source_file": "src/model.rs",
-      "source_location": "L54"
-    },
-    {
-      "id": "src_model_rs_instant",
-      "label": "Instant",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "instant",
-      "source_file": "",
-      "source_location": ""
+      "norm_label": ".drop()",
+      "source_file": "src/audio.rs",
+      "source_location": "L597"
     },
     {
       "id": "src_model_rs_option",
@@ -869,39 +825,6 @@
       "community_name": "Shared",
       "file_type": "code",
       "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_pathbuf",
-      "label": "PathBuf",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "pathbuf",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_string",
-      "label": "String",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "string",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "vec",
       "source_file": "",
       "source_location": ""
     },
@@ -926,61 +849,6 @@
       "norm_label": "song",
       "source_file": "src/model.rs",
       "source_location": "L66"
-    },
-    {
-      "id": "src_model_songstatus",
-      "label": "SongStatus",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "songstatus",
-      "source_file": "src/model.rs",
-      "source_location": "L7"
-    },
-    {
-      "id": "src_model_songstatus_error",
-      "label": ".error()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".error()",
-      "source_file": "src/model.rs",
-      "source_location": "L33"
-    },
-    {
-      "id": "src_model_songstatus_is_failed",
-      "label": ".is_failed()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_failed()",
-      "source_file": "src/model.rs",
-      "source_location": "L29"
-    },
-    {
-      "id": "src_model_songstatus_is_ready",
-      "label": ".is_ready()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_ready()",
-      "source_file": "src/model.rs",
-      "source_location": "L40"
-    },
-    {
-      "id": "src_model_songstatus_key",
-      "label": ".key()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".key()",
-      "source_file": "src/model.rs",
-      "source_location": "L18"
     },
     {
       "id": "src_state",
@@ -1013,7 +881,7 @@
       "file_type": "code",
       "norm_label": "dependency_check_task()",
       "source_file": "src/state.rs",
-      "source_location": "L1260"
+      "source_location": "L1270"
     },
     {
       "id": "src_state_depsdto",
@@ -1024,7 +892,7 @@
       "file_type": "code",
       "norm_label": "depsdto",
       "source_file": "src/state.rs",
-      "source_location": "L1390"
+      "source_location": "L1400"
     },
     {
       "id": "src_state_detect_local_ip",
@@ -1035,7 +903,7 @@
       "file_type": "code",
       "norm_label": "detect_local_ip()",
       "source_file": "src/state.rs",
-      "source_location": "L1316"
+      "source_location": "L1326"
     },
     {
       "id": "src_state_director_loop",
@@ -1046,7 +914,7 @@
       "file_type": "code",
       "norm_label": "director_loop()",
       "source_file": "src/state.rs",
-      "source_location": "L1295"
+      "source_location": "L1305"
     },
     {
       "id": "src_state_failed_songs_are_not_in_round_robin_or_picked",
@@ -1057,7 +925,7 @@
       "file_type": "code",
       "norm_label": "failed_songs_are_not_in_round_robin_or_picked()",
       "source_file": "src/state.rs",
-      "source_location": "L1454"
+      "source_location": "L1464"
     },
     {
       "id": "src_state_faileditemdto",
@@ -1068,7 +936,7 @@
       "file_type": "code",
       "norm_label": "faileditemdto",
       "source_file": "src/state.rs",
-      "source_location": "L1364"
+      "source_location": "L1374"
     },
     {
       "id": "src_state_fmt_dur",
@@ -1079,7 +947,7 @@
       "file_type": "code",
       "norm_label": "fmt_dur()",
       "source_file": "src/state.rs",
-      "source_location": "L974"
+      "source_location": "L984"
     },
     {
       "id": "src_state_fmt_size",
@@ -1090,7 +958,7 @@
       "file_type": "code",
       "norm_label": "fmt_size()",
       "source_file": "src/state.rs",
-      "source_location": "L961"
+      "source_location": "L971"
     },
     {
       "id": "src_state_gui_item",
@@ -1101,7 +969,7 @@
       "file_type": "code",
       "norm_label": "gui_item()",
       "source_file": "src/state.rs",
-      "source_location": "L860"
+      "source_location": "L870"
     },
     {
       "id": "src_state_gui_queue_snapshot",
@@ -1112,7 +980,7 @@
       "file_type": "code",
       "norm_label": "gui_queue_snapshot()",
       "source_file": "src/state.rs",
-      "source_location": "L875"
+      "source_location": "L885"
     },
     {
       "id": "src_state_inner",
@@ -1145,7 +1013,7 @@
       "file_type": "code",
       "norm_label": "inner_with()",
       "source_file": "src/state.rs",
-      "source_location": "L1424"
+      "source_location": "L1434"
     },
     {
       "id": "src_state_medto",
@@ -1156,7 +1024,7 @@
       "file_type": "code",
       "norm_label": "medto",
       "source_file": "src/state.rs",
-      "source_location": "L1372"
+      "source_location": "L1382"
     },
     {
       "id": "src_state_nowplayingdto",
@@ -1167,7 +1035,7 @@
       "file_type": "code",
       "norm_label": "nowplayingdto",
       "source_file": "src/state.rs",
-      "source_location": "L1340"
+      "source_location": "L1350"
     },
     {
       "id": "src_state_pick_candidate",
@@ -1178,7 +1046,7 @@
       "file_type": "code",
       "norm_label": "pick_candidate()",
       "source_file": "src/state.rs",
-      "source_location": "L915"
+      "source_location": "L925"
     },
     {
       "id": "src_state_pick_prefers_owner_who_played_longest_ago",
@@ -1189,7 +1057,7 @@
       "file_type": "code",
       "norm_label": "pick_prefers_owner_who_played_longest_ago()",
       "source_file": "src/state.rs",
-      "source_location": "L1468"
+      "source_location": "L1478"
     },
     {
       "id": "src_state_prepare_song",
@@ -1200,7 +1068,7 @@
       "file_type": "code",
       "norm_label": "prepare_song()",
       "source_file": "src/state.rs",
-      "source_location": "L1011"
+      "source_location": "L1021"
     },
     {
       "id": "src_state_prepared",
@@ -1211,7 +1079,7 @@
       "file_type": "code",
       "norm_label": "prepared",
       "source_file": "src/state.rs",
-      "source_location": "L938"
+      "source_location": "L948"
     },
     {
       "id": "src_state_progress_view",
@@ -1222,7 +1090,7 @@
       "file_type": "code",
       "norm_label": "progress_view()",
       "source_file": "src/state.rs",
-      "source_location": "L989"
+      "source_location": "L999"
     },
     {
       "id": "src_state_queueitemdto",
@@ -1233,7 +1101,7 @@
       "file_type": "code",
       "norm_label": "queueitemdto",
       "source_file": "src/state.rs",
-      "source_location": "L1351"
+      "source_location": "L1361"
     },
     {
       "id": "src_state_refresh_dependencies",
@@ -1244,7 +1112,7 @@
       "file_type": "code",
       "norm_label": "refresh_dependencies()",
       "source_file": "src/state.rs",
-      "source_location": "L1246"
+      "source_location": "L1256"
     },
     {
       "id": "src_state_round_robin_by_owner_fifo_within_owner",
@@ -1255,7 +1123,7 @@
       "file_type": "code",
       "norm_label": "round_robin_by_owner_fifo_within_owner()",
       "source_file": "src/state.rs",
-      "source_location": "L1431"
+      "source_location": "L1441"
     },
     {
       "id": "src_state_rr_order",
@@ -1266,7 +1134,7 @@
       "file_type": "code",
       "norm_label": "rr_order()",
       "source_file": "src/state.rs",
-      "source_location": "L888"
+      "source_location": "L898"
     },
     {
       "id": "src_state_rs_arc",
@@ -1464,7 +1332,7 @@
       "file_type": "code",
       "norm_label": "run_pipeline()",
       "source_file": "src/state.rs",
-      "source_location": "L1109"
+      "source_location": "L1119"
     },
     {
       "id": "src_state_searchcacheentry",
@@ -1486,7 +1354,7 @@
       "file_type": "code",
       "norm_label": "serverdto",
       "source_file": "src/state.rs",
-      "source_location": "L1378"
+      "source_location": "L1388"
     },
     {
       "id": "src_state_shared",
@@ -1585,7 +1453,7 @@
       "file_type": "code",
       "norm_label": ".director_tick()",
       "source_file": "src/state.rs",
-      "source_location": "L700"
+      "source_location": "L710"
     },
     {
       "id": "src_state_shared_enqueue",
@@ -1596,7 +1464,7 @@
       "file_type": "code",
       "norm_label": ".enqueue()",
       "source_file": "src/state.rs",
-      "source_location": "L494"
+      "source_location": "L504"
     },
     {
       "id": "src_state_shared_enqueue_desktop",
@@ -1607,7 +1475,7 @@
       "file_type": "code",
       "norm_label": ".enqueue_desktop()",
       "source_file": "src/state.rs",
-      "source_location": "L505"
+      "source_location": "L515"
     },
     {
       "id": "src_state_shared_enqueue_with_limit",
@@ -1618,7 +1486,7 @@
       "file_type": "code",
       "norm_label": ".enqueue_with_limit()",
       "source_file": "src/state.rs",
-      "source_location": "L509"
+      "source_location": "L519"
     },
     {
       "id": "src_state_shared_finish_current",
@@ -1629,7 +1497,7 @@
       "file_type": "code",
       "norm_label": ".finish_current()",
       "source_file": "src/state.rs",
-      "source_location": "L665"
+      "source_location": "L675"
     },
     {
       "id": "src_state_shared_load_failed",
@@ -1640,7 +1508,7 @@
       "file_type": "code",
       "norm_label": ".load_failed()",
       "source_file": "src/state.rs",
-      "source_location": "L680"
+      "source_location": "L690"
     },
     {
       "id": "src_state_shared_new",
@@ -1673,7 +1541,7 @@
       "file_type": "code",
       "norm_label": ".remove_song()",
       "source_file": "src/state.rs",
-      "source_location": "L637"
+      "source_location": "L647"
     },
     {
       "id": "src_state_shared_request_shutdown",
@@ -1783,7 +1651,7 @@
       "file_type": "code",
       "norm_label": ".state_dto()",
       "source_file": "src/state.rs",
-      "source_location": "L766"
+      "source_location": "L776"
     },
     {
       "id": "src_state_shared_tunnel_target",
@@ -1816,7 +1684,7 @@
       "file_type": "code",
       "norm_label": ".youtube_download_audio()",
       "source_file": "src/state.rs",
-      "source_location": "L397"
+      "source_location": "L406"
     },
     {
       "id": "src_state_short_id",
@@ -1827,7 +1695,7 @@
       "file_type": "code",
       "norm_label": "short_id()",
       "source_file": "src/state.rs",
-      "source_location": "L957"
+      "source_location": "L967"
     },
     {
       "id": "src_state_song",
@@ -1838,7 +1706,7 @@
       "file_type": "code",
       "norm_label": "song()",
       "source_file": "src/state.rs",
-      "source_location": "L1403"
+      "source_location": "L1413"
     },
     {
       "id": "src_state_song_info",
@@ -1849,7 +1717,7 @@
       "file_type": "code",
       "norm_label": "song_info()",
       "source_file": "src/state.rs",
-      "source_location": "L945"
+      "source_location": "L955"
     },
     {
       "id": "src_state_song_log",
@@ -1860,7 +1728,7 @@
       "file_type": "code",
       "norm_label": "song_log()",
       "source_file": "src/state.rs",
-      "source_location": "L984"
+      "source_location": "L994"
     },
     {
       "id": "src_state_songinfo",
@@ -1871,7 +1739,7 @@
       "file_type": "code",
       "norm_label": "songinfo",
       "source_file": "src/state.rs",
-      "source_location": "L929"
+      "source_location": "L939"
     },
     {
       "id": "src_state_statedto",
@@ -1882,7 +1750,7 @@
       "file_type": "code",
       "norm_label": "statedto",
       "source_file": "src/state.rs",
-      "source_location": "L1331"
+      "source_location": "L1341"
     },
     {
       "id": "src_state_tunnelstate",
@@ -1915,7 +1783,7 @@
       "file_type": "code",
       "norm_label": "update_song()",
       "source_file": "src/state.rs",
-      "source_location": "L1004"
+      "source_location": "L1014"
     },
     {
       "id": "src_state_wait_for_ready_before_starting_queued_song",
@@ -1926,7 +1794,7 @@
       "file_type": "code",
       "norm_label": "wait_for_ready_before_starting_queued_song()",
       "source_file": "src/state.rs",
-      "source_location": "L1483"
+      "source_location": "L1493"
     },
     {
       "id": "unboundedreceiver",
@@ -2776,7 +2644,7 @@
       "file_type": "code",
       "norm_label": "guiqueueitem",
       "source_file": "src/state.rs",
-      "source_location": "L849"
+      "source_location": "L859"
     },
     {
       "id": "ui",
@@ -2856,17 +2724,6 @@
       "source_location": ""
     },
     {
-      "id": "src_audio_audiohost_drop",
-      "label": ".drop()",
-      "_origin": "ast",
-      "community": 25,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".drop()",
-      "source_file": "src/audio.rs",
-      "source_location": "L597"
-    },
-    {
       "id": "src_youtube",
       "label": "youtube.rs",
       "_origin": "ast",
@@ -2889,6 +2746,17 @@
       "source_location": "L129"
     },
     {
+      "id": "src_youtube_detects_download_blocked_errors",
+      "label": "detects_download_blocked_errors()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "detects_download_blocked_errors()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L1026"
+    },
+    {
       "id": "src_youtube_detects_login_errors",
       "label": "detects_login_errors()",
       "_origin": "ast",
@@ -2897,7 +2765,7 @@
       "file_type": "code",
       "norm_label": "detects_login_errors()",
       "source_file": "src/youtube.rs",
-      "source_location": "L787"
+      "source_location": "L1013"
     },
     {
       "id": "src_youtube_download_audio",
@@ -2908,7 +2776,7 @@
       "file_type": "code",
       "norm_label": "download_audio()",
       "source_file": "src/youtube.rs",
-      "source_location": "L518"
+      "source_location": "L850"
     },
     {
       "id": "src_youtube_download_range_once",
@@ -2919,7 +2787,7 @@
       "file_type": "code",
       "norm_label": "download_range_once()",
       "source_file": "src/youtube.rs",
-      "source_location": "L278"
+      "source_location": "L318"
     },
     {
       "id": "src_youtube_download_ranges_parallel",
@@ -2930,7 +2798,40 @@
       "file_type": "code",
       "norm_label": "download_ranges_parallel()",
       "source_file": "src/youtube.rs",
-      "source_location": "L360"
+      "source_location": "L400"
+    },
+    {
+      "id": "src_youtube_download_single_once",
+      "label": "download_single_once()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "download_single_once()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651"
+    },
+    {
+      "id": "src_youtube_download_single_with_retries",
+      "label": "download_single_with_retries()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "download_single_with_retries()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757"
+    },
+    {
+      "id": "src_youtube_download_stream_url",
+      "label": "download_stream_url()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "download_stream_url()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794"
     },
     {
       "id": "src_youtube_downloadprogress",
@@ -2963,7 +2864,18 @@
       "file_type": "code",
       "norm_label": "extracts_video_ids_from_urls()",
       "source_file": "src/youtube.rs",
-      "source_location": "L750"
+      "source_location": "L976"
+    },
+    {
+      "id": "src_youtube_fetch_audio_stream_for_client",
+      "label": "fetch_audio_stream_for_client()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "fetch_audio_stream_for_client()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L579"
     },
     {
       "id": "src_youtube_fetch_video",
@@ -2977,6 +2889,17 @@
       "source_location": "L185"
     },
     {
+      "id": "src_youtube_is_download_blocked_error",
+      "label": "is_download_blocked_error()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "is_download_blocked_error()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L286"
+    },
+    {
       "id": "src_youtube_is_login_error",
       "label": "is_login_error()",
       "_origin": "ast",
@@ -2988,6 +2911,17 @@
       "source_location": "L26"
     },
     {
+      "id": "src_youtube_is_retryable_download_error",
+      "label": "is_retryable_download_error()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "is_retryable_download_error()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L293"
+    },
+    {
       "id": "src_youtube_live_search_resolve_and_download_audio",
       "label": "live_search_resolve_and_download_audio()",
       "_origin": "ast",
@@ -2996,7 +2930,7 @@
       "file_type": "code",
       "norm_label": "live_search_resolve_and_download_audio()",
       "source_file": "src/youtube.rs",
-      "source_location": "L809"
+      "source_location": "L1057"
     },
     {
       "id": "src_youtube_map_innertube_error",
@@ -3029,7 +2963,7 @@
       "file_type": "code",
       "norm_label": "parse_total_from_content_range()",
       "source_file": "src/youtube.rs",
-      "source_location": "L273"
+      "source_location": "L313"
     },
     {
       "id": "src_youtube_parses_duration_text",
@@ -3040,7 +2974,7 @@
       "file_type": "code",
       "norm_label": "parses_duration_text()",
       "source_file": "src/youtube.rs",
-      "source_location": "L777"
+      "source_location": "L1003"
     },
     {
       "id": "src_youtube_picks_audio_extension",
@@ -3051,7 +2985,29 @@
       "file_type": "code",
       "norm_label": "picks_audio_extension()",
       "source_file": "src/youtube.rs",
-      "source_location": "L800"
+      "source_location": "L1048"
+    },
+    {
+      "id": "src_youtube_probe_stream",
+      "label": "probe_stream()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "probe_stream()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598"
+    },
+    {
+      "id": "src_youtube_resolve_audio_stream",
+      "label": "resolve_audio_stream()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "resolve_audio_stream()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L556"
     },
     {
       "id": "src_youtube_resolve_url",
@@ -3098,6 +3054,17 @@
       "source_location": ""
     },
     {
+      "id": "src_youtube_rs_duration",
+      "label": "Duration",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "duration",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_youtube_rs_innertube",
       "label": "Innertube",
       "_origin": "ast",
@@ -3105,6 +3072,17 @@
       "community_name": "youtube.rs",
       "file_type": "code",
       "norm_label": "innertube",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_youtube_rs_instant",
+      "label": "Instant",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "instant",
       "source_file": "",
       "source_location": ""
     },
@@ -3186,6 +3164,17 @@
       "source_location": "L144"
     },
     {
+      "id": "src_youtube_sleep_or_cancel",
+      "label": "sleep_or_cancel()",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "sleep_or_cancel()",
+      "source_file": "src/youtube.rs",
+      "source_location": "L306"
+    },
+    {
       "id": "src_youtube_video_id_from_url",
       "label": "video_id_from_url()",
       "_origin": "ast",
@@ -3208,44 +3197,374 @@
       "source_location": ""
     },
     {
+      "id": "i",
+      "label": "I",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "i",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "output",
       "label": "Output",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "output",
       "source_file": "",
       "source_location": ""
     },
     {
+      "id": "src_config",
+      "label": "config.rs",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "config.rs",
+      "source_file": "src/config.rs",
+      "source_location": "L1"
+    },
+    {
       "id": "src_config_config",
       "label": "Config",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "config",
       "source_file": "src/config.rs",
       "source_location": "L60"
     },
     {
+      "id": "src_config_config_default",
+      "label": ".default()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": ".default()",
+      "source_file": "src/config.rs",
+      "source_location": "L74"
+    },
+    {
+      "id": "src_config_config_parse_args",
+      "label": ".parse_args()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": ".parse_args()",
+      "source_file": "src/config.rs",
+      "source_location": "L183"
+    },
+    {
+      "id": "src_config_defaults_are_sane",
+      "label": "defaults_are_sane()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "defaults_are_sane()",
+      "source_file": "src/config.rs",
+      "source_location": "L267"
+    },
+    {
+      "id": "src_config_help_text",
+      "label": "help_text()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "help_text()",
+      "source_file": "src/config.rs",
+      "source_location": "L159"
+    },
+    {
+      "id": "src_config_load_demucs_model_from",
+      "label": "load_demucs_model_from()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "load_demucs_model_from()",
+      "source_file": "src/config.rs",
+      "source_location": "L123"
+    },
+    {
+      "id": "src_config_load_saved_demucs_model",
+      "label": "load_saved_demucs_model()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "load_saved_demucs_model()",
+      "source_file": "src/config.rs",
+      "source_location": "L119"
+    },
+    {
+      "id": "src_config_model_display_name",
+      "label": "model_display_name()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "model_display_name()",
+      "source_file": "src/config.rs",
+      "source_location": "L53"
+    },
+    {
+      "id": "src_config_parse_headless_no_tunnel",
+      "label": "parse_headless_no_tunnel()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "parse_headless_no_tunnel()",
+      "source_file": "src/config.rs",
+      "source_location": "L320"
+    },
+    {
+      "id": "src_config_parse_port_flag",
+      "label": "parse_port_flag()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "parse_port_flag()",
+      "source_file": "src/config.rs",
+      "source_location": "L276"
+    },
+    {
       "id": "src_config_rs_default",
       "label": "Default",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "default",
       "source_file": "",
       "source_location": ""
     },
     {
+      "id": "src_config_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_rs_path",
+      "label": "Path",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "path",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_rs_pathbuf",
+      "label": "PathBuf",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "pathbuf",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_rs_result",
+      "label": "Result",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "result",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_rs_self",
+      "label": "Self",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "self",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_rs_string",
+      "label": "String",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "string",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_config_save_demucs_model",
+      "label": "save_demucs_model()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "save_demucs_model()",
+      "source_file": "src/config.rs",
+      "source_location": "L133"
+    },
+    {
+      "id": "src_config_save_demucs_model_to",
+      "label": "save_demucs_model_to()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "save_demucs_model_to()",
+      "source_file": "src/config.rs",
+      "source_location": "L137"
+    },
+    {
+      "id": "src_config_saved_model_roundtrip",
+      "label": "saved_model_roundtrip()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "saved_model_roundtrip()",
+      "source_file": "src/config.rs",
+      "source_location": "L310"
+    },
+    {
+      "id": "src_config_saved_settings_path",
+      "label": "saved_settings_path()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "saved_settings_path()",
+      "source_file": "src/config.rs",
+      "source_location": "L96"
+    },
+    {
+      "id": "src_config_savedsettings",
+      "label": "SavedSettings",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "savedsettings",
+      "source_file": "src/config.rs",
+      "source_location": "L91"
+    },
+    {
+      "id": "src_config_sherpa_model",
+      "label": "sherpa_model()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "sherpa_model()",
+      "source_file": "src/config.rs",
+      "source_location": "L39"
+    },
+    {
+      "id": "src_config_sherpa_model_aliases",
+      "label": "sherpa_model_aliases()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "sherpa_model_aliases()",
+      "source_file": "src/config.rs",
+      "source_location": "L301"
+    },
+    {
+      "id": "src_config_sherpamodel_label",
+      "label": ".label()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": ".label()",
+      "source_file": "src/config.rs",
+      "source_location": "L30"
+    },
+    {
+      "id": "src_config_validate_demucs_model",
+      "label": "validate_demucs_model()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "validate_demucs_model()",
+      "source_file": "src/config.rs",
+      "source_location": "L101"
+    },
+    {
+      "id": "src_config_validate_model_names",
+      "label": "validate_model_names()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "validate_model_names()",
+      "source_file": "src/config.rs",
+      "source_location": "L286"
+    },
+    {
+      "id": "src_main",
+      "label": "main.rs",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "main.rs",
+      "source_file": "src/main.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_main_main",
+      "label": "main()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "main()",
+      "source_file": "src/main.rs",
+      "source_location": "L21"
+    },
+    {
+      "id": "src_main_wait_for_signal",
+      "label": "wait_for_signal()",
+      "_origin": "ast",
+      "community": 3,
+      "community_name": "config.rs",
+      "file_type": "code",
+      "norm_label": "wait_for_signal()",
+      "source_file": "src/main.rs",
+      "source_location": "L181"
+    },
+    {
       "id": "src_media",
       "label": "media.rs",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "media.rs",
       "source_file": "src/media.rs",
@@ -3256,7 +3575,7 @@
       "label": "ansi_is_stripped()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "ansi_is_stripped()",
       "source_file": "src/media.rs",
@@ -3267,7 +3586,7 @@
       "label": "check_dependencies()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "check_dependencies()",
       "source_file": "src/media.rs",
@@ -3278,7 +3597,7 @@
       "label": "CmdError",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "cmderror",
       "source_file": "src/media.rs",
@@ -3289,7 +3608,7 @@
       "label": ".message()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": ".message()",
       "source_file": "src/media.rs",
@@ -3300,7 +3619,7 @@
       "label": "Deps",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "deps",
       "source_file": "src/media.rs",
@@ -3311,7 +3630,7 @@
       "label": "find_file_recursive()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "find_file_recursive()",
       "source_file": "src/media.rs",
@@ -3322,7 +3641,7 @@
       "label": "CancellationToken",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "cancellationtoken",
       "source_file": "",
@@ -3333,7 +3652,7 @@
       "label": "Duration",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "duration",
       "source_file": "",
@@ -3344,7 +3663,7 @@
       "label": "Option",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "option",
       "source_file": "",
@@ -3355,7 +3674,7 @@
       "label": "Path",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "path",
       "source_file": "",
@@ -3366,7 +3685,7 @@
       "label": "PathBuf",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "pathbuf",
       "source_file": "",
@@ -3377,7 +3696,7 @@
       "label": "Result",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "result",
       "source_file": "",
@@ -3388,7 +3707,7 @@
       "label": "String",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "string",
       "source_file": "",
@@ -3399,7 +3718,7 @@
       "label": "run_command()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "run_command()",
       "source_file": "src/media.rs",
@@ -3410,7 +3729,7 @@
       "label": "separate_vocals()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "separate_vocals()",
       "source_file": "src/media.rs",
@@ -3421,7 +3740,7 @@
       "label": "separate_vocals_sherpa()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "separate_vocals_sherpa()",
       "source_file": "src/media.rs",
@@ -3432,7 +3751,7 @@
       "label": "strip_ansi()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "strip_ansi()",
       "source_file": "src/media.rs",
@@ -3443,7 +3762,7 @@
       "label": "tail_text()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "tail_text()",
       "source_file": "src/media.rs",
@@ -3454,7 +3773,7 @@
       "label": "wav_duration_secs()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "wav_duration_secs()",
       "source_file": "src/media.rs",
@@ -3465,7 +3784,7 @@
       "label": "youtube_url_detection()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "youtube_url_detection()",
       "source_file": "src/media.rs",
@@ -3476,7 +3795,7 @@
       "label": "tunnel.rs",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "tunnel.rs",
       "source_file": "src/tunnel.rs",
@@ -3487,7 +3806,7 @@
       "label": "Arc",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "arc",
       "source_file": "",
@@ -3498,7 +3817,7 @@
       "label": "Option",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "option",
       "source_file": "",
@@ -3509,7 +3828,7 @@
       "label": "Shared",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "shared",
       "source_file": "",
@@ -3520,7 +3839,7 @@
       "label": "String",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "string",
       "source_file": "",
@@ -3531,7 +3850,7 @@
       "label": "set_status()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "set_status()",
       "source_file": "src/tunnel.rs",
@@ -3542,7 +3861,7 @@
       "label": "tunnel_loop()",
       "_origin": "ast",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "file_type": "code",
       "norm_label": "tunnel_loop()",
       "source_file": "src/tunnel.rs",
@@ -4660,6 +4979,149 @@
       "source_location": "L217"
     },
     {
+      "id": "src_model",
+      "label": "model.rs",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "model.rs",
+      "source_file": "src/model.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_model_lyricline",
+      "label": "LyricLine",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "lyricline",
+      "source_file": "src/model.rs",
+      "source_location": "L60"
+    },
+    {
+      "id": "src_model_lyrics",
+      "label": "Lyrics",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "lyrics",
+      "source_file": "src/model.rs",
+      "source_location": "L46"
+    },
+    {
+      "id": "src_model_lyrics_is_empty",
+      "label": ".is_empty()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_empty()",
+      "source_file": "src/model.rs",
+      "source_location": "L54"
+    },
+    {
+      "id": "src_model_rs_instant",
+      "label": "Instant",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "instant",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_rs_pathbuf",
+      "label": "PathBuf",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "pathbuf",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_rs_string",
+      "label": "String",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "string",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "vec",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_songstatus",
+      "label": "SongStatus",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "songstatus",
+      "source_file": "src/model.rs",
+      "source_location": "L7"
+    },
+    {
+      "id": "src_model_songstatus_error",
+      "label": ".error()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".error()",
+      "source_file": "src/model.rs",
+      "source_location": "L33"
+    },
+    {
+      "id": "src_model_songstatus_is_failed",
+      "label": ".is_failed()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_failed()",
+      "source_file": "src/model.rs",
+      "source_location": "L29"
+    },
+    {
+      "id": "src_model_songstatus_is_ready",
+      "label": ".is_ready()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_ready()",
+      "source_file": "src/model.rs",
+      "source_location": "L40"
+    },
+    {
+      "id": "src_model_songstatus_key",
+      "label": ".key()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".key()",
+      "source_file": "src/model.rs",
+      "source_location": "L18"
+    },
+    {
       "id": "apierror",
       "label": "ApiError",
       "_origin": "ast",
@@ -5205,336 +5667,6 @@
       "norm_label": "\u0e44\u0e1f\u0e25\u0e4c\u0e41\u0e25\u0e30\u0e41\u0e04\u0e0a\u0e0a\u0e31\u0e27\u0e04\u0e23\u0e32\u0e27",
       "source_file": "README.md",
       "source_location": "L170"
-    },
-    {
-      "id": "i",
-      "label": "I",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "i",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config",
-      "label": "config.rs",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "config.rs",
-      "source_file": "src/config.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_config_config_default",
-      "label": ".default()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": ".default()",
-      "source_file": "src/config.rs",
-      "source_location": "L74"
-    },
-    {
-      "id": "src_config_config_parse_args",
-      "label": ".parse_args()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": ".parse_args()",
-      "source_file": "src/config.rs",
-      "source_location": "L183"
-    },
-    {
-      "id": "src_config_defaults_are_sane",
-      "label": "defaults_are_sane()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "defaults_are_sane()",
-      "source_file": "src/config.rs",
-      "source_location": "L267"
-    },
-    {
-      "id": "src_config_help_text",
-      "label": "help_text()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "help_text()",
-      "source_file": "src/config.rs",
-      "source_location": "L159"
-    },
-    {
-      "id": "src_config_load_demucs_model_from",
-      "label": "load_demucs_model_from()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "load_demucs_model_from()",
-      "source_file": "src/config.rs",
-      "source_location": "L123"
-    },
-    {
-      "id": "src_config_load_saved_demucs_model",
-      "label": "load_saved_demucs_model()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "load_saved_demucs_model()",
-      "source_file": "src/config.rs",
-      "source_location": "L119"
-    },
-    {
-      "id": "src_config_model_display_name",
-      "label": "model_display_name()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "model_display_name()",
-      "source_file": "src/config.rs",
-      "source_location": "L53"
-    },
-    {
-      "id": "src_config_parse_headless_no_tunnel",
-      "label": "parse_headless_no_tunnel()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "parse_headless_no_tunnel()",
-      "source_file": "src/config.rs",
-      "source_location": "L320"
-    },
-    {
-      "id": "src_config_parse_port_flag",
-      "label": "parse_port_flag()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "parse_port_flag()",
-      "source_file": "src/config.rs",
-      "source_location": "L276"
-    },
-    {
-      "id": "src_config_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_rs_path",
-      "label": "Path",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "path",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_rs_pathbuf",
-      "label": "PathBuf",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "pathbuf",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_rs_result",
-      "label": "Result",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "result",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_rs_self",
-      "label": "Self",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "self",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_rs_string",
-      "label": "String",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "string",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_config_save_demucs_model",
-      "label": "save_demucs_model()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "save_demucs_model()",
-      "source_file": "src/config.rs",
-      "source_location": "L133"
-    },
-    {
-      "id": "src_config_save_demucs_model_to",
-      "label": "save_demucs_model_to()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "save_demucs_model_to()",
-      "source_file": "src/config.rs",
-      "source_location": "L137"
-    },
-    {
-      "id": "src_config_saved_model_roundtrip",
-      "label": "saved_model_roundtrip()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "saved_model_roundtrip()",
-      "source_file": "src/config.rs",
-      "source_location": "L310"
-    },
-    {
-      "id": "src_config_saved_settings_path",
-      "label": "saved_settings_path()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "saved_settings_path()",
-      "source_file": "src/config.rs",
-      "source_location": "L96"
-    },
-    {
-      "id": "src_config_savedsettings",
-      "label": "SavedSettings",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "savedsettings",
-      "source_file": "src/config.rs",
-      "source_location": "L91"
-    },
-    {
-      "id": "src_config_sherpa_model",
-      "label": "sherpa_model()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "sherpa_model()",
-      "source_file": "src/config.rs",
-      "source_location": "L39"
-    },
-    {
-      "id": "src_config_sherpa_model_aliases",
-      "label": "sherpa_model_aliases()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "sherpa_model_aliases()",
-      "source_file": "src/config.rs",
-      "source_location": "L301"
-    },
-    {
-      "id": "src_config_sherpamodel_label",
-      "label": ".label()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": ".label()",
-      "source_file": "src/config.rs",
-      "source_location": "L30"
-    },
-    {
-      "id": "src_config_validate_demucs_model",
-      "label": "validate_demucs_model()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "validate_demucs_model()",
-      "source_file": "src/config.rs",
-      "source_location": "L101"
-    },
-    {
-      "id": "src_config_validate_model_names",
-      "label": "validate_model_names()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "validate_model_names()",
-      "source_file": "src/config.rs",
-      "source_location": "L286"
-    },
-    {
-      "id": "src_main",
-      "label": "main.rs",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "main.rs",
-      "source_file": "src/main.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_main_main",
-      "label": "main()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "main()",
-      "source_file": "src/main.rs",
-      "source_location": "L21"
-    },
-    {
-      "id": "src_main_wait_for_signal",
-      "label": "wait_for_signal()",
-      "_origin": "ast",
-      "community": 7,
-      "community_name": "config.rs",
-      "file_type": "code",
-      "norm_label": "wait_for_signal()",
-      "source_file": "src/main.rs",
-      "source_location": "L181"
     },
     {
       "id": "push_tag",
@@ -6772,18 +6904,6 @@
       "type": "external"
     },
     {
-      "id": "super",
-      "label": "super",
-      "_origin": "semantic",
-      "community": 25,
-      "community_name": "youtube.rs",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "super",
-      "source_file": "",
-      "type": "external"
-    },
-    {
       "id": "richtext",
       "label": "richtext",
       "_origin": "semantic",
@@ -6836,10 +6956,34 @@
       "label": "command",
       "_origin": "semantic",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "external": true,
       "file_type": "concept",
       "norm_label": "command",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "exit",
+      "label": "exit",
+      "_origin": "semantic",
+      "community": 3,
+      "community_name": "config.rs",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "exit",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "mpsc",
+      "label": "mpsc",
+      "_origin": "semantic",
+      "community": 3,
+      "community_name": "config.rs",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "mpsc",
       "source_file": "",
       "type": "external"
     },
@@ -6848,10 +6992,22 @@
       "label": "stdio",
       "_origin": "semantic",
       "community": 3,
-      "community_name": "media.rs",
+      "community_name": "config.rs",
       "external": true,
       "file_type": "concept",
       "norm_label": "stdio",
+      "source_file": "",
+      "type": "external"
+    },
+    {
+      "id": "super",
+      "label": "super",
+      "_origin": "semantic",
+      "community": 3,
+      "community_name": "config.rs",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "super",
       "source_file": "",
       "type": "external"
     },
@@ -6924,30 +7080,6 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "statuscode",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "exit",
-      "label": "exit",
-      "_origin": "semantic",
-      "community": 7,
-      "community_name": "config.rs",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "exit",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "mpsc",
-      "label": "mpsc",
-      "_origin": "semantic",
-      "community": 7,
-      "community_name": "config.rs",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "mpsc",
       "source_file": "",
       "type": "external"
     },
@@ -10538,7 +10670,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1263",
+      "source_location": "L1273",
       "weight": 1.0
     },
     {
@@ -10550,7 +10682,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1264",
+      "source_location": "L1274",
       "weight": 1.0
     },
     {
@@ -10562,7 +10694,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1282",
+      "source_location": "L1292",
       "weight": 1.0
     },
     {
@@ -10574,7 +10706,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1311",
+      "source_location": "L1321",
       "weight": 1.0
     },
     {
@@ -10586,7 +10718,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1313",
+      "source_location": "L1323",
       "weight": 1.0
     },
     {
@@ -10598,7 +10730,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1455",
+      "source_location": "L1465",
       "weight": 1.0
     },
     {
@@ -10610,7 +10742,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1461",
+      "source_location": "L1471",
       "weight": 1.0
     },
     {
@@ -10622,7 +10754,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1463",
+      "source_location": "L1473",
       "weight": 1.0
     },
     {
@@ -10634,7 +10766,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L861",
+      "source_location": "L871",
       "weight": 1.0
     },
     {
@@ -10646,7 +10778,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L877",
+      "source_location": "L887",
       "weight": 1.0
     },
     {
@@ -10670,7 +10802,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1425",
+      "source_location": "L1435",
       "weight": 1.0
     },
     {
@@ -10682,7 +10814,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1469",
+      "source_location": "L1479",
       "weight": 1.0
     },
     {
@@ -10694,7 +10826,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1478",
+      "source_location": "L1488",
       "weight": 1.0
     },
     {
@@ -10706,7 +10838,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1012",
+      "source_location": "L1022",
       "weight": 1.0
     },
     {
@@ -10718,7 +10850,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1016",
+      "source_location": "L1026",
       "weight": 1.0
     },
     {
@@ -10730,7 +10862,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1020",
+      "source_location": "L1030",
       "weight": 1.0
     },
     {
@@ -10742,7 +10874,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1028",
+      "source_location": "L1038",
       "weight": 1.0
     },
     {
@@ -10754,7 +10886,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1249",
+      "source_location": "L1259",
       "weight": 1.0
     },
     {
@@ -10766,7 +10898,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1250",
+      "source_location": "L1260",
       "weight": 1.0
     },
     {
@@ -10778,7 +10910,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1432",
+      "source_location": "L1442",
       "weight": 1.0
     },
     {
@@ -10790,7 +10922,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1441",
+      "source_location": "L1451",
       "weight": 1.0
     },
     {
@@ -10802,7 +10934,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1119",
+      "source_location": "L1129",
       "weight": 1.0
     },
     {
@@ -10814,7 +10946,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1125",
+      "source_location": "L1135",
       "weight": 1.0
     },
     {
@@ -10826,7 +10958,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1136",
+      "source_location": "L1146",
       "weight": 1.0
     },
     {
@@ -10838,7 +10970,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1156",
+      "source_location": "L1166",
       "weight": 1.0
     },
     {
@@ -10850,7 +10982,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1196",
+      "source_location": "L1206",
       "weight": 1.0
     },
     {
@@ -10862,7 +10994,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L705",
+      "source_location": "L715",
       "weight": 1.0
     },
     {
@@ -10874,7 +11006,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L714",
+      "source_location": "L724",
       "weight": 1.0
     },
     {
@@ -10886,7 +11018,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L726",
+      "source_location": "L736",
       "weight": 1.0
     },
     {
@@ -10898,7 +11030,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L500",
+      "source_location": "L510",
       "weight": 1.0
     },
     {
@@ -10910,7 +11042,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L506",
+      "source_location": "L516",
       "weight": 1.0
     },
     {
@@ -10922,7 +11054,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L563",
+      "source_location": "L573",
       "weight": 1.0
     },
     {
@@ -10934,7 +11066,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L619",
+      "source_location": "L629",
       "weight": 1.0
     },
     {
@@ -10946,7 +11078,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L631",
+      "source_location": "L641",
       "weight": 1.0
     },
     {
@@ -11066,7 +11198,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L769",
+      "source_location": "L779",
       "weight": 1.0
     },
     {
@@ -11078,7 +11210,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L803",
+      "source_location": "L813",
       "weight": 1.0
     },
     {
@@ -11090,7 +11222,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L834",
+      "source_location": "L844",
       "weight": 1.0
     },
     {
@@ -11102,7 +11234,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L413",
+      "source_location": "L422",
       "weight": 1.0
     },
     {
@@ -11114,7 +11246,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L418",
+      "source_location": "L427",
       "weight": 1.0
     },
     {
@@ -11126,7 +11258,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L440",
+      "source_location": "L449",
       "weight": 1.0
     },
     {
@@ -11138,7 +11270,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1418",
+      "source_location": "L1428",
       "weight": 1.0
     },
     {
@@ -11150,7 +11282,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1484",
+      "source_location": "L1494",
       "weight": 1.0
     },
     {
@@ -11702,7 +11834,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L526",
+      "source_location": "L858",
       "weight": 1.0
     },
     {
@@ -11714,43 +11846,55 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L534",
+      "source_location": "L866",
       "weight": 1.0
     },
     {
       "source": "src_youtube_download_audio",
-      "target": "src_youtube_audio_ext_for_mime",
+      "target": "src_youtube_resolve_audio_stream",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L552",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
       "source": "src_youtube_download_audio",
-      "target": "src_youtube_parse_total_from_content_range",
+      "target": "src_youtube_fetch_audio_stream_for_client",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L583",
+      "source_location": "L903",
       "weight": 1.0
     },
     {
       "source": "src_youtube_download_audio",
-      "target": "src_youtube_download_ranges_parallel",
+      "target": "src_youtube_download_stream_url",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L585",
+      "source_location": "L914",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_audio",
+      "target": "src_youtube_is_retryable_download_error",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L923",
       "weight": 1.0
     },
     {
@@ -11762,7 +11906,115 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L404",
+      "source_location": "L444",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_download_single_once",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L770",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_is_retryable_download_error",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L775",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_sleep_or_cancel",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L782",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_probe_stream",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L805",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_download_ranges_parallel",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L810",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_sleep_or_cancel",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L833",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_download_single_with_retries",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L840",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_fetch_audio_stream_for_client",
+      "target": "src_youtube_resolve_audio_stream",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L592",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_is_retryable_download_error",
+      "target": "src_youtube_is_download_blocked_error",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L295",
       "weight": 1.0
     },
     {
@@ -11774,7 +12026,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L811",
+      "source_location": "L1059",
       "weight": 1.0
     },
     {
@@ -11786,7 +12038,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L815",
+      "source_location": "L1063",
       "weight": 1.0
     },
     {
@@ -11798,7 +12050,43 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L824",
+      "source_location": "L1072",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_parse_total_from_content_range",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L623",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_sleep_or_cancel",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L644",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_resolve_audio_stream",
+      "target": "src_youtube_audio_ext_for_mime",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L567",
       "weight": 1.0
     },
     {
@@ -12602,7 +12890,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1368",
+      "source_location": "L1378",
       "weight": 1.0
     },
     {
@@ -12614,7 +12902,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L853",
+      "source_location": "L863",
       "weight": 1.0
     },
     {
@@ -12626,7 +12914,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L854",
+      "source_location": "L864",
       "weight": 1.0
     },
     {
@@ -12638,7 +12926,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L857",
+      "source_location": "L867",
       "weight": 1.0
     },
     {
@@ -12686,7 +12974,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1344",
+      "source_location": "L1354",
       "weight": 1.0
     },
     {
@@ -12698,7 +12986,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L940",
+      "source_location": "L950",
       "weight": 1.0
     },
     {
@@ -12710,7 +12998,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L941",
+      "source_location": "L951",
       "weight": 1.0
     },
     {
@@ -12722,7 +13010,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L942",
+      "source_location": "L952",
       "weight": 1.0
     },
     {
@@ -12734,7 +13022,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1357",
+      "source_location": "L1367",
       "weight": 1.0
     },
     {
@@ -12746,7 +13034,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1360",
+      "source_location": "L1370",
       "weight": 1.0
     },
     {
@@ -12782,7 +13070,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1381",
+      "source_location": "L1391",
       "weight": 1.0
     },
     {
@@ -12794,7 +13082,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1384",
+      "source_location": "L1394",
       "weight": 1.0
     },
     {
@@ -12806,7 +13094,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1385",
+      "source_location": "L1395",
       "weight": 1.0
     },
     {
@@ -12818,7 +13106,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1386",
+      "source_location": "L1396",
       "weight": 1.0
     },
     {
@@ -12950,7 +13238,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L931",
+      "source_location": "L941",
       "weight": 1.0
     },
     {
@@ -12962,7 +13250,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L934",
+      "source_location": "L944",
       "weight": 1.0
     },
     {
@@ -12974,7 +13262,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L935",
+      "source_location": "L945",
       "weight": 1.0
     },
     {
@@ -12986,7 +13274,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1332",
+      "source_location": "L1342",
       "weight": 1.0
     },
     {
@@ -12998,7 +13286,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1334",
+      "source_location": "L1344",
       "weight": 1.0
     },
     {
@@ -13010,7 +13298,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1335",
+      "source_location": "L1345",
       "weight": 1.0
     },
     {
@@ -13022,7 +13310,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L1336",
+      "source_location": "L1346",
       "weight": 1.0
     },
     {
@@ -15338,7 +15626,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1260",
+      "source_location": "L1270",
       "weight": 1.0
     },
     {
@@ -15350,7 +15638,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1316",
+      "source_location": "L1326",
       "weight": 1.0
     },
     {
@@ -15362,7 +15650,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1295",
+      "source_location": "L1305",
       "weight": 1.0
     },
     {
@@ -15374,7 +15662,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1295",
+      "source_location": "L1305",
       "weight": 1.0
     },
     {
@@ -15386,7 +15674,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -15398,7 +15686,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -15446,7 +15734,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1424",
+      "source_location": "L1434",
       "weight": 1.0
     },
     {
@@ -15458,7 +15746,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1011",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -15470,7 +15758,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1246",
+      "source_location": "L1256",
       "weight": 1.0
     },
     {
@@ -15482,7 +15770,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L888",
+      "source_location": "L898",
       "weight": 1.0
     },
     {
@@ -15494,7 +15782,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -15506,7 +15794,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -15518,7 +15806,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -15710,7 +15998,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L700",
+      "source_location": "L710",
       "weight": 1.0
     },
     {
@@ -15722,7 +16010,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -15734,7 +16022,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -15746,7 +16034,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -15758,7 +16046,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -15770,7 +16058,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -15782,7 +16070,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -15794,7 +16082,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -15806,7 +16094,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -15818,7 +16106,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -15890,7 +16178,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L637",
+      "source_location": "L647",
       "weight": 1.0
     },
     {
@@ -16082,7 +16370,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -16094,7 +16382,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -16106,7 +16394,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -16118,7 +16406,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L955",
       "weight": 1.0
     },
     {
@@ -16130,7 +16418,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1332",
+      "source_location": "L1342",
       "weight": 1.0
     },
     {
@@ -16142,7 +16430,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1333",
+      "source_location": "L1343",
       "weight": 1.0
     },
     {
@@ -16154,7 +16442,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L1334",
+      "source_location": "L1344",
       "weight": 1.0
     },
     {
@@ -16622,7 +16910,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16634,7 +16922,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16646,7 +16934,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16658,7 +16946,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16670,7 +16958,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16682,7 +16970,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -16694,7 +16982,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -16706,7 +16994,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -16718,7 +17006,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -16730,7 +17018,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -16742,7 +17030,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -16754,7 +17042,211 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "fn",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "send",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_downloadstage",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "sync",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "fn",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "send",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_downloadstage",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "sync",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "fn",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "send",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_downloadstage",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_pathbuf",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "sync",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_fetch_audio_stream_for_client",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L579",
       "weight": 1.0
     },
     {
@@ -16791,6 +17283,42 @@
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
       "source_location": "L185",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_resolve_audio_stream",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L556",
       "weight": 1.0
     },
     {
@@ -16851,6 +17379,18 @@
       "context": "generic_arg",
       "source_file": "src/youtube.rs",
       "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_sleep_or_cancel",
+      "target": "src_youtube_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/youtube.rs",
+      "source_location": "L306",
       "weight": 1.0
     },
     {
@@ -17534,7 +18074,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/state.rs",
-      "source_location": "L1400",
+      "source_location": "L1410",
       "weight": 1.0
     },
     {
@@ -17546,7 +18086,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/state.rs",
-      "source_location": "L1401",
+      "source_location": "L1411",
       "weight": 1.0
     },
     {
@@ -17726,7 +18266,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/youtube.rs",
-      "source_location": "L747",
+      "source_location": "L973",
       "weight": 1.0
     },
     {
@@ -19958,7 +20498,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1260",
+      "source_location": "L1270",
       "weight": 1.0
     },
     {
@@ -19970,7 +20510,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1295",
+      "source_location": "L1305",
       "weight": 1.0
     },
     {
@@ -19982,7 +20522,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1295",
+      "source_location": "L1305",
       "weight": 1.0
     },
     {
@@ -19994,7 +20534,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L974",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -20006,7 +20546,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L860",
+      "source_location": "L870",
       "weight": 1.0
     },
     {
@@ -20018,7 +20558,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -20030,7 +20570,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1424",
+      "source_location": "L1434",
       "weight": 1.0
     },
     {
@@ -20042,7 +20582,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L915",
+      "source_location": "L925",
       "weight": 1.0
     },
     {
@@ -20054,7 +20594,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1011",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -20066,7 +20606,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1011",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -20078,7 +20618,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1011",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -20090,7 +20630,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L989",
+      "source_location": "L999",
       "weight": 1.0
     },
     {
@@ -20102,7 +20642,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1246",
+      "source_location": "L1256",
       "weight": 1.0
     },
     {
@@ -20114,7 +20654,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L888",
+      "source_location": "L898",
       "weight": 1.0
     },
     {
@@ -20126,7 +20666,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -20138,7 +20678,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -20150,7 +20690,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -20162,7 +20702,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -20174,7 +20714,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L700",
+      "source_location": "L710",
       "weight": 1.0
     },
     {
@@ -20186,7 +20726,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -20198,7 +20738,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -20210,7 +20750,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -20222,7 +20762,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -20234,7 +20774,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -20246,7 +20786,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -20258,7 +20798,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L680",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -20270,7 +20810,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L680",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -20438,7 +20978,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -20450,7 +20990,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -20462,7 +21002,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -20474,7 +21014,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1403",
+      "source_location": "L1413",
       "weight": 1.0
     },
     {
@@ -20486,7 +21026,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L955",
       "weight": 1.0
     },
     {
@@ -20498,7 +21038,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L984",
+      "source_location": "L994",
       "weight": 1.0
     },
     {
@@ -20510,7 +21050,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1004",
+      "source_location": "L1014",
       "weight": 1.0
     },
     {
@@ -20522,7 +21062,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1004",
+      "source_location": "L1014",
       "weight": 1.0
     },
     {
@@ -20534,7 +21074,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L1004",
+      "source_location": "L1014",
       "weight": 1.0
     },
     {
@@ -20846,7 +21386,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -20858,7 +21398,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -20870,7 +21410,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -20882,7 +21422,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -20894,7 +21434,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -20906,7 +21446,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -20918,7 +21458,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -20930,7 +21470,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -20942,7 +21482,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -20954,7 +21494,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -20966,7 +21506,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -20978,7 +21518,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -20990,7 +21530,187 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_cancellationtoken",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_client",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_instant",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_path",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_cancellationtoken",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_client",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_instant",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_path",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_cancellationtoken",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_client",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_path",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_fetch_audio_stream_for_client",
+      "target": "src_youtube_rs_innertube",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L579",
       "weight": 1.0
     },
     {
@@ -21026,7 +21746,55 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L273",
+      "source_location": "L313",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_rs_cancellationtoken",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_rs_client",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_resolve_audio_stream",
+      "target": "playerresponse",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L556",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_resolve_audio_stream",
+      "target": "src_youtube_rs_innertube",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L556",
       "weight": 1.0
     },
     {
@@ -21051,6 +21819,30 @@
       "context": "parameter_type",
       "source_file": "src/youtube.rs",
       "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_sleep_or_cancel",
+      "target": "src_youtube_rs_cancellationtoken",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L306",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_sleep_or_cancel",
+      "target": "src_youtube_rs_duration",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L306",
       "weight": 1.0
     },
     {
@@ -22418,7 +23210,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L1316",
+      "source_location": "L1326",
       "weight": 1.0
     },
     {
@@ -22430,7 +23222,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L974",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -22442,7 +23234,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L961",
+      "source_location": "L971",
       "weight": 1.0
     },
     {
@@ -22454,7 +23246,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L860",
+      "source_location": "L870",
       "weight": 1.0
     },
     {
@@ -22466,7 +23258,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -22478,7 +23270,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -22502,7 +23294,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L1424",
+      "source_location": "L1434",
       "weight": 1.0
     },
     {
@@ -22514,7 +23306,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L915",
+      "source_location": "L925",
       "weight": 1.0
     },
     {
@@ -22526,7 +23318,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L989",
+      "source_location": "L999",
       "weight": 1.0
     },
     {
@@ -22538,7 +23330,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L888",
+      "source_location": "L898",
       "weight": 1.0
     },
     {
@@ -22550,7 +23342,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -22622,7 +23414,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -22634,7 +23426,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -22646,7 +23438,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -22682,7 +23474,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L637",
+      "source_location": "L647",
       "weight": 1.0
     },
     {
@@ -22754,7 +23546,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L766",
+      "source_location": "L776",
       "weight": 1.0
     },
     {
@@ -22790,7 +23582,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -22802,7 +23594,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L957",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -22814,7 +23606,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L955",
       "weight": 1.0
     },
     {
@@ -23114,7 +23906,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L850",
       "weight": 1.0
     },
     {
@@ -23126,7 +23918,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -23138,7 +23930,55 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
+      "source_location": "L400",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_with_retries",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_stream_url",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_fetch_audio_stream_for_client",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L579",
       "weight": 1.0
     },
     {
@@ -23186,7 +24026,31 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/youtube.rs",
-      "source_location": "L273",
+      "source_location": "L313",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_probe_stream",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_resolve_audio_stream",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L556",
       "weight": 1.0
     },
     {
@@ -23211,6 +24075,18 @@
       "context": "return_type",
       "source_file": "src/youtube.rs",
       "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_sleep_or_cancel",
+      "target": "src_youtube_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/youtube.rs",
+      "source_location": "L306",
       "weight": 1.0
     },
     {
@@ -25642,7 +26518,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1004",
+      "source_location": "L1014",
       "weight": 1.0
     },
     {
@@ -25653,7 +26529,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1011",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -25664,7 +26540,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1109",
+      "source_location": "L1119",
       "weight": 1.0
     },
     {
@@ -25675,7 +26551,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1246",
+      "source_location": "L1256",
       "weight": 1.0
     },
     {
@@ -25686,7 +26562,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1260",
+      "source_location": "L1270",
       "weight": 1.0
     },
     {
@@ -25697,7 +26573,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1295",
+      "source_location": "L1305",
       "weight": 1.0
     },
     {
@@ -25708,7 +26584,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1316",
+      "source_location": "L1326",
       "weight": 1.0
     },
     {
@@ -25719,7 +26595,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1331",
+      "source_location": "L1341",
       "weight": 1.0
     },
     {
@@ -25730,7 +26606,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1340",
+      "source_location": "L1350",
       "weight": 1.0
     },
     {
@@ -25741,7 +26617,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1351",
+      "source_location": "L1361",
       "weight": 1.0
     },
     {
@@ -25752,7 +26628,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1364",
+      "source_location": "L1374",
       "weight": 1.0
     },
     {
@@ -25763,7 +26639,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1372",
+      "source_location": "L1382",
       "weight": 1.0
     },
     {
@@ -25774,7 +26650,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1378",
+      "source_location": "L1388",
       "weight": 1.0
     },
     {
@@ -25785,7 +26661,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1390",
+      "source_location": "L1400",
       "weight": 1.0
     },
     {
@@ -25796,7 +26672,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1403",
+      "source_location": "L1413",
       "weight": 1.0
     },
     {
@@ -25807,7 +26683,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1424",
+      "source_location": "L1434",
       "weight": 1.0
     },
     {
@@ -25818,7 +26694,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1431",
+      "source_location": "L1441",
       "weight": 1.0
     },
     {
@@ -25829,7 +26705,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1454",
+      "source_location": "L1464",
       "weight": 1.0
     },
     {
@@ -25840,7 +26716,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1468",
+      "source_location": "L1478",
       "weight": 1.0
     },
     {
@@ -25851,7 +26727,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1483",
+      "source_location": "L1493",
       "weight": 1.0
     },
     {
@@ -25917,7 +26793,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L849",
+      "source_location": "L859",
       "weight": 1.0
     },
     {
@@ -25928,7 +26804,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L860",
+      "source_location": "L870",
       "weight": 1.0
     },
     {
@@ -25939,7 +26815,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L875",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -25950,7 +26826,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L888",
+      "source_location": "L898",
       "weight": 1.0
     },
     {
@@ -25961,7 +26837,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L915",
+      "source_location": "L925",
       "weight": 1.0
     },
     {
@@ -25972,7 +26848,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L929",
+      "source_location": "L939",
       "weight": 1.0
     },
     {
@@ -25983,7 +26859,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L938",
+      "source_location": "L948",
       "weight": 1.0
     },
     {
@@ -25994,7 +26870,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L955",
       "weight": 1.0
     },
     {
@@ -26005,7 +26881,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L957",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -26016,7 +26892,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L961",
+      "source_location": "L971",
       "weight": 1.0
     },
     {
@@ -26027,7 +26903,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L974",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -26038,7 +26914,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L984",
+      "source_location": "L994",
       "weight": 1.0
     },
     {
@@ -26049,7 +26925,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L989",
+      "source_location": "L999",
       "weight": 1.0
     },
     {
@@ -26072,6 +26948,61 @@
       "confidence_score": 1.0,
       "source_file": "src/tunnel.rs",
       "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_parses_duration_text",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L1003",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_detects_login_errors",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L1013",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_detects_download_blocked_errors",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L1026",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_picks_audio_extension",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L1048",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_live_search_resolve_and_download_audio",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L1057",
       "weight": 1.0
     },
     {
@@ -26164,13 +27095,46 @@
     },
     {
       "source": "src_youtube",
+      "target": "src_youtube_is_download_blocked_error",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L286",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_is_retryable_download_error",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L293",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_sleep_or_cancel",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L306",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
       "target": "src_youtube_parse_total_from_content_range",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/youtube.rs",
-      "source_location": "L273",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -26181,7 +27145,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/youtube.rs",
-      "source_location": "L278",
+      "source_location": "L318",
       "weight": 1.0
     },
     {
@@ -26192,18 +27156,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/youtube.rs",
-      "source_location": "L360",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube",
-      "target": "src_youtube_download_audio",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/youtube.rs",
-      "source_location": "L518",
+      "source_location": "L400",
       "weight": 1.0
     },
     {
@@ -26219,6 +27172,39 @@
     },
     {
       "source": "src_youtube",
+      "target": "src_youtube_resolve_audio_stream",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L556",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_fetch_audio_stream_for_client",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L579",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_probe_stream",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L598",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
       "target": "src_youtube_video_id_from_url",
       "relation": "contains",
       "_origin": "ast",
@@ -26230,57 +27216,57 @@
     },
     {
       "source": "src_youtube",
+      "target": "src_youtube_download_single_once",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L651",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_download_single_with_retries",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L757",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_download_stream_url",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L794",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
+      "target": "src_youtube_download_audio",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/youtube.rs",
+      "source_location": "L850",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube",
       "target": "src_youtube_extracts_video_ids_from_urls",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/youtube.rs",
-      "source_location": "L750",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube",
-      "target": "src_youtube_parses_duration_text",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/youtube.rs",
-      "source_location": "L777",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube",
-      "target": "src_youtube_detects_login_errors",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/youtube.rs",
-      "source_location": "L787",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube",
-      "target": "src_youtube_picks_audio_extension",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/youtube.rs",
-      "source_location": "L800",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube",
-      "target": "src_youtube_live_search_resolve_and_download_audio",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/youtube.rs",
-      "source_location": "L809",
+      "source_location": "L976",
       "weight": 1.0
     },
     {
@@ -27622,7 +28608,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L397",
+      "source_location": "L406",
       "weight": 1.0
     },
     {
@@ -27633,7 +28619,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L494",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -27644,7 +28630,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L505",
+      "source_location": "L515",
       "weight": 1.0
     },
     {
@@ -27655,7 +28641,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L509",
+      "source_location": "L519",
       "weight": 1.0
     },
     {
@@ -27666,7 +28652,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L637",
+      "source_location": "L647",
       "weight": 1.0
     },
     {
@@ -27677,7 +28663,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L665",
+      "source_location": "L675",
       "weight": 1.0
     },
     {
@@ -27688,7 +28674,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L680",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -27699,7 +28685,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L700",
+      "source_location": "L710",
       "weight": 1.0
     },
     {
@@ -27710,7 +28696,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L766",
+      "source_location": "L776",
       "weight": 1.0
     },
     {
@@ -27945,7 +28931,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1065",
+      "source_location": "L1075",
       "weight": 1.0
     },
     {
@@ -27957,7 +28943,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1139",
+      "source_location": "L1149",
       "weight": 1.0
     },
     {
@@ -27986,18 +28972,6 @@
     },
     {
       "source": "src_youtube_download_audio",
-      "target": "src_audio_audiohost_drop",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "INFERRED",
-      "confidence_score": 0.85,
-      "context": "call",
-      "source_file": "src/youtube.rs",
-      "source_location": "L702",
-      "weight": 1.0
-    },
-    {
-      "source": "src_youtube_download_audio",
       "target": "src_media_run_command",
       "relation": "calls",
       "_origin": "ast",
@@ -28005,7 +28979,19 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "src/youtube.rs",
-      "source_location": "L729",
+      "source_location": "L955",
+      "weight": 1.0
+    },
+    {
+      "source": "src_youtube_download_single_once",
+      "target": "src_audio_audiohost_drop",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "context": "call",
+      "source_file": "src/youtube.rs",
+      "source_location": "L749",
       "weight": 1.0
     }
   ],

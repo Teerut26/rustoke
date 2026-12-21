@@ -7,7 +7,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::model::SearchResult;
+use crate::model::{PlayMode, SearchResult};
 use crate::state::Shared;
 
 pub fn router(shared: Arc<Shared>) -> Router {
@@ -64,6 +64,8 @@ struct QueueReq {
     title: Option<String>,
     artist: Option<String>,
     duration_secs: Option<f64>,
+    mode: Option<String>,
+    query: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -111,20 +113,34 @@ async fn api_queue(
 ) -> Result<Json<QueueResp>, ApiError> {
     let client_id = req.client_id.unwrap_or_default();
     let name = req.name.unwrap_or_default();
-    let meta = if let Some(url) = req.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
-        shared.resolve_link(url).await.map_err(bad_request)?
+    let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
+    let (meta, from_url) = if let Some(url) = req.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        (shared.resolve_link(url).await.map_err(bad_request)?, true)
     } else if let Some(video_id) = req.video_id.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
-        SearchResult {
-            video_id: video_id.to_string(),
-            title: req.title.unwrap_or_else(|| "ไม่ทราบชื่อเพลง".to_string()),
-            artist: req.artist.unwrap_or_else(|| "YouTube".to_string()),
-            duration_secs: req.duration_secs,
-        }
+        (
+            SearchResult {
+                video_id: video_id.to_string(),
+                title: req.title.unwrap_or_else(|| "ไม่ทราบชื่อเพลง".to_string()),
+                artist: req.artist.unwrap_or_else(|| "YouTube".to_string()),
+                duration_secs: req.duration_secs,
+            },
+            false,
+        )
     } else {
         return Err(bad_request("ต้องระบุชื่อเพลงจากผลค้นหา หรือลิงก์ YouTube"));
     };
+    // Video modes search YouTube with "karaoke" appended and stream the first
+    // matching video. Pasted links are explicit and are kept as-is.
+    let meta = if mode.is_video() && !from_url {
+        shared
+            .resolve_karaoke_meta(&meta, req.query.as_deref())
+            .await
+            .map_err(bad_request)?
+    } else {
+        meta
+    };
 
-    match shared.enqueue(&client_id, &name, meta) {
+    match shared.enqueue(&client_id, &name, meta, mode) {
         Ok(song) => Ok(Json(QueueResp { ok: true, id: song.id })),
         Err(msg) => Err(bad_request(msg)),
     }

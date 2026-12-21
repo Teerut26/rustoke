@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use innertube_rs::endpoints::player::{resolve_stream_url_full, select_format};
 use innertube_rs::{
     FormatFilter, FormatType, Innertube, InnertubeError, QualityPreference, SearchResultItem,
+    StreamingFormat,
 };
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
@@ -590,6 +591,117 @@ async fn fetch_audio_stream_for_client(
         .await
         .map_err(map_innertube_error)?;
     resolve_audio_stream(client, &info.player_response)
+}
+
+/// Direct stream URLs for video playback (never written to disk).
+#[derive(Clone, Debug)]
+pub struct VideoStreams {
+    pub audio_url: String,
+    pub video_url: String,
+}
+
+/// Pick a video-only stream suitable for in-app playback (H.264/MP4, <= 720p preferred).
+fn select_video_format<'a>(
+    info: &'a innertube_rs::models::video::PlayerResponse,
+) -> Result<&'a StreamingFormat, String> {
+    let streaming_data = info
+        .streaming_data
+        .as_ref()
+        .ok_or_else(|| "ไม่พบข้อมูลสตรีมวิดีโอจาก YouTube".to_string())?;
+    let is_mp4_video = |f: &&StreamingFormat| f.is_video_only() && f.mime_type.contains("video/mp4");
+    let is_video = |f: &&StreamingFormat| f.is_video_only();
+    let is_any_video = |f: &&StreamingFormat| f.mime_type.starts_with("video/");
+
+    let mut candidates: Vec<&StreamingFormat> = streaming_data
+        .adaptive_formats
+        .iter()
+        .filter(is_mp4_video)
+        .collect();
+    if candidates.is_empty() {
+        candidates = streaming_data.adaptive_formats.iter().filter(is_video).collect();
+    }
+    if candidates.is_empty() {
+        candidates = streaming_data.adaptive_formats.iter().filter(is_any_video).collect();
+    }
+    if candidates.is_empty() {
+        candidates = streaming_data.formats.iter().filter(is_any_video).collect();
+    }
+    if candidates.is_empty() {
+        return Err("ไม่พบฟอร์แมตวิดีโอจาก YouTube".to_string());
+    }
+    // Prefer 720p or lower (fast to decode) and the highest available up to 720p.
+    let capped = candidates
+        .iter()
+        .copied()
+        .filter(|f| f.height.unwrap_or(0) <= 720)
+        .max_by_key(|f| (f.height.unwrap_or(0), f.bitrate));
+    if let Some(found) = capped {
+        return Ok(found);
+    }
+    candidates
+        .into_iter()
+        .min_by_key(|f| (f.height.unwrap_or(u32::MAX), f.bitrate))
+        .ok_or_else(|| "ไม่พบฟอร์แมตวิดีโอจาก YouTube".to_string())
+}
+
+fn resolve_video_streams_from_response(
+    client: &Innertube,
+    info: &innertube_rs::models::video::PlayerResponse,
+) -> Result<VideoStreams, String> {
+    let (audio_url, _ext) = resolve_audio_stream(client, info)?;
+    let video_format = select_video_format(info)?;
+    let video_url = resolve_stream_url_full(
+        video_format,
+        &client.player.decipherer,
+        client.session.po_token.as_deref(),
+        None,
+    )
+    .map_err(map_innertube_error)?;
+    Ok(VideoStreams {
+        audio_url,
+        video_url,
+    })
+}
+
+async fn fetch_streams_for_client(
+    client: &Innertube,
+    video_id: &str,
+    client_name: Option<&str>,
+) -> Result<VideoStreams, String> {
+    let options = client_name.map(|name| innertube_rs::models::video::GetVideoInfoOptions {
+        client: Some(name.to_string()),
+        ..Default::default()
+    });
+    let info = client
+        .get_basic_info(video_id, options.as_ref())
+        .await
+        .map_err(map_innertube_error)?;
+    resolve_video_streams_from_response(client, &info.player_response)
+}
+
+/// Resolve fresh direct audio + video stream URLs for a video ID. Tries the
+/// default client first and falls back to the alternate clients that expose
+/// direct stream URLs when YouTube rejects the default response.
+pub async fn resolve_video_streams(
+    client: &Innertube,
+    video_id: &str,
+) -> Result<VideoStreams, String> {
+    let mut last_err = String::new();
+    for attempt in 0..=STREAM_FALLBACK_CLIENTS.len() {
+        let client_name = if attempt == 0 {
+            None
+        } else {
+            Some(STREAM_FALLBACK_CLIENTS[attempt - 1])
+        };
+        match fetch_streams_for_client(client, video_id, client_name).await {
+            Ok(streams) => return Ok(streams),
+            Err(e) => {
+                eprintln!("[youtube] ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ (attempt {attempt}): {e}");
+                last_err = e;
+            }
+        }
+    }
+    Err(last_err)
 }
 
 /// Probe a stream URL with a 1-byte range request.

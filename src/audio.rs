@@ -474,6 +474,10 @@ impl EngineHandle {
         self.snap.to_snapshot()
     }
 
+    pub fn output_rate(&self) -> u32 {
+        self.state.lock().unwrap().output_rate
+    }
+
     /// Decode both stems (blocking) and make the track ready to play (paused until `play`).
     /// Returns the track duration in seconds.
     pub fn load_wavs(&self, instrumental: &Path, vocals: &Path) -> Result<f64, String> {
@@ -483,9 +487,30 @@ impl EngineHandle {
         };
         let ins = decode_wav_stereo(instrumental, rate)?;
         let voc = decode_wav_stereo(vocals, rate)?;
+        self.install_track(ins, voc, 0.0, "ไฟล์เสียงที่แยกได้ว่างเปล่า")
+    }
+
+    /// Install already-decoded stereo PCM into the engine (used for streamed video
+    /// audio that is never written to disk). Returns the track duration in seconds.
+    pub fn load_pcm(
+        &self,
+        instrumental: Vec<[f32; 2]>,
+        vocals: Vec<[f32; 2]>,
+        vocal_gain: f32,
+    ) -> Result<f64, String> {
+        self.install_track(instrumental, vocals, vocal_gain, "ไฟล์เสียงว่างเปล่า")
+    }
+
+    fn install_track(
+        &self,
+        ins: Vec<[f32; 2]>,
+        voc: Vec<[f32; 2]>,
+        vocal_gain: f32,
+        empty_error: &str,
+    ) -> Result<f64, String> {
         let total = ins.len().max(voc.len());
         if total == 0 {
-            return Err("ไฟล์เสียงที่แยกได้ว่างเปล่า".to_string());
+            return Err(empty_error.to_string());
         }
         let mut st = self.state.lock().unwrap();
         st.stop_locked();
@@ -496,7 +521,7 @@ impl EngineHandle {
         st.total_frames = total;
         st.pitch_semitones = 0.0;
         st.speed = 1.0;
-        st.vocal_gain = 0.0; // every song starts in karaoke (vocals removed) mode
+        st.vocal_gain = vocal_gain;
         st.stretcher = Some(make_stretcher(st.output_rate, st.speed, st.pitch_semitones));
         st.paused = false;
         st.reset_stream_state(0);
@@ -790,6 +815,21 @@ fn try_init_cpal() -> Result<(EngineHandle, AudioHost), String> {
 }
 
 /// Decode a WAV file to stereo f32 frames, resampled to `target_rate`.
+/// Convert raw f32le interleaved stereo PCM (ffmpeg `-f f32le -ac 2`) into frames.
+pub fn parse_pcm_f32le_stereo(bytes: &[u8]) -> Vec<[f32; 2]> {
+    let mut out = Vec::with_capacity(bytes.len() / 8);
+    for chunk in bytes.chunks_exact(8) {
+        let l = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        let r = f32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+        if l.is_finite() && r.is_finite() {
+            out.push([l, r]);
+        } else {
+            out.push([0.0, 0.0]);
+        }
+    }
+    out
+}
+
 fn decode_wav_stereo(path: &Path, target_rate: u32) -> Result<Vec<[f32; 2]>, String> {
     let mut reader = hound::WavReader::open(path)
         .map_err(|e| format!("เปิดไฟล์เสียง {} ไม่สำเร็จ: {e}", path.display()))?;

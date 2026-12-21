@@ -62,6 +62,65 @@ pub struct LyricLine {
     pub text: String,
 }
 
+/// Playback mode chosen per song when it is added to the queue.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlayMode {
+    /// Mode 1: download audio, remove vocals, show synced lyrics (original app).
+    #[default]
+    Karaoke,
+    /// Mode 2: search with "karaoke" appended, stream the YouTube video with
+    /// original audio (no vocal removal), no lyrics.
+    Video,
+    /// Mode 3: like mode 2 but audio is separated and vocals are removed while
+    /// the video picture keeps playing.
+    VideoKaraoke,
+}
+
+impl PlayMode {
+    pub fn parse(raw: Option<&str>) -> Result<Self, String> {
+        let key = raw.unwrap_or("").trim().to_ascii_lowercase().replace('-', "_");
+        match key.as_str() {
+            "" | "karaoke" | "1" | "mode1" => Ok(PlayMode::Karaoke),
+            "video" | "2" | "video_original" | "mode2" => Ok(PlayMode::Video),
+            "video_karaoke" | "3" | "videokaraoke" | "mode3" => Ok(PlayMode::VideoKaraoke),
+            other => Err(format!("ไม่รู้จักโหมดการเล่น: {other}")),
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            PlayMode::Karaoke => "karaoke",
+            PlayMode::Video => "video",
+            PlayMode::VideoKaraoke => "video_karaoke",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PlayMode::Karaoke => "คาราโอเกะ (ตัดเสียง + เนื้อเพลง)",
+            PlayMode::Video => "วิดีโอ (ไม่ตัดเสียง)",
+            PlayMode::VideoKaraoke => "วิดีโอ (ตัดเสียงร้อง)",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            PlayMode::Karaoke => "คาราโอเกะ",
+            PlayMode::Video => "วิดีโอ",
+            PlayMode::VideoKaraoke => "วิดีโอ · ตัดเสียง",
+        }
+    }
+
+    pub fn is_video(self) -> bool {
+        matches!(self, PlayMode::Video | PlayMode::VideoKaraoke)
+    }
+
+    pub fn cuts_vocals(self) -> bool {
+        matches!(self, PlayMode::Karaoke | PlayMode::VideoKaraoke)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Song {
     pub id: String,
@@ -73,6 +132,7 @@ pub struct Song {
     pub owner_id: String,
     pub owner_name: String,
     pub added_seq: u64,
+    pub mode: PlayMode,
     pub status: SongStatus,
     pub workdir: PathBuf,
     pub instrumental_path: Option<PathBuf>,
