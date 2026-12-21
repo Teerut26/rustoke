@@ -1,6 +1,6 @@
 # Rustoke 🎤
 
-คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube, ดาวน์โหลดด้วย **yt-dlp**, แยกเสียงร้อง/ดนตรีด้วย **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
+คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube ผ่าน **YouTube InnerTube** (`innertube-rs`), ดาวน์โหลดเสียงด้วย **innertube-rs + ffmpeg**, แยกเสียงร้อง/ดนตรีด้วย **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
 
 รองรับ **Linux** และ **Windows**
 
@@ -14,7 +14,7 @@
 - **QR Code + Cloudflare Quick Tunnel**: เปิด `cloudflared tunnel --url http://127.0.0.1:<port>` อัตโนมัติ แล้วโชว์ QR ของลิงก์ `https://*.trycloudflare.com`
 - **เว็บรีโมตบนมือถือ (ภาษาไทย)**: ตั้งชื่อเล่น, ค้นหา YouTube หรือวางลิงก์, ดูคิว/เพลงกำลังเล่น, ลบเพลงของตัวเอง; เป็นไฟล์ HTML เดียวฝังในไบนารี
 - **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
-- **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบจำเซสชันไว้ใช้กับ yt-dlp (`--cookies`) จนกว่าจะออกจากระบบ ใช้แก้ปัญหา “Sign in to confirm you’re not a bot” / คลิปจำกัดอายุ
+- **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบเก็บ OAuth token ของ YouTube on TV ไว้ใช้กับ InnerTube โดยตรง (ไม่แลกคุกกี้เว็บ ไม่ใช้ yt-dlp) จนกว่าจะออกจากระบบ ใช้แก้ปัญหา “Sign in to confirm you’re not a bot” / คลิปจำกัดอายุ
 - **Demucs 2 stems**: `vocals.wav` + `no_vocals.wav` (instrumental) แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดล Demucs ได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที)
 - **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
@@ -27,7 +27,7 @@
 | โปรแกรม | ใช้ทำอะไร | หมายเหตุ |
 |---|---|---|
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
-| `yt-dlp` + `ffmpeg` | ค้นหา/ดาวน์โหลดเสียง YouTube | ต้องอยู่ใน `PATH` |
+| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับ Demucs | ต้องอยู่ใน `PATH` (หรือกำหนด `RUSTOKE_FFMPEG`) |
 | `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี | ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
@@ -41,8 +41,7 @@ sudo apt update
 sudo apt install -y build-essential pkg-config clang libclang-dev \
   libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
   libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
-  ffmpeg python3 python3-venv pipx
-pipx install yt-dlp
+  ffmpeg python3 python3-venv
 
 # Demucs (แนะนำแยก venv; ใช้ CPU torch เพื่อไม่ดาวน์โหลด CUDA ก้อนใหญ่)
 python3 -m venv ~/.venvs/demucs
@@ -66,7 +65,6 @@ echo 'export PATH="$HOME/.venvs/demucs/bin:$PATH"' >> ~/.bashrc
 2. ติดตั้งเครื่องมือ (ตัวอย่างด้วย winget):
 
 ```powershell
-winget install --id yt-dlp.yt-dlp -e
 winget install --id Gyan.FFmpeg -e
 winget install --id Cloudflare.cloudflared -e
 winget install --id Python.Python.3.12 -e
@@ -125,7 +123,7 @@ cargo build --release
 |---|---|---|
 | `RUSTOKE_PORT` | `8787` | พอร์ตเซิร์ฟเวอร์เว็บรีโมต |
 | `RUSTOKE_QUEUE_LIMIT` | `3` | จำนวนเพลงสูงสุดต่อคนในคิว (ไม่นับเพลงที่กำลังเล่น/ล้มเหลว) |
-| `RUSTOKE_YTDLP` | `yt-dlp` | path/ชื่อคำสั่ง yt-dlp |
+| `RUSTOKE_FFMPEG` | `ffmpeg` | path/ชื่อคำสั่ง ffmpeg |
 | `RUSTOKE_DEMUCS` | `demucs` | path/ชื่อคำสั่ง demucs |
 | `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
 | `RUSTOKE_DEMUCS_MODEL` | `htdemucs` | ชื่อโมเดล Demucs (ถ้าตั้งไว้จะมากกว่าค่าที่เลือกและบันทึกจาก GUI) |
@@ -148,7 +146,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-     yt-dlp ดาวน์โหลด          Demucs --two-stems vocals     LRCLIB lyrics
+  innertube-rs + ffmpeg        Demucs --two-stems vocals     LRCLIB lyrics
      (input.wav)               (vocals.wav, instrumental.wav)  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
@@ -191,8 +189,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 - Quick Tunnel เป็นลิงก์สาธารณะแบบสุ่มใหม่ทุกครั้งที่เปิดแอป และปิดเมื่อปิดแอป — ใครมีลิงก์ก็เพิ่มเพลงได้ (ไม่มีรหัสผ่าน) เหมาะกับงานปาร์ตี้ในบ้าน/วงแคบ
 - ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
-- วิดีโอ YouTube บางคลิปอาจดาวน์โหลดไม่ได้ผ่าน yt-dlp (ต้องล็อกอิน/จำกัดอายุ/DRM/ผู้ให้บริการบล็อก IP) ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่งคุกกี้เซสชันให้ yt-dlp อัตโนมัติ (yt-dlp เวอร์ชันใหม่ไม่รองรับ `--username oauth` โดยตรง จึงแลกโทเค็นเป็นคุกกี้ผ่าน `OAuthLogin` → `MergeSession` แล้วเขียนเป็นไฟล์ `youtube_cookies.txt`)
-- ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json` และ `youtube_cookies.txt`, สิทธิ์ 600 บน Unix) — ไฟล์คุกกี้ให้สิทธิ์เข้าถึงบัญชี Google ห้ามแชร์ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
+- วิดีโอ YouTube บางคลิปอาจเล่น/ดาวน์โหลดไม่ได้ถ้าต้องล็อกอิน จำกัดอายุ หรือถูกจำกัดตามภูมิภาค/IP ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่ง OAuth token ของ YouTube on TV (`Authorization: Bearer`) ให้ InnerTube โดยตรง และจะลองแบบไม่ล็อกอินให้อีกทางสำหรับคลิปสาธารณะ
+- ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json`, สิทธิ์ 600 บน Unix) — ห้ามแชร์ไฟล์นี้ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
 - ครั้งแรกของ Demucs ต้องอินเทอร์เน็ตสำหรับดาวน์โหลดโมเดล; ถ้าใช้ CPU ล้วนจะใช้เวลาประมาณความยาวเพลงหรือมากกว่า
 
 ---
@@ -205,8 +203,9 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/config.rs` | ค่าเริ่มต้น, parse CLI/env, ตำแหน่งแคชตามพอร์ต |
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
 | `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
-| `src/media.rs` | เรียก yt-dlp (search/resolve/download), Demucs (2 stems), ตรวจ dependency |
-| `src/youtube_auth.rs` | ล็อกอิน YouTube แบบ Smart TV (device code), แลกโทเค็นเป็นคุกกี้, เก็บ/ต่ออายุเซสชัน |
+| `src/youtube.rs` | ค้นหา/อ่านลิงก์/ดาวน์โหลดเสียง YouTube ผ่าน `innertube-rs` + แปลงเป็น WAV ด้วย ffmpeg |
+| `src/youtube_auth.rs` | ล็อกอิน YouTube แบบ Smart TV (device code ผ่าน `innertube-rs`), เก็บ/ต่ออายุ OAuth token, ดูแล client ที่ล็อกอิน |
+| `src/media.rs` | Demucs (2 stems), ตรวจ dependency (ffmpeg/Demucs/cloudflared), helper รันคำสั่ง |
 | `src/state.rs` | `Shared`, คิว round-robin, pipeline เตรียมเพลง, director ควบคุมการเล่น, DTO ของ API |
 | `src/audio.rs` | `EngineState`/`EngineHandle`, cpal output, decode/resample WAV, Rubber Band realtime, null audio |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove` |
@@ -232,6 +231,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 ```bash
 cargo test                 # unit tests (คิว, LRC parser, resampler, realtime stretcher, ฯลฯ)
 cargo test live_fetch_yellow_has_synced_lyrics -- --ignored --nocapture   # ทดสอบเรียก LRCLIB จริง
+cargo test live_search_resolve_and_download_audio -- --ignored --nocapture  # ทดสอบค้นหา/ดาวน์โหลด YouTube จริง
 ```
 
 ทดสอบโหมดไม่มีหน้าจอ/ไม่มีอุปกรณ์เสียง:

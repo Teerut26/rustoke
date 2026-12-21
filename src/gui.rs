@@ -1092,7 +1092,7 @@ fn youtube_login_section(ui: &mut egui::Ui, shared: &Arc<Shared>) {
     ui.add(
         egui::Label::new(
             RichText::new(
-                "ใช้แก้ปัญหา yt-dlp ที่ขอให้ล็อกอินหรือยืนยันว่าไม่ใช่บอท โดยไม่ต้องส่งรหัสผ่านให้แอป — ล็อกอินครั้งเดียวแล้วจำไว้จนกว่าจะออกจากระบบ",
+                "ใช้บัญชี YouTube กับ InnerTube โดยตรง (ไม่ใช้ yt-dlp) — สำหรับคลิปที่ต้องล็อกอินหรือยืนยันว่าไม่ใช่บอท ไม่ต้องส่งรหัสผ่านให้แอป ล็อกอินครั้งเดียวแล้วจำไว้จนกว่าจะออกจากระบบ",
             )
             .size(10.5)
             .color(DIM),
@@ -1548,8 +1548,8 @@ fn idle_view(
     let deps = &dto.server.deps;
     if deps.checked {
         let mut missing = Vec::new();
-        if !deps.yt_dlp {
-            missing.push("ไม่พบ yt-dlp — ค้นหา/ดาวน์โหลดเพลงจะไม่ทำงาน (ติดตั้ง yt-dlp + ffmpeg)");
+        if !deps.ffmpeg {
+            missing.push("ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงาน (ติดตั้ง ffmpeg)");
         }
         if !deps.demucs {
             missing.push("ไม่พบ Demucs — แยกเสียงร้อง/ดนตรีไม่ได้ (ติดตั้ง demucs)");

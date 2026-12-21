@@ -567,8 +567,8 @@
     var install = server.install || { status: 'idle' };
     var msgs = [];
     if (deps.checked) {
-      if (deps.yt_dlp === false) {
-        msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ yt-dlp — ค้นหา/เพิ่มเพลงจะไม่สำเร็จ');
+      if (deps.ffmpeg === false) {
+        msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่สำเร็จ');
       }
       if (deps.demucs === false) {
         msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ Demucs — จะแยกเสียงร้องไม่ได้');

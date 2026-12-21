@@ -82,8 +82,12 @@ pub struct Shared {
     pub install: Mutex<InstallState>,
     /// YouTube Smart TV login state (desktop only).
     pub youtube_auth: Mutex<crate::youtube_auth::State>,
-    /// Serializes token refresh / cookie minting.
+    /// Serializes token refresh.
     pub youtube_refresh_lock: tokio::sync::Mutex<()>,
+    /// Cached innertube-rs client (signed in with the TV login when available).
+    pub yt_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
+    /// Cached anonymous innertube-rs client used as fallback.
+    pub yt_anon_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
     pub tunnel: Mutex<TunnelState>,
     pub tools_changed: Notify,
     pub runtime: std::sync::OnceLock<tokio::runtime::Handle>,
@@ -128,6 +132,8 @@ impl Shared {
             install: Mutex::new(InstallState::default()),
             youtube_auth: Mutex::new(crate::youtube_auth::load_initial_state()),
             youtube_refresh_lock: tokio::sync::Mutex::new(()),
+            yt_client: tokio::sync::Mutex::new(None),
+            yt_anon_client: tokio::sync::Mutex::new(None),
             tunnel: Mutex::new(tunnel),
             tools_changed: Notify::new(),
             runtime: std::sync::OnceLock::new(),
@@ -210,7 +216,7 @@ impl Shared {
     // Search + enqueue
     // ---------------------------------------------------------------------
 
-    /// Search YouTube via yt-dlp, using a short-lived in-memory cache.
+    /// Search YouTube via innertube-rs, using a short-lived in-memory cache.
     pub async fn search(self: &Arc<Self>, raw_query: &str) -> Result<Vec<SearchResult>, String> {
         let q = raw_query.trim();
         if q.is_empty() {
@@ -223,14 +229,23 @@ impl Shared {
         if let Some(cached) = self.cached_search(&key) {
             return Ok(cached);
         }
-        let deps = self.deps.lock().unwrap().clone();
-        if deps.checked && !deps.yt_dlp {
-            return Err("เซิร์ฟเวอร์ไม่พบ yt-dlp — ติดตั้ง yt-dlp หรือกำหนด RUSTOKE_YTDLP ก่อนนะ".to_string());
-        }
-        let cookies = self.youtube_cookie_file().await;
-        let results = media::search_youtube(&self.config, q, cookies.as_deref())
+        let client = self
+            .youtube_client()
             .await
             .map_err(|e| self.decorate_youtube_error(e))?;
+        let results = match crate::youtube::search(&client, q, self.config.search_limit).await {
+            Ok(results) => results,
+            Err(primary_err) if self.youtube_is_logged_in() => {
+                eprintln!("[youtube] ค้นหาด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
+                match self.youtube_anon_client().await {
+                    Ok(anon) => crate::youtube::search(&anon, q, self.config.search_limit)
+                        .await
+                        .map_err(|e| self.decorate_youtube_error(e))?,
+                    Err(_) => return Err(self.decorate_youtube_error(primary_err)),
+                }
+            }
+            Err(e) => return Err(self.decorate_youtube_error(e)),
+        };
         let mut cache = self.search_cache.lock().unwrap();
         cache.insert(
             key,
@@ -259,21 +274,73 @@ impl Shared {
 
     /// Resolve a pasted YouTube link into metadata.
     pub async fn resolve_link(self: &Arc<Self>, url: &str) -> Result<SearchResult, String> {
-        let cookies = self.youtube_cookie_file().await;
-        media::resolve_url(&self.config, url, cookies.as_deref())
+        if !media::is_youtube_url(url) {
+            return Err("รองรับเฉพาะลิงก์ YouTube (youtube.com / youtu.be) เท่านั้น".to_string());
+        }
+        let client = self
+            .youtube_client()
             .await
-            .map_err(|e| self.decorate_youtube_error(e))
+            .map_err(|e| self.decorate_youtube_error(e))?;
+        match crate::youtube::resolve_url(&client, url).await {
+            Ok(meta) => Ok(meta),
+            Err(primary_err) if self.youtube_is_logged_in() => {
+                eprintln!("[youtube] อ่านลิงก์ด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
+                match self.youtube_anon_client().await {
+                    Ok(anon) => crate::youtube::resolve_url(&anon, url)
+                        .await
+                        .map_err(|e| self.decorate_youtube_error(e)),
+                    Err(_) => Err(self.decorate_youtube_error(primary_err)),
+                }
+            }
+            Err(e) => Err(self.decorate_youtube_error(e)),
+        }
     }
 
-    /// When not logged in, login-related yt-dlp failures point the user to the
-    /// TV login in Settings.
-    fn decorate_youtube_error(&self, message: String) -> String {
-        if !self.youtube_is_logged_in() && media::is_youtube_login_error(&message) {
+    /// When not logged in, login-related YouTube failures point the user to
+    /// the TV login in Settings.
+    pub(crate) fn decorate_youtube_error(&self, message: String) -> String {
+        if !self.youtube_is_logged_in() && crate::youtube::is_login_error(&message) {
             format!(
                 "{message} · ต้องล็อกอิน YouTube: เปิด ตั้งค่า → ล็อกอิน YouTube (แบบ Smart TV)"
             )
         } else {
             message
+        }
+    }
+
+    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`),
+    /// falling back to an anonymous session when the signed-in session cannot play
+    /// a public video.
+    pub(crate) async fn youtube_download_audio(
+        self: &Arc<Self>,
+        url: &str,
+        workdir: &std::path::Path,
+        cancel: &CancellationToken,
+    ) -> Result<PathBuf, String> {
+        let client = self
+            .youtube_client()
+            .await
+            .map_err(|e| self.decorate_youtube_error(e))?;
+        match crate::youtube::download_audio(&self.config, &client, url, workdir, cancel).await {
+            Ok(path) => Ok(path),
+            Err(primary_err) if self.youtube_is_logged_in() && !cancel.is_cancelled() => {
+                eprintln!("[youtube] ดาวน์โหลดด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
+                let _ = std::fs::remove_dir_all(workdir);
+                let _ = std::fs::create_dir_all(workdir);
+                match self.youtube_anon_client().await {
+                    Ok(anon) => crate::youtube::download_audio(
+                        &self.config,
+                        &anon,
+                        url,
+                        workdir,
+                        cancel,
+                    )
+                    .await
+                    .map_err(|e| self.decorate_youtube_error(e)),
+                    Err(_) => Err(self.decorate_youtube_error(primary_err)),
+                }
+            }
+            Err(e) => Err(self.decorate_youtube_error(e)),
         }
     }
 
@@ -609,7 +676,7 @@ impl Shared {
                 queue_limit: self.config.queue_limit,
                 deps: DepsDto {
                     checked: deps.checked,
-                    yt_dlp: deps.yt_dlp,
+                    ffmpeg: deps.ffmpeg,
                     demucs: deps.demucs,
                     cloudflared: deps.cloudflared,
                 },
@@ -698,7 +765,7 @@ fn pick_candidate(inner: &Inner) -> Option<usize> {
 }
 
 // ---------------------------------------------------------------------
-// Background pipeline (yt-dlp -> Demucs -> lyrics)
+// Background pipeline (innertube-rs -> Demucs -> lyrics)
 // ---------------------------------------------------------------------
 
 struct SongInfo {
@@ -797,17 +864,16 @@ async fn run_pipeline(
         return Err(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"));
     }
 
-    // 1) Download with yt-dlp.
+    // 1) Download with innertube-rs (YouTube InnerTube).
     update_song(shared, song_id, |s| s.status = SongStatus::Downloading);
     let wav = {
         let permit = tokio::select! {
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.download_sem.acquire() => p.map_err(|_| "ระบบดาวน์โหลดหยุดทำงาน".to_string())?,
         };
-        let cookies = shared.youtube_cookie_file().await;
-        let res = media::download_audio(cfg, &info.url, &info.workdir, cookies.as_deref(), cancel)
-            .await
-            .map_err(|e| shared.decorate_youtube_error(e.message("yt-dlp")));
+        let res = shared
+            .youtube_download_audio(&info.url, &info.workdir, cancel)
+            .await;
         drop(permit);
         res?
     };
@@ -996,7 +1062,7 @@ pub struct ServerDto {
 #[derive(Serialize, Clone, Debug)]
 pub struct DepsDto {
     pub checked: bool,
-    pub yt_dlp: bool,
+    pub ffmpeg: bool,
     pub demucs: bool,
     pub cloudflared: bool,
 }

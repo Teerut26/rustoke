@@ -12,7 +12,7 @@ pub struct Config {
     pub port: u16,
     pub queue_limit: usize,
     pub search_limit: usize,
-    pub yt_dlp: String,
+    pub ffmpeg: String,
     pub demucs: String,
     pub cloudflared: String,
     pub demucs_model: String,
@@ -27,7 +27,7 @@ impl Default for Config {
             port: DEFAULT_PORT,
             queue_limit: DEFAULT_QUEUE_LIMIT,
             search_limit: DEFAULT_SEARCH_LIMIT,
-            yt_dlp: "yt-dlp".to_string(),
+            ffmpeg: "ffmpeg".to_string(),
             demucs: "demucs".to_string(),
             cloudflared: "cloudflared".to_string(),
             demucs_model: "htdemucs".to_string(),
@@ -117,7 +117,7 @@ pub fn help_text() -> &'static str {
   --help, -h          แสดงข้อความนี้
 
 ตัวแปรสภาพแวดล้อม:
-  RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_YTDLP, RUSTOKE_DEMUCS,
+  RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_FFMPEG, RUSTOKE_DEMUCS,
   RUSTOKE_CLOUDFLARED, RUSTOKE_DEMUCS_MODEL, RUSTOKE_NO_TUNNEL=1,
   RUSTOKE_DATA_DIR
 "
@@ -144,9 +144,9 @@ impl Config {
                 }
             }
         }
-        if let Ok(v) = std::env::var("RUSTOKE_YTDLP") {
+        if let Ok(v) = std::env::var("RUSTOKE_FFMPEG") {
             if !v.trim().is_empty() {
-                cfg.yt_dlp = v;
+                cfg.ffmpeg = v;
             }
         }
         if let Ok(v) = std::env::var("RUSTOKE_DEMUCS") {
