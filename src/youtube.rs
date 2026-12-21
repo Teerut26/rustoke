@@ -183,14 +183,10 @@ pub async fn search(
     Ok(out)
 }
 
-async fn fetch_video(
-    client: &Innertube,
+fn parse_video_response(
     video_id: &str,
+    info: innertube_rs::models::video::PlayerResponse,
 ) -> Result<(innertube_rs::models::video::PlayerResponse, SearchResult), String> {
-    let info = client
-        .get_video_info(video_id)
-        .await
-        .map_err(map_innertube_error)?;
     if info.playability_status.status != "OK" {
         let reason = info
             .playability_status
@@ -239,6 +235,44 @@ async fn fetch_video(
     ))
 }
 
+async fn fetch_video(
+    client: &Innertube,
+    video_id: &str,
+) -> Result<(innertube_rs::models::video::PlayerResponse, SearchResult), String> {
+    // Request an explicit client (instead of the unqualified default call, which
+    // triggers an internal multi-client fallback burst and can make YouTube
+    // reject the freshly issued stream URLs with HTTP 403).
+    let mut last_err = String::new();
+    for client_name in STREAM_FALLBACK_CLIENTS {
+        let options = innertube_rs::models::video::GetVideoInfoOptions {
+            client: Some((*client_name).to_string()),
+            ..Default::default()
+        };
+        match client.get_basic_info(video_id, Some(&options)).await {
+            Ok(info) => match parse_video_response(video_id, info.player_response) {
+                Ok(pair) => return Ok(pair),
+                Err(e) => {
+                    if is_login_error(&e) {
+                        return Err(e);
+                    }
+                    last_err = e;
+                }
+            },
+            Err(e) => {
+                let msg = map_innertube_error(e);
+                if is_login_error(&msg) {
+                    return Err(msg);
+                }
+                last_err = msg;
+            }
+        }
+    }
+    if last_err.is_empty() {
+        last_err = "ไม่พบข้อมูลวิดีโอ YouTube".to_string();
+    }
+    Err(last_err)
+}
+
 pub async fn resolve_url(client: &Innertube, url: &str) -> Result<SearchResult, String> {
     let video_id = video_id_from_url(url)
         .ok_or_else(|| "รองรับเฉพาะลิงก์ YouTube (youtube.com / youtu.be) เท่านั้น".to_string())?;
@@ -280,7 +314,7 @@ const RETRY_BASE_DELAY: Duration = Duration::from_millis(600);
 /// Explicit InnerTube clients whose player responses still expose direct
 /// stream URLs with a different signature/PO-token path (used when the default
 /// client's URL is rejected with 403).
-const STREAM_FALLBACK_CLIENTS: &[&str] = &["VISIONOS", "ANDROID_VR", "IOS"];
+const STREAM_FALLBACK_CLIENTS: &[&str] = &["VISIONOS", "IOS", "ANDROID_VR"];
 
 /// True when a download failure means YouTube refused the stream request
 /// (HTTP 403/429) rather than a local problem.
@@ -598,6 +632,32 @@ async fn fetch_audio_stream_for_client(
 pub struct VideoStreams {
     pub audio_url: String,
     pub video_url: String,
+    /// User-Agent of the InnerTube client that issued the stream URLs.
+    pub user_agent: String,
+}
+
+/// InnerTube puts the issuing client into the `c=` query parameter. Signed
+/// googlevideo URLs can be bound to that client/UA, so ffmpeg should identify
+/// itself the same way.
+pub fn user_agent_for_stream_url(url: &str) -> &'static str {
+    use innertube_rs::constants::clients;
+    if let Ok(parsed) = reqwest::Url::parse(url) {
+        for (key, value) in parsed.query_pairs() {
+            if key == "c" {
+                return match value.to_ascii_uppercase().as_str() {
+                    "VISIONOS" => clients::VISIONOS_USER_AGENT,
+                    "ANDROID_VR" => clients::ANDROID_VR_USER_AGENT,
+                    "IOS" => clients::IOS_USER_AGENT,
+                    "ANDROID" => clients::ANDROID_USER_AGENT,
+                    "MWEB" => clients::MWEB_USER_AGENT,
+                    "WEB" => clients::WEB_USER_AGENT,
+                    "TVHTML5" => clients::TV_USER_AGENT,
+                    _ => innertube_rs::constants::DEFAULT_USER_AGENT,
+                };
+            }
+        }
+    }
+    innertube_rs::constants::DEFAULT_USER_AGENT
 }
 
 /// Pick a video-only stream suitable for in-app playback (H.264/MP4, <= 720p preferred).
@@ -657,9 +717,11 @@ fn resolve_video_streams_from_response(
         None,
     )
     .map_err(map_innertube_error)?;
+    let user_agent = user_agent_for_stream_url(&audio_url).to_string();
     Ok(VideoStreams {
         audio_url,
         video_url,
+        user_agent,
     })
 }
 
@@ -679,27 +741,93 @@ async fn fetch_streams_for_client(
     resolve_video_streams_from_response(client, &info.player_response)
 }
 
+/// Check whether a googlevideo URL accepts ffmpeg's default open-ended stream
+/// request (`Range: bytes=0-`). YouTube now serves some client URLs only for
+/// bounded ranges (e.g. ~1 MiB chunks) and rejects plain/open-ended requests
+/// with HTTP 403, which breaks ffmpeg's HTTP input. Such URLs are skipped in
+/// favour of the next client.
+async fn probe_open_range(http: &reqwest::Client, url: &str) -> bool {
+    for attempt in 0..2 {
+        let result = tokio::time::timeout(
+            Duration::from_secs(8),
+            http.get(url).header("Range", "bytes=0-").send(),
+        )
+        .await;
+        match result {
+            Ok(Ok(resp)) => {
+                let status = resp.status().as_u16();
+                if status == 200 || status == 206 {
+                    return true;
+                }
+                if status != 403 && status != 429 && status < 500 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+        if attempt == 0 {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+        }
+    }
+    false
+}
+
 /// Resolve fresh direct audio + video stream URLs for a video ID. Tries the
 /// default client first and falls back to the alternate clients that expose
-/// direct stream URLs when YouTube rejects the default response.
-pub async fn resolve_video_streams(
+/// direct stream URLs when YouTube rejects the default response. Candidates
+/// that are range-gated (rejected when opened without a bounded Range, as
+/// ffmpeg does) are skipped. URLs listed in `skip_urls` are ignored so callers
+/// can retry with a fresh client after a playback error.
+pub async fn resolve_video_streams_skipping(
     client: &Innertube,
     video_id: &str,
+    skip_urls: &[String],
 ) -> Result<VideoStreams, String> {
     let mut last_err = String::new();
-    for attempt in 0..=STREAM_FALLBACK_CLIENTS.len() {
-        let client_name = if attempt == 0 {
-            None
-        } else {
-            Some(STREAM_FALLBACK_CLIENTS[attempt - 1])
-        };
+    let mut untested_fallback: Option<VideoStreams> = None;
+    // Always request an explicit client. The default (unqualified) player call
+    // runs an internal multi-client fallback burst, which can make YouTube flag
+    // the freshly issued stream URLs with HTTP 403.
+    for (attempt, client_name) in STREAM_FALLBACK_CLIENTS.iter().enumerate() {
+        let client_name = Some(*client_name);
         match fetch_streams_for_client(client, video_id, client_name).await {
-            Ok(streams) => return Ok(streams),
+            Ok(streams) => {
+                if skip_urls
+                    .iter()
+                    .any(|u| u == &streams.audio_url || u == &streams.video_url)
+                {
+                    last_err = "ลิงก์สตรีมที่ได้ถูกใช้ไปแล้ว".to_string();
+                    continue;
+                }
+                let http = client.session.http_client.clone();
+                let (audio_ok, video_ok) = tokio::join!(
+                    probe_open_range(&http, &streams.audio_url),
+                    probe_open_range(&http, &streams.video_url),
+                );
+                if audio_ok && video_ok {
+                    return Ok(streams);
+                }
+                eprintln!(
+                    "[youtube] ลิงก์สตรีมจากไคลเอนต์ {} ไม่รับการเปิดแบบสตรีมต่อเนื่อง — ลองไคลเอนต์ถัดไป",
+                    client_name.unwrap_or("default")
+                );
+                last_err = "YouTube ปฏิเสธการเปิดลิงก์สตรีม (HTTP 403)".to_string();
+                if untested_fallback.is_none() {
+                    untested_fallback = Some(streams);
+                }
+            }
             Err(e) => {
-                eprintln!("[youtube] ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ (attempt {attempt}): {e}");
+                eprintln!(
+                    "[youtube] ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ (attempt {attempt}): {e}"
+                );
                 last_err = e;
             }
         }
+    }
+    // No candidate passed the probe (e.g. probe was transiently blocked). Return
+    // the first resolved candidate so the caller can still try and recover.
+    if let Some(streams) = untested_fallback {
+        return Ok(streams);
     }
     Err(last_err)
 }
@@ -1162,6 +1290,22 @@ mod tests {
         assert_eq!(audio_ext_for_mime("audio/mp4; codecs=\"mp4a.40.2\""), "m4a");
         assert_eq!(audio_ext_for_mime("audio/mpeg"), "mp3");
         assert_eq!(audio_ext_for_mime("application/octet-stream"), "bin");
+    }
+
+    #[test]
+    fn maps_stream_url_client_to_user_agent() {
+        assert_eq!(
+            user_agent_for_stream_url("https://rr1---sn.googlevideo.com/videoplayback?c=VISIONOS&itag=251"),
+            innertube_rs::constants::clients::VISIONOS_USER_AGENT
+        );
+        assert_eq!(
+            user_agent_for_stream_url("https://rr1---sn.googlevideo.com/videoplayback?c=IOS&itag=140"),
+            innertube_rs::constants::clients::IOS_USER_AGENT
+        );
+        assert_eq!(
+            user_agent_for_stream_url("https://rr1---sn.googlevideo.com/videoplayback?itag=140"),
+            innertube_rs::constants::DEFAULT_USER_AGENT
+        );
     }
 
     #[tokio::test]

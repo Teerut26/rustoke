@@ -133,7 +133,7 @@ async fn api_queue(
     // matching video. Pasted links are explicit and are kept as-is.
     let meta = if mode.is_video() && !from_url {
         shared
-            .resolve_karaoke_meta(&meta, req.query.as_deref())
+            .resolve_karaoke_meta(&meta)
             .await
             .map_err(bad_request)?
     } else {

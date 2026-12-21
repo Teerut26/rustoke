@@ -2,13 +2,15 @@
 //!
 //! YouTube video-only streams are decoded directly from their remote URL by
 //! `ffmpeg` into raw RGB frames over a pipe — no video file is written to disk.
-//! The audio engine is the master clock: frames are released when the engine's
-//! source position reaches their timestamp, so pitch/speed changes and seeking
-//! stay in sync with the audio.
+//! The audio engine is the master clock: decoded frames are buffered ahead of
+//! time by a reader thread and released when the engine's interpolated position
+//! reaches their timestamp, so pitch/speed changes and seeking stay in sync
+//! with the audio while ignoring network/decode jitter.
 
 use std::io::Read;
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -19,13 +21,23 @@ pub const VIDEO_WIDTH: usize = 640;
 pub const VIDEO_HEIGHT: usize = 360;
 const VIDEO_FPS: f64 = 30.0;
 const FRAME_BYTES: usize = VIDEO_WIDTH * VIDEO_HEIGHT * 3;
+/// Decoded frames buffered ahead of the audio clock to absorb network/decode jitter.
+const DECODE_BUFFER_FRAMES: usize = 8;
+/// A frame is shown once its timestamp is within this window of the audio clock.
+const FRAME_EARLY_TOLERANCE: f64 = 0.03;
+/// Frames older than this (relative to the clock) are dropped instead of shown.
+const FRAME_LATE_TOLERANCE: f64 = 0.06;
+/// Seeking backwards by more than this restarts ffmpeg at the new position.
+const SEEK_BACK_TOLERANCE: f64 = 0.20;
+/// Seeking forwards by more than this restarts ffmpeg instead of decoding through.
+const SEEK_FORWARD_RESTART: f64 = 1.0;
 
 #[derive(Clone, Debug)]
 pub struct VideoFrame {
     pub seq: u64,
     pub width: usize,
     pub height: usize,
-    pub rgb: Vec<u8>,
+    pub rgb: Arc<Vec<u8>>,
 }
 
 #[derive(Default)]
@@ -38,20 +50,10 @@ struct VideoShared {
     height: usize,
 }
 
+#[derive(Default)]
 struct PlayerCtl {
     stop: Arc<AtomicBool>,
-    child: Arc<Mutex<Option<Child>>>,
     thread: Option<JoinHandle<()>>,
-}
-
-impl Default for PlayerCtl {
-    fn default() -> Self {
-        Self {
-            stop: Arc::new(AtomicBool::new(false)),
-            child: Arc::new(Mutex::new(None)),
-            thread: None,
-        }
-    }
 }
 
 pub struct VideoPlayer {
@@ -79,10 +81,15 @@ impl VideoPlayer {
 
     /// Start streaming a video URL and syncing frames to `engine`'s position.
     /// Stops any previous video first.
-    pub fn start(&self, ffmpeg: String, url: String, engine: EngineHandle) {
+    pub fn start(
+        &self,
+        ffmpeg: String,
+        url: String,
+        user_agent: String,
+        engine: EngineHandle,
+    ) {
         self.stop();
         let stop = Arc::new(AtomicBool::new(false));
-        let child = Arc::new(Mutex::new(None));
         {
             let mut sh = self.shared.lock().unwrap();
             sh.frame = None;
@@ -94,31 +101,22 @@ impl VideoPlayer {
         }
         let shared = self.shared.clone();
         let stop_t = stop.clone();
-        let child_t = child.clone();
-        let handle = thread::spawn(move || run(shared, stop_t, child_t, ffmpeg, url, engine));
+        let handle = thread::Builder::new()
+            .name("rustoke-video".to_string())
+            .spawn(move || run(shared, stop_t, ffmpeg, url, user_agent, engine))
+            .expect("spawn video thread");
         let mut ctl = self.ctl.lock().unwrap();
         ctl.stop = stop;
-        ctl.child = child;
         ctl.thread = Some(handle);
     }
 
     /// Stop playback, kill the decoder process and clear the current frame.
     pub fn stop(&self) {
-        let (stop, child, thread) = {
+        let (stop, thread) = {
             let mut ctl = self.ctl.lock().unwrap();
             ctl.stop.store(true, Ordering::SeqCst);
-            (
-                ctl.stop.clone(),
-                ctl.child.clone(),
-                ctl.thread.take(),
-            )
+            (ctl.stop.clone(), ctl.thread.take())
         };
-        if let Ok(mut slot) = child.lock() {
-            if let Some(mut c) = slot.take() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
-        }
         if let Some(handle) = thread {
             let _ = handle.join();
         }
@@ -145,11 +143,37 @@ impl VideoPlayer {
     }
 }
 
+/// A running ffmpeg decoder plus its background reader thread. Frames are read
+/// from the pipe on the reader thread, so the sync loop never blocks on network
+/// I/O and can react to seeks immediately by stopping/replacing the decoder.
+struct Decoder {
+    child: Child,
+    rx: Receiver<Vec<u8>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Decoder {
+    fn try_recv(&self) -> Result<Vec<u8>, TryRecvError> {
+        self.rx.try_recv()
+    }
+
+    fn stop(mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        // Dropping the receiver unblocks the reader if it is waiting on send.
+        drop(self.rx);
+        if let Some(handle) = self.thread.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
 fn spawn_decoder(
     ffmpeg: &str,
     url: &str,
+    user_agent: &str,
     start_secs: f64,
-) -> Result<(Child, ChildStdout), String> {
+) -> Result<Decoder, String> {
     let vf = format!(
         "scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2",
         w = VIDEO_WIDTH,
@@ -160,6 +184,8 @@ fn spawn_decoder(
         .arg("-loglevel")
         .arg("error")
         .arg("-nostdin")
+        .arg("-user_agent")
+        .arg(user_agent)
         .arg("-ss")
         .arg(format!("{:.3}", start_secs.max(0.0)))
         .arg("-i")
@@ -180,146 +206,193 @@ fn spawn_decoder(
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("เริ่มตัวเล่นวิดีโอ (ffmpeg) ไม่สำเร็จ: {e}"))?;
-    let stdout = child
+    let mut stdout = child
         .stdout
         .take()
         .ok_or_else(|| "อ่านข้อมูลวิดีโอจาก ffmpeg ไม่สำเร็จ".to_string())?;
-    Ok((child, stdout))
-}
-
-fn kill_child(slot: &Arc<Mutex<Option<Child>>>) {
-    if let Ok(mut guard) = slot.lock() {
-        if let Some(mut child) = guard.take() {
+    let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(DECODE_BUFFER_FRAMES);
+    let handle = match thread::Builder::new()
+        .name("rustoke-video-decoder".to_string())
+        .spawn(move || {
+            loop {
+                let mut buf = vec![0u8; FRAME_BYTES];
+                let mut filled = 0usize;
+                while filled < FRAME_BYTES {
+                    match stdout.read(&mut buf[filled..]) {
+                        Ok(0) => return,
+                        Ok(n) => filled += n,
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                        Err(_) => return,
+                    }
+                }
+                if tx.send(buf).is_err() {
+                    return;
+                }
+            }
+        }) {
+        Ok(handle) => handle,
+        Err(e) => {
             let _ = child.kill();
             let _ = child.wait();
+            return Err(format!("เริ่มเธรดอ่านวิดีโอไม่สำเร็จ: {e}"));
         }
+    };
+    Ok(Decoder {
+        child,
+        rx,
+        thread: Some(handle),
+    })
+}
+
+fn publish_frame(shared: &Arc<Mutex<VideoShared>>, data: Vec<u8>) {
+    if let Ok(mut sh) = shared.lock() {
+        sh.seq += 1;
+        let seq = sh.seq;
+        sh.frame = Some(VideoFrame {
+            seq,
+            width: VIDEO_WIDTH,
+            height: VIDEO_HEIGHT,
+            rgb: Arc::new(data),
+        });
+        sh.error = None;
+        sh.active = true;
     }
 }
 
 fn run(
     shared: Arc<Mutex<VideoShared>>,
     stop: Arc<AtomicBool>,
-    child_slot: Arc<Mutex<Option<Child>>>,
     ffmpeg: String,
     url: String,
+    user_agent: String,
     engine: EngineHandle,
 ) {
+    let mut decoder: Option<Decoder> = None;
     let mut decoder_start = 0.0f64;
-    let mut frame_idx: u64 = 0;
-    let mut stdout: Option<ChildStdout> = None;
-    let mut buf = vec![0u8; FRAME_BYTES];
+    let mut recv_idx: u64 = 0;
+    let mut pending: Option<(f64, Vec<u8>)> = None;
 
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            break;
-        }
+    while !stop.load(Ordering::SeqCst) {
         let snap = engine.snapshot();
         if !snap.has_track || snap.ended {
             break;
         }
-        if snap.paused {
-            thread::sleep(Duration::from_millis(20));
-            continue;
-        }
         let pos = snap.position_secs.max(0.0);
-        let next_t = decoder_start + frame_idx as f64 / VIDEO_FPS;
 
-        // Seeking backwards or jumping far ahead: restart ffmpeg at the new position.
-        if pos + 0.25 < decoder_start || pos > next_t + 3.0 {
-            kill_child(&child_slot);
-            stdout = None;
-            decoder_start = pos;
-            frame_idx = 0;
+        // Detect seeks (or falling behind the audio clock) and restart ffmpeg
+        // at the new source position. Backward jumps always need a new decoder;
+        // large forward jumps are faster to seek than to decode through.
+        if decoder.is_some() {
+            let next_pull_time = decoder_start + recv_idx as f64 / VIDEO_FPS;
+            let backward = pos + SEEK_BACK_TOLERANCE < next_pull_time;
+            let forward = pos > next_pull_time + SEEK_FORWARD_RESTART;
+            if backward || forward {
+                if let Some(dec) = decoder.take() {
+                    dec.stop();
+                }
+                pending = None;
+                decoder_start = pos;
+                recv_idx = 0;
+            }
         }
 
-        let next_t = decoder_start + frame_idx as f64 / VIDEO_FPS;
-        if next_t > pos + 0.04 {
-            thread::sleep(Duration::from_millis(8));
-            continue;
-        }
-
-        if stdout.is_none() {
-            match spawn_decoder(&ffmpeg, &url, decoder_start) {
-                Ok((child, out)) => {
-                    if stop.load(Ordering::SeqCst) {
-                        if let Ok(mut guard) = child_slot.lock() {
-                            *guard = Some(child);
-                        }
-                        kill_child(&child_slot);
+        let mut wait_ms: u64 = if snap.paused { 12 } else { 5 };
+        let mut guard_iters = 0usize;
+        loop {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            if let Some((due, _)) = pending.as_ref() {
+                let due = *due;
+                if due < pos - FRAME_LATE_TOLERANCE {
+                    // Too old (seek / decode lag): drop it and catch up quickly.
+                    pending = None;
+                    continue;
+                }
+                if due <= pos + FRAME_EARLY_TOLERANCE {
+                    let (_, data) = pending.take().unwrap();
+                    publish_frame(&shared, data);
+                    guard_iters += 1;
+                    if guard_iters > 90 {
                         break;
                     }
-                    if let Ok(mut guard) = child_slot.lock() {
-                        *guard = Some(child);
-                    }
-                    stdout = Some(out);
+                    continue;
                 }
-                Err(e) => {
-                    if !stop.load(Ordering::SeqCst) {
-                        eprintln!("[video] {e}");
-                        shared.lock().unwrap().error = Some(e);
+                // Frame is due in the future: wait near its timestamp.
+                let remaining = due - pos;
+                wait_ms = if snap.paused {
+                    12
+                } else {
+                    ((remaining * 1000.0).clamp(2.0, 6.0)).round() as u64
+                };
+                break;
+            }
+
+            if decoder.is_none() {
+                decoder_start = pos;
+                recv_idx = 0;
+                match spawn_decoder(&ffmpeg, &url, &user_agent, decoder_start) {
+                    Ok(dec) => decoder = Some(dec),
+                    Err(e) => {
+                        if !stop.load(Ordering::SeqCst) {
+                            eprintln!("[video] {e}");
+                            shared.lock().unwrap().error = Some(e);
+                        }
+                        return;
                     }
+                }
+            }
+
+            let next = decoder.as_ref().unwrap().try_recv();
+            match next {
+                Ok(data) => {
+                    let due = decoder_start + recv_idx as f64 / VIDEO_FPS;
+                    recv_idx += 1;
+                    pending = Some((due, data));
+                    guard_iters += 1;
+                    if guard_iters > 90 {
+                        break;
+                    }
+                    continue;
+                }
+                Err(TryRecvError::Empty) => {
+                    wait_ms = if snap.paused { 12 } else { 5 };
                     break;
                 }
-            }
-        }
-
-        let mut filled = 0usize;
-        let mut read_failed: Option<String> = None;
-        {
-            let out = stdout.as_mut().unwrap();
-            while filled < FRAME_BYTES {
-                match out.read(&mut buf[filled..]) {
-                    Ok(0) => {
-                        read_failed = Some("วิดีโอจบหรือไม่มีข้อมูลเพิ่มเติม".to_string());
-                        break;
+                Err(TryRecvError::Disconnected) => {
+                    // Decoder reached EOF or died. Report an error only if the
+                    // track still has a substantial way to go.
+                    let remaining = snap.duration_secs - snap.position_secs;
+                    let unexpected =
+                        snap.playing && remaining > 1.0 && snap.position_secs > 0.2;
+                    if let Some(dec) = decoder.take() {
+                        dec.stop();
                     }
-                    Ok(n) => filled += n,
-                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                    Err(e) => {
-                        read_failed = Some(format!("อ่านข้อมูลวิดีโอไม่สำเร็จ: {e}"));
-                        break;
+                    if unexpected {
+                        let msg = "วิดีโอจบหรือไม่มีข้อมูลเพิ่มเติม".to_string();
+                        eprintln!("[video] {msg}");
+                        let mut sh = shared.lock().unwrap();
+                        sh.error = Some(msg);
+                        sh.active = false;
+                    } else {
+                        let mut sh = shared.lock().unwrap();
+                        sh.active = false;
                     }
+                    return;
                 }
             }
         }
+
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        if filled < FRAME_BYTES {
-            // If the engine is still playing, the decoder ended early / failed.
-            let snap = engine.snapshot();
-            if read_failed.is_some() && snap.has_track && !snap.ended && !snap.paused {
-                // Wait briefly in case it is only the end of the current stream
-                // (e.g. right at the last frame); only report an error if the
-                // position is far from the end of the track.
-                let remaining = snap.duration_secs - snap.position_secs;
-                if remaining > 1.0 && snap.position_secs > 0.2 {
-                    if let Some(err) = read_failed {
-                        eprintln!("[video] {err}");
-                        shared.lock().unwrap().error = Some(err);
-                    }
-                }
-            }
-            break;
-        }
-
-        {
-            let mut sh = shared.lock().unwrap();
-            sh.seq += 1;
-            let seq = sh.seq;
-            sh.frame = Some(VideoFrame {
-                seq,
-                width: VIDEO_WIDTH,
-                height: VIDEO_HEIGHT,
-                rgb: buf.clone(),
-            });
-            sh.error = None;
-            sh.active = true;
-        }
-        frame_idx += 1;
+        // React to seek/pause quickly while waiting for the next frame.
+        thread::sleep(Duration::from_millis(wait_ms));
     }
 
-    kill_child(&child_slot);
+    if let Some(dec) = decoder.take() {
+        dec.stop();
+    }
     let mut sh = shared.lock().unwrap();
     sh.active = false;
 }

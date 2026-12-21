@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -10,21 +11,34 @@ use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use rubberband::{Options, Stretcher};
 
 const STEREO: usize = 2;
-/// Extra frames kept in the engine FIFO so a slow callback (heavy Demucs/UI
-/// work) still has audio ready to hand to the device.
+/// Frames per chunk handed from the producer thread to the real-time audio
+/// callback. Keep this small so position/seek feedback stays responsive.
+const AUDIO_CHUNK_FRAMES: usize = 2048;
+/// Number of chunks buffered between the producer thread and the device.
+/// 8 × 2048 frames ≈ 0.37 s at 44.1/48 kHz — enough cushion to absorb CPU
+/// spikes (other apps, Demucs, UI work) without stuttering.
+const AUDIO_CHUNK_CAPACITY: usize = 8;
+/// Target FIFO used by the direct (test) render path.
 const TARGET_FIFO_FRAMES: usize = 16_384;
 const INPUT_BLOCK_MAX: usize = 2048;
-/// Requested device buffer size. 4096 frames is ~85-93 ms at 44.1/48 kHz,
-/// which gives the callback enough deadline slack to survive CPU spikes and
-/// scheduling delays when other applications are busy (clamped to the device's
-/// supported range in `try_init_cpal`).
-const PREFERRED_BUFFER_FRAMES: u32 = 4096;
-const PUMP_ITERS_PREFILL: usize = 32;
+/// Device buffer size. The real-time callback now only copies pre-rendered
+/// chunks, so a moderate period keeps latency + position updates responsive
+/// while still giving the OS enough deadline slack.
+const PREFERRED_BUFFER_FRAMES: u32 = 2048;
+/// Rubber Band work done per producer lock acquisition.
+const PUMP_ITERS_PRODUCER: usize = 4;
 const PUMP_ITERS_CALLBACK: usize = 3;
 const MIN_PITCH: f32 = -12.0;
 const MAX_PITCH: f32 = 12.0;
 const MIN_SPEED: f32 = 0.5;
 const MAX_SPEED: f32 = 1.5;
+
+fn monotonic_secs() -> f64 {
+    use std::sync::OnceLock;
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    let origin = ORIGIN.get_or_init(Instant::now);
+    Instant::now().duration_since(*origin).as_secs_f64()
+}
 
 fn pitch_ratio(semitones: f32) -> f64 {
     2.0f64.powf(semitones as f64 / 12.0)
@@ -62,6 +76,7 @@ pub struct EngineState {
     final_done: bool,
     fifo: VecDeque<[f32; 2]>,
     total_frames: usize,
+    #[allow(dead_code)]
     pos_out_frames: f64,
     paused: bool,
     ended: bool,
@@ -71,12 +86,14 @@ pub struct EngineState {
     volume: f32,
     applied_pitch: f32,
     applied_speed: f32,
-    // Reusable scratch buffers (avoid allocations in the audio callback).
+    /// Incremented whenever the stream is reset (seek / stop / new track).
+    /// Chunks tagged with an older epoch are discarded by the device callback.
+    epoch: u64,
+    // Reusable scratch buffers (avoid allocations while processing).
     in_l: Vec<f32>,
     in_r: Vec<f32>,
     out_l: Vec<f32>,
     out_r: Vec<f32>,
-    scratch: Vec<f32>,
     null_output: bool,
 }
 
@@ -103,11 +120,11 @@ impl EngineState {
             volume: 0.9,
             applied_pitch: 0.0,
             applied_speed: 1.0,
+            epoch: 0,
             in_l: Vec::with_capacity(INPUT_BLOCK_MAX),
             in_r: Vec::with_capacity(INPUT_BLOCK_MAX),
             out_l: Vec::with_capacity(INPUT_BLOCK_MAX),
             out_r: Vec::with_capacity(INPUT_BLOCK_MAX),
-            scratch: Vec::with_capacity(4096),
             null_output,
         }
     }
@@ -135,11 +152,8 @@ impl EngineState {
             self.pad_remaining = 0;
             self.skip_output = 0;
         }
-        // Pre-fill the playback FIFO on the controlling thread so the audio
-        // callback does not have to do heavy rubberband work on its first call.
-        if self.track.is_some() {
-            self.pump_with_budget(PUMP_ITERS_PREFILL);
-        }
+        // Heavy Rubber Band pre-fill now happens on the producer thread, so
+        // control paths (seek/load/stop) never block the audio for long.
     }
 
     fn stop_locked(&mut self) {
@@ -173,13 +187,13 @@ impl EngineState {
     }
 
     /// Generate more output into `fifo` by feeding input blocks to the stretcher.
-    /// Bounded by `max_iters` so the audio callback can never stall for too long.
-    fn pump_with_budget(&mut self, max_iters: usize) {
-        if self.final_done || self.fifo.len() >= TARGET_FIFO_FRAMES {
+    /// Stops once `target_fifo` frames are queued (or playback is finished).
+    fn pump_until(&mut self, target_fifo: usize, max_iters: usize) {
+        if self.final_done || self.fifo.len() >= target_fifo {
             return;
         }
         for _ in 0..max_iters {
-            if self.fifo.len() >= TARGET_FIFO_FRAMES || self.final_done {
+            if self.fifo.len() >= target_fifo || self.final_done {
                 return;
             }
             // 1) Try to retrieve already-available output.
@@ -281,7 +295,9 @@ impl EngineState {
         }
     }
 
-    /// Render interleaved f32 output at the device channel count.
+    /// Direct render path used by unit tests (production audio goes through
+    /// the producer thread + real-time chunk consumer).
+    #[cfg(test)]
     fn render_to_f32(&mut self, out: &mut [f32], channels: usize) {
         out.fill(0.0);
         if channels == 0 {
@@ -295,20 +311,16 @@ impl EngineState {
         let volume = self.volume.clamp(0.0, 2.0);
         let speed = self.speed.clamp(MIN_SPEED, MAX_SPEED) as f64;
 
-        // Top up the FIFO a little at the start of each callback, with a hard
-        // work budget so the real-time thread always returns on time.
-        self.pump_with_budget(PUMP_ITERS_CALLBACK);
+        self.pump_until(TARGET_FIFO_FRAMES, PUMP_ITERS_CALLBACK);
 
         for f in 0..frames {
             if self.fifo.is_empty() && !self.final_done {
-                self.pump_with_budget(PUMP_ITERS_CALLBACK);
+                self.pump_until(TARGET_FIFO_FRAMES, PUMP_ITERS_CALLBACK);
             }
             let Some(sample) = self.fifo.pop_front() else {
                 if self.final_done {
                     self.ended = true;
                 }
-                // Starved under heavy CPU load: output silence for the rest of
-                // this buffer instead of blocking the audio callback.
                 break;
             };
             let l = (sample[0] * volume).clamp(-1.0, 1.0);
@@ -319,7 +331,6 @@ impl EngineState {
             } else {
                 out[base] = l;
                 out[base + 1] = r;
-                // Extra channels stay silent.
             }
             self.pos_out_frames += speed;
             if self.pos_out_frames > self.total_frames as f64 {
@@ -331,22 +342,18 @@ impl EngineState {
         }
     }
 
-    fn render_to_typed<T>(&mut self, data: &mut [T], channels: usize)
-    where
-        T: SizedSample + FromSample<f32>,
-    {
-        let mut scratch = std::mem::take(&mut self.scratch);
-        scratch.resize(data.len(), 0.0);
-        self.render_to_f32(&mut scratch, channels);
-        for (dst, src) in data.iter_mut().zip(scratch.iter()) {
-            *dst = T::from_sample(*src);
-        }
-        self.scratch = scratch;
-    }
-
     fn duration_secs(&self) -> f64 {
         self.total_frames as f64 / self.output_rate.max(1) as f64
     }
+}
+
+/// A block of already-stretched stereo frames sent from the producer thread to
+/// the real-time consumer (device callback or null-audio thread).
+struct AudioChunk {
+    epoch: u64,
+    frames: Vec<[f32; 2]>,
+    /// Marks the final chunk of the current epoch (all input processed).
+    last: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -373,6 +380,9 @@ struct SnapshotShared {
     paused: AtomicBool,
     ended: AtomicBool,
     position_bits: AtomicU64,
+    position_time_bits: AtomicU64,
+    epoch: AtomicU64,
+    epoch_start_frames: AtomicU64,
     duration_bits: AtomicU64,
     pitch_bits: AtomicU32,
     speed_bits: AtomicU32,
@@ -390,6 +400,9 @@ impl SnapshotShared {
             paused: AtomicBool::new(false),
             ended: AtomicBool::new(false),
             position_bits: AtomicU64::new(0),
+            position_time_bits: AtomicU64::new(0.0f64.to_bits()),
+            epoch: AtomicU64::new(0),
+            epoch_start_frames: AtomicU64::new(0),
             duration_bits: AtomicU64::new(0),
             pitch_bits: AtomicU32::new(0),
             speed_bits: AtomicU32::new(1.0f32.to_bits()),
@@ -403,16 +416,12 @@ impl SnapshotShared {
     }
 
     fn store(&self, st: &EngineState) {
-        let rate = st.output_rate.max(1) as f64;
         let duration = st.duration_secs();
-        let position = (st.pos_out_frames / rate).clamp(0.0, duration);
-        let active = st.track.is_some() && !st.paused && !st.ended;
+        let ended = self.ended.load(Ordering::Relaxed);
+        let active = st.track.is_some() && !st.paused && !st.ended && !ended;
         self.has_track.store(st.track.is_some(), Ordering::Relaxed);
         self.playing.store(active, Ordering::Relaxed);
         self.paused.store(st.paused, Ordering::Relaxed);
-        self.ended.store(st.ended, Ordering::Relaxed);
-        self.position_bits
-            .store(position.to_bits(), Ordering::Relaxed);
         self.duration_bits
             .store(duration.to_bits(), Ordering::Relaxed);
         self.pitch_bits
@@ -424,18 +433,51 @@ impl SnapshotShared {
             .store(st.volume.to_bits(), Ordering::Relaxed);
     }
 
+    fn set_ended(&self, ended: bool) {
+        self.ended.store(ended, Ordering::Relaxed);
+    }
+
+    fn is_ended(&self) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
+
+    /// Anchor the playback position to `secs` at the current monotonic time.
+    fn anchor_position(&self, secs: f64) {
+        self.position_time_bits
+            .store(monotonic_secs().to_bits(), Ordering::Relaxed);
+        self.position_bits.store(secs.to_bits(), Ordering::Release);
+    }
+
+    /// Start a new stream epoch; callbacks discard chunks tagged with older epochs.
+    fn begin_epoch(&self, epoch: u64, start_frames: u64) {
+        self.epoch_start_frames
+            .store(start_frames, Ordering::Relaxed);
+        self.epoch.store(epoch, Ordering::Release);
+    }
+
     fn to_snapshot(&self) -> EngineSnapshot {
-        let position = f64::from_bits(self.position_bits.load(Ordering::Relaxed));
+        let base_position = f64::from_bits(self.position_bits.load(Ordering::Acquire));
+        let anchor_time = f64::from_bits(self.position_time_bits.load(Ordering::Relaxed));
         let duration = f64::from_bits(self.duration_bits.load(Ordering::Relaxed));
         let pitch = f32::from_bits(self.pitch_bits.load(Ordering::Relaxed));
         let speed = f32::from_bits(self.speed_bits.load(Ordering::Relaxed));
         let vocal = f32::from_bits(self.vocal_bits.load(Ordering::Relaxed));
         let volume = f32::from_bits(self.volume_bits.load(Ordering::Relaxed));
+        let playing = self.playing.load(Ordering::Relaxed);
+        let paused = self.paused.load(Ordering::Relaxed);
+        let ended = self.ended.load(Ordering::Relaxed);
+        // Interpolate between audio callbacks so UI/video see a smooth clock.
+        let position = if playing && !paused && !ended && duration > 0.0 {
+            let elapsed = (monotonic_secs() - anchor_time).clamp(0.0, 0.15);
+            (base_position + elapsed * speed as f64).clamp(0.0, duration)
+        } else {
+            base_position.clamp(0.0, duration.max(0.0))
+        };
         EngineSnapshot {
             has_track: self.has_track.load(Ordering::Relaxed),
-            playing: self.playing.load(Ordering::Relaxed),
-            paused: self.paused.load(Ordering::Relaxed),
-            ended: self.ended.load(Ordering::Relaxed),
+            playing,
+            paused,
+            ended,
             position_secs: position,
             duration_secs: duration,
             pitch_semitones: pitch,
@@ -462,12 +504,302 @@ impl SnapshotShared {
 pub struct EngineHandle {
     state: Arc<Mutex<EngineState>>,
     snap: Arc<SnapshotShared>,
+    producer: Arc<Producer>,
+}
+
+type ChunkSender = SyncSender<AudioChunk>;
+
+struct Producer {
+    stop: Arc<AtomicBool>,
+    sender: Arc<Mutex<Option<ChunkSender>>>,
+    thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Drop for Producer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.thread.lock().unwrap().take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Off-real-time worker: owns all Rubber Band stretching and feeds chunks into
+/// the bounded channel consumed by the device callback. This keeps the audio
+/// callback tiny (copy only) so CPU spikes from other apps cannot starve it.
+fn producer_loop(
+    state: Arc<Mutex<EngineState>>,
+    snap: Arc<SnapshotShared>,
+    stop: Arc<AtomicBool>,
+    sender: Arc<Mutex<Option<ChunkSender>>>,
+) {
+    let mut pending: Option<AudioChunk> = None;
+    let mut last_sent_epoch: Option<u64> = None;
+    while !stop.load(Ordering::Relaxed) {
+        if let Some(chunk) = pending.take() {
+            let current_epoch = snap.epoch.load(Ordering::Acquire);
+            if chunk.epoch == current_epoch {
+                let tx = sender.lock().unwrap().clone();
+                let mut retry = false;
+                if let Some(tx) = tx {
+                    match tx.try_send(chunk) {
+                        Ok(()) => {}
+                        Err(TrySendError::Full(chunk)) => {
+                            pending = Some(chunk);
+                            retry = true;
+                        }
+                        Err(TrySendError::Disconnected(_)) => {}
+                    }
+                }
+                if retry {
+                    thread::sleep(Duration::from_millis(3));
+                    continue;
+                }
+            }
+        }
+
+        let produced = {
+            let mut st = state.lock().unwrap();
+            if st.track.is_none() {
+                None
+            } else {
+                st.apply_settings();
+                let epoch = st.epoch;
+                if !st.final_done && st.fifo.len() < AUDIO_CHUNK_FRAMES {
+                    st.pump_until(AUDIO_CHUNK_FRAMES, PUMP_ITERS_PRODUCER);
+                }
+                if !st.fifo.is_empty() {
+                    let take = st.fifo.len().min(AUDIO_CHUNK_FRAMES);
+                    let mut frames = Vec::with_capacity(take);
+                    for _ in 0..take {
+                        if let Some(frame) = st.fifo.pop_front() {
+                            frames.push(frame);
+                        }
+                    }
+                    Some(AudioChunk {
+                        epoch,
+                        frames,
+                        last: false,
+                    })
+                } else if st.final_done && last_sent_epoch != Some(epoch) {
+                    last_sent_epoch = Some(epoch);
+                    Some(AudioChunk {
+                        epoch,
+                        frames: Vec::new(),
+                        last: true,
+                    })
+                } else {
+                    None
+                }
+            }
+        };
+
+        match produced {
+            Some(chunk) => pending = Some(chunk),
+            None => {
+                let idle = {
+                    let st = state.lock().unwrap();
+                    st.track.is_none() || (st.final_done && last_sent_epoch == Some(st.epoch))
+                };
+                thread::sleep(Duration::from_millis(if idle { 5 } else { 1 }));
+            }
+        }
+    }
+}
+
+/// Real-time consumer state: only pulls pre-rendered chunks, scales volume and
+/// publishes the interpolated playback position via atomics. Never touches the
+/// engine mutex or Rubber Band.
+struct AudioConsumer {
+    rx: Receiver<AudioChunk>,
+    epoch: u64,
+    rate: f64,
+    pos_frames: f64,
+    current: Option<AudioChunk>,
+    cur_idx: usize,
+    finished: bool,
+}
+
+impl AudioConsumer {
+    fn new(rx: Receiver<AudioChunk>, rate: f64) -> Self {
+        Self {
+            rx,
+            epoch: u64::MAX,
+            rate: rate.max(1.0),
+            pos_frames: 0.0,
+            current: None,
+            cur_idx: 0,
+            finished: false,
+        }
+    }
+
+    fn adopt(&mut self, shared: &SnapshotShared, epoch: u64) {
+        self.epoch = epoch;
+        self.pos_frames = shared.epoch_start_frames.load(Ordering::Acquire) as f64;
+        self.current = None;
+        self.cur_idx = 0;
+        self.finished = false;
+    }
+
+    fn fill_f32(&mut self, out: &mut [f32], channels: usize, shared: &SnapshotShared) {
+        out.fill(0.0);
+        if channels == 0 {
+            return;
+        }
+        let frames = out.len() / channels;
+        if frames == 0 {
+            return;
+        }
+        let latest_epoch = shared.epoch.load(Ordering::Acquire);
+        if latest_epoch != self.epoch {
+            self.adopt(shared, latest_epoch);
+        }
+        let duration = f64::from_bits(shared.duration_bits.load(Ordering::Relaxed));
+        let paused = shared.paused.load(Ordering::Relaxed);
+        if paused {
+            let pos = (self.pos_frames / self.rate).clamp(0.0, duration.max(0.0));
+            shared.anchor_position(pos);
+            return;
+        }
+        if shared.ended.load(Ordering::Relaxed) && self.finished && self.current.is_none() {
+            return;
+        }
+        let volume = f32::from_bits(shared.volume_bits.load(Ordering::Relaxed)).clamp(0.0, 2.0);
+        let speed = f32::from_bits(shared.speed_bits.load(Ordering::Relaxed))
+            .clamp(MIN_SPEED, MAX_SPEED) as f64;
+        let anchor_pos_frames = self.pos_frames;
+        let anchor_time = monotonic_secs();
+        let total_frames = duration * self.rate;
+
+        for f in 0..frames {
+            let sample = loop {
+                let has_sample = self
+                    .current
+                    .as_ref()
+                    .is_some_and(|chunk| self.cur_idx < chunk.frames.len());
+                if has_sample {
+                    break self.current.as_ref().map(|chunk| {
+                        let s = chunk.frames[self.cur_idx];
+                        s
+                    });
+                }
+                if let Some(chunk) = self.current.take() {
+                    if chunk.last {
+                        self.finished = true;
+                    }
+                }
+                self.cur_idx = 0;
+                if self.finished {
+                    break None;
+                }
+                match self.rx.try_recv() {
+                    Ok(chunk) => {
+                        let latest = shared.epoch.load(Ordering::Acquire);
+                        if chunk.epoch != latest {
+                            continue;
+                        }
+                        if latest != self.epoch {
+                            self.adopt(shared, latest);
+                        }
+                        self.current = Some(chunk);
+                        self.cur_idx = 0;
+                    }
+                    Err(TryRecvError::Empty) => break None,
+                    Err(TryRecvError::Disconnected) => {
+                        self.finished = true;
+                        break None;
+                    }
+                }
+            };
+            let Some(sample) = sample else { break };
+            self.cur_idx += 1;
+            let l = (sample[0] * volume).clamp(-1.0, 1.0);
+            let r = (sample[1] * volume).clamp(-1.0, 1.0);
+            let base = f * channels;
+            if channels == 1 {
+                out[base] = (l + r) * 0.5;
+            } else {
+                out[base] = l;
+                out[base + 1] = r;
+            }
+            self.pos_frames += speed;
+            if self.pos_frames > total_frames {
+                self.pos_frames = total_frames;
+            }
+        }
+
+        // Detect a chunk that ended exactly at the end of this buffer.
+        let at_chunk_end = match self.current.as_ref() {
+            Some(chunk) => self.cur_idx >= chunk.frames.len(),
+            None => true,
+        };
+        if at_chunk_end {
+            if let Some(chunk) = self.current.take() {
+                if chunk.last {
+                    self.finished = true;
+                }
+            }
+            self.cur_idx = 0;
+        }
+
+        if self.finished && self.current.is_none() {
+            let end_secs = (self.pos_frames / self.rate).clamp(0.0, duration.max(0.0));
+            shared
+                .position_time_bits
+                .store(anchor_time.to_bits(), Ordering::Relaxed);
+            shared
+                .position_bits
+                .store(end_secs.to_bits(), Ordering::Release);
+            shared.ended.store(true, Ordering::Relaxed);
+            shared.playing.store(false, Ordering::Relaxed);
+        } else {
+            // Publish an anchor for the start of this buffer; readers interpolate
+            // from it using the monotonic clock for smooth position updates.
+            let anchor_secs =
+                (anchor_pos_frames / self.rate).clamp(0.0, duration.max(0.0));
+            shared
+                .position_time_bits
+                .store(anchor_time.to_bits(), Ordering::Relaxed);
+            shared
+                .position_bits
+                .store(anchor_secs.to_bits(), Ordering::Release);
+        }
+    }
 }
 
 impl EngineHandle {
     fn new(state: Arc<Mutex<EngineState>>) -> Self {
         let snap = Arc::new(SnapshotShared::from_state(&state.lock().unwrap()));
-        Self { state, snap }
+        snap.anchor_position(0.0);
+        let stop = Arc::new(AtomicBool::new(false));
+        let sender: Arc<Mutex<Option<ChunkSender>>> = Arc::new(Mutex::new(None));
+        let handle = {
+            let state = state.clone();
+            let snap = snap.clone();
+            let stop = stop.clone();
+            let sender = sender.clone();
+            thread::Builder::new()
+                .name("rustoke-audio-pump".to_string())
+                .spawn(move || producer_loop(state, snap, stop, sender))
+                .expect("spawn audio producer thread")
+        };
+        Self {
+            state,
+            snap,
+            producer: Arc::new(Producer {
+                stop,
+                sender,
+                thread: Mutex::new(Some(handle)),
+            }),
+        }
+    }
+
+    /// Create a fresh receiver for the real-time consumer and point the
+    /// producer at its matching sender.
+    fn new_output_receiver(&self) -> Receiver<AudioChunk> {
+        let (tx, rx) = mpsc::sync_channel(AUDIO_CHUNK_CAPACITY);
+        *self.producer.sender.lock().unwrap() = Some(tx);
+        rx
     }
 
     pub fn snapshot(&self) -> EngineSnapshot {
@@ -524,14 +856,19 @@ impl EngineHandle {
         st.vocal_gain = vocal_gain;
         st.stretcher = Some(make_stretcher(st.output_rate, st.speed, st.pitch_semitones));
         st.paused = false;
+        st.epoch = st.epoch.wrapping_add(1);
         st.reset_stream_state(0);
+        let epoch = st.epoch;
+        self.snap.set_ended(false);
+        self.snap.anchor_position(0.0);
+        self.snap.begin_epoch(epoch, 0);
         self.snap.store(&st);
         Ok(total as f64 / st.output_rate.max(1) as f64)
     }
 
     pub fn play(&self) {
         let mut st = self.state.lock().unwrap();
-        if st.track.is_some() && !st.ended {
+        if st.track.is_some() && !st.ended && !self.snap.is_ended() {
             st.paused = false;
         }
         self.snap.store(&st);
@@ -539,7 +876,7 @@ impl EngineHandle {
 
     pub fn toggle_play(&self) {
         let mut st = self.state.lock().unwrap();
-        if st.track.is_some() && !st.ended {
+        if st.track.is_some() && !st.ended && !self.snap.is_ended() {
             st.paused = !st.paused;
         }
         self.snap.store(&st);
@@ -549,6 +886,11 @@ impl EngineHandle {
     pub fn stop(&self) {
         let mut st = self.state.lock().unwrap();
         st.stop_locked();
+        st.epoch = st.epoch.wrapping_add(1);
+        let epoch = st.epoch;
+        self.snap.set_ended(false);
+        self.snap.anchor_position(0.0);
+        self.snap.begin_epoch(epoch, 0);
         self.snap.store(&st);
     }
 
@@ -560,6 +902,12 @@ impl EngineHandle {
         let rate = st.output_rate.max(1) as f64;
         let frame = ((secs.max(0.0) * rate).round() as usize).min(st.total_frames);
         st.reset_stream_state(frame);
+        st.epoch = st.epoch.wrapping_add(1);
+        let epoch = st.epoch;
+        let start_secs = frame as f64 / rate;
+        self.snap.set_ended(false);
+        self.snap.anchor_position(start_secs);
+        self.snap.begin_epoch(epoch, frame as u64);
         self.snap.store(&st);
     }
 
@@ -635,30 +983,30 @@ impl Drop for AudioHost {
 fn build_stream<T>(
     device: &cpal::Device,
     config: StreamConfig,
-    state: Arc<Mutex<EngineState>>,
     snap: Arc<SnapshotShared>,
+    rx: Receiver<AudioChunk>,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample + FromSample<f32>,
 {
     let channels = config.channels as usize;
+    let rate = config.sample_rate as f64;
     let cb_snap = snap.clone();
     let err_snap = snap;
     let last_xrun_log = Arc::new(Mutex::new(None::<Instant>));
+    let mut consumer = AudioConsumer::new(rx, rate);
+    let mut scratch = vec![0.0f32; 8192];
     device
         .build_output_stream(
             config,
             move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
-                match state.try_lock() {
-                    Ok(mut guard) => {
-                        guard.render_to_typed(data, channels);
-                        cb_snap.store(&guard);
-                    }
-                    Err(_) => {
-                        for s in data.iter_mut() {
-                            *s = T::EQUILIBRIUM;
-                        }
-                    }
+                let len = data.len();
+                if scratch.len() < len {
+                    scratch.resize(len, 0.0);
+                }
+                consumer.fill_f32(&mut scratch[..len], channels, &cb_snap);
+                for (dst, src) in data.iter_mut().zip(scratch[..len].iter()) {
+                    *dst = T::from_sample(*src);
                 }
             },
             move |err| {
@@ -698,24 +1046,20 @@ fn start_null_audio(engine: &EngineHandle, reason: Option<String>) -> AudioHost 
         st.null_output = true;
         snap.store(&st);
     }
+    let rx = engine.new_output_receiver();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_thread = stop.clone();
-    let thread_state = state.clone();
     let thread_snap = snap.clone();
     let frames = 882usize; // 20ms at 44.1kHz
     let handle = thread::Builder::new()
         .name("rustoke-null-audio".to_string())
         .spawn(move || {
+            let mut consumer = AudioConsumer::new(rx, rate as f64);
             let mut buf = vec![0.0f32; frames];
             let frame_dur = Duration::from_secs_f64(frames as f64 / rate as f64);
             let mut next = Instant::now();
             while !stop_thread.load(Ordering::Relaxed) {
-                if let Ok(mut st) = thread_state.try_lock() {
-                    // Mono null output: challenge is render_to_f32 expects interleaved;
-                    // the engine has output_channels = 1, so pass 1 channel.
-                    st.render_to_f32(&mut buf, 1);
-                    thread_snap.store(&st);
-                }
+                consumer.fill_f32(&mut buf, 1, &thread_snap);
                 next += frame_dur;
                 let now = Instant::now();
                 if next > now {
@@ -778,18 +1122,38 @@ fn try_init_cpal() -> Result<(EngineHandle, AudioHost), String> {
     let rate = config.sample_rate;
     let channels = config.channels;
     let state = Arc::new(Mutex::new(EngineState::new(rate, channels, false)));
-    let engine = EngineHandle::new(state.clone());
-    let snap = engine.snap.clone();
+    let engine = EngineHandle::new(state);
 
     let build = |cfg: StreamConfig| -> Result<cpal::Stream, String> {
         match sample_format {
-            SampleFormat::F32 => build_stream::<f32>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::I16 => build_stream::<i16>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::U16 => build_stream::<u16>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::I32 => build_stream::<i32>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::F64 => build_stream::<f64>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::I8 => build_stream::<i8>(&device, cfg, state.clone(), snap.clone()),
-            SampleFormat::U8 => build_stream::<u8>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::F32 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<f32>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::I16 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<i16>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::U16 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<u16>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::I32 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<i32>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::F64 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<f64>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::I8 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<i8>(&device, cfg, engine.snap.clone(), rx)
+            }
+            SampleFormat::U8 => {
+                let rx = engine.new_output_receiver();
+                build_stream::<u8>(&device, cfg, engine.snap.clone(), rx)
+            }
             other => Err(format!("ไม่รองรับรูปแบบเสียงอุปกรณ์: {other:?}")),
         }
     };
@@ -1003,6 +1367,50 @@ mod tests {
         let mid = out[1000];
         assert!((mid[0] - 0.5).abs() < 0.01);
         assert!((mid[1] + 0.25).abs() < 0.01);
+    }
+
+    #[test]
+    fn producer_consumer_pipeline_plays_and_finishes() {
+        let rate = 44100u32;
+        let frames = rate as usize / 3;
+        let mut samples = Vec::with_capacity(frames);
+        for i in 0..frames {
+            let t = i as f32 / rate as f32;
+            let v = (t * 440.0 * std::f32::consts::TAU).sin() * 0.4;
+            samples.push([v, v]);
+        }
+        let state = Arc::new(Mutex::new(EngineState::new(rate, 2, true)));
+        let engine = EngineHandle::new(state);
+        let rx = engine.new_output_receiver();
+        let snap = engine.snap.clone();
+        let mut consumer = AudioConsumer::new(rx, rate as f64);
+        engine.load_pcm(samples, Vec::new(), 1.0).unwrap();
+        let mut out = vec![0.0f32; 512 * 2];
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut saw_audio = false;
+        let mut max_peak = 0.0f32;
+        while Instant::now() < deadline {
+            consumer.fill_f32(&mut out, 2, &snap);
+            for s in &out {
+                if s.abs() > max_peak {
+                    max_peak = s.abs();
+                }
+            }
+            if max_peak > 0.05 {
+                saw_audio = true;
+            }
+            if snap.ended.load(Ordering::Relaxed) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert!(saw_audio, "consumer should receive non-silent audio chunks");
+        assert!(snap.ended.load(Ordering::Relaxed), "pipeline should finish");
+
+        // Seeking back to the middle must restart playback from there.
+        engine.seek(0.15);
+        assert!(!snap.ended.load(Ordering::Relaxed));
+        assert!((engine.snapshot().position_secs - 0.15).abs() < 0.05);
     }
 
     #[test]

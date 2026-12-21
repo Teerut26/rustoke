@@ -875,7 +875,7 @@ impl RustokeApp {
         self.shared.spawn_bg(async move {
             let result = if mode.is_video() {
                 match shared
-                    .resolve_karaoke_meta(&result, Some(query.as_str()))
+                    .resolve_karaoke_meta(&result)
                     .await
                 {
                     Ok(meta) => shared.enqueue_desktop(meta, mode).map(|_| ()),

@@ -361,18 +361,13 @@ impl Shared {
     }
 
     /// For video modes, resolve the video that will actually be played by
-    /// searching YouTube with "karaoke" appended to the song's search text and
-    /// taking the first result.
+    /// searching YouTube for the selected song's own title/artist with
+    /// "karaoke" appended and taking the first result.
     pub async fn resolve_karaoke_meta(
         self: &Arc<Self>,
         meta: &SearchResult,
-        query: Option<&str>,
     ) -> Result<SearchResult, String> {
-        let base = query
-            .map(str::trim)
-            .filter(|q| !q.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("{} {}", meta.title, meta.artist));
+        let base = format!("{} {}", meta.title.trim(), meta.artist.trim());
         let q = Self::karaoke_query(&base);
         let results = self.search(&q).await?;
         results
@@ -754,18 +749,21 @@ impl Shared {
     async fn resolve_video_streams_for_song(
         self: &Arc<Self>,
         video_id: &str,
+        skip_urls: &[String],
     ) -> Result<crate::youtube::VideoStreams, String> {
         let client = self
             .youtube_client()
             .await
             .map_err(|e| self.decorate_youtube_error(e))?;
-        match crate::youtube::resolve_video_streams(&client, video_id).await {
+        match crate::youtube::resolve_video_streams_skipping(&client, video_id, skip_urls).await {
             Ok(streams) => Ok(streams),
             Err(primary) => {
                 if self.youtube_is_logged_in() && crate::youtube::is_login_error(&primary) {
                     if let Ok(acct) = self.youtube_account_client().await {
-                        if let Ok(streams) =
-                            crate::youtube::resolve_video_streams(&acct, video_id).await
+                        if let Ok(streams) = crate::youtube::resolve_video_streams_skipping(
+                            &acct, video_id, skip_urls,
+                        )
+                        .await
                         {
                             return Ok(streams);
                         }
@@ -778,14 +776,18 @@ impl Shared {
 
     /// Decode the remote audio stream directly to stereo PCM in memory (no file
     /// is written to disk). Used by the video mode that keeps original vocals.
-    async fn decode_stream_audio(&self, url: &str) -> Result<Vec<[f32; 2]>, String> {
+    async fn decode_stream_audio(
+        &self,
+        url: &str,
+        user_agent: &str,
+    ) -> Result<Vec<[f32; 2]>, String> {
         let rate = self.engine.output_rate().max(8000);
         let args: Vec<String> = vec![
             "-hide_banner".into(),
             "-loglevel".into(),
             "error".into(),
             "-user_agent".into(),
-            "Mozilla/5.0".into(),
+            user_agent.to_string(),
             "-i".into(),
             url.to_string(),
             "-vn".into(),
@@ -837,36 +839,63 @@ impl Shared {
             song
         };
 
-        // Video modes need fresh direct stream URLs (they expire over time).
-        let video_streams = if next.mode.is_video() {
-            match self.resolve_video_streams_for_song(&next.video_id).await {
-                Ok(streams) => Some(streams),
-                Err(e) => {
-                    self.load_failed(next, format!("ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ: {e}"));
-                    return;
-                }
-            }
-        } else {
-            None
-        };
-
-        let load_result: Result<f64, String> = if next.mode == PlayMode::Video {
-            let streams = video_streams.as_ref().unwrap();
-            match self.decode_stream_audio(&streams.audio_url).await {
-                Ok(pcm) => {
-                    let engine = self.engine.clone();
-                    match tokio::task::spawn_blocking(move || {
-                        engine.load_pcm(pcm, Vec::new(), 1.0)
-                    })
+        // Video modes need fresh direct stream URLs (they expire over time) and
+        // may hit client-specific range gates/403s; retry with another client.
+        let mut video_streams: Option<crate::youtube::VideoStreams> = None;
+        let mut video_audio_pcm: Option<Vec<[f32; 2]>> = None;
+        if next.mode.is_video() {
+            let mut skip_urls: Vec<String> = Vec::new();
+            let mut last_err = String::new();
+            for attempt in 0..3 {
+                let streams = match self
+                    .resolve_video_streams_for_song(&next.video_id, &skip_urls)
                     .await
-                    {
-                        Ok(result) => result,
-                        Err(join_err) => {
-                            Err(format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}"))
+                {
+                    Ok(streams) => streams,
+                    Err(e) => {
+                        self.load_failed(next, format!("ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ: {e}"));
+                        return;
+                    }
+                };
+                match self
+                    .decode_stream_audio(&streams.audio_url, &streams.user_agent)
+                    .await
+                {
+                    Ok(pcm) => {
+                        video_streams = Some(streams);
+                        video_audio_pcm = Some(pcm);
+                        break;
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "[youtube] ถอดเสียงจากสตรีมวิดีโอไม่สำเร็จ (attempt {attempt}): {e}"
+                        );
+                        last_err = e;
+                        skip_urls.push(streams.audio_url.clone());
+                        skip_urls.push(streams.video_url.clone());
+                        if attempt < 2 {
+                            tokio::time::sleep(Duration::from_millis(800)).await;
                         }
                     }
                 }
-                Err(e) => Err(e),
+            }
+            if video_streams.is_none() {
+                self.load_failed(
+                    next,
+                    format!("โหลดเสียงจากสตรีมวิดีโอไม่สำเร็จ: {last_err}"),
+                );
+                return;
+            }
+        }
+
+        let load_result: Result<f64, String> = if next.mode == PlayMode::Video {
+            let pcm = video_audio_pcm.take().unwrap();
+            let engine = self.engine.clone();
+            match tokio::task::spawn_blocking(move || engine.load_pcm(pcm, Vec::new(), 1.0)).await {
+                Ok(result) => result,
+                Err(join_err) => {
+                    Err(format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}"))
+                }
             }
         } else {
             let (Some(instrumental), Some(vocals)) = (
@@ -894,6 +923,7 @@ impl Shared {
                     self.video.start(
                         self.config.ffmpeg.clone(),
                         streams.video_url,
+                        streams.user_agent.clone(),
                         self.engine.clone(),
                     );
                 } else {
