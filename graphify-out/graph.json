@@ -752,50 +752,6 @@
       "source_location": "L214"
     },
     {
-      "id": "src_model",
-      "label": "model.rs",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "model.rs",
-      "source_file": "src/model.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_model_lyricline",
-      "label": "LyricLine",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "lyricline",
-      "source_file": "src/model.rs",
-      "source_location": "L59"
-    },
-    {
-      "id": "src_model_lyrics",
-      "label": "Lyrics",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "lyrics",
-      "source_file": "src/model.rs",
-      "source_location": "L45"
-    },
-    {
-      "id": "src_model_lyrics_is_empty",
-      "label": ".is_empty()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_empty()",
-      "source_file": "src/model.rs",
-      "source_location": "L53"
-    },
-    {
       "id": "src_model_rs_option",
       "label": "Option",
       "_origin": "ast",
@@ -803,39 +759,6 @@
       "community_name": "Shared",
       "file_type": "code",
       "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_pathbuf",
-      "label": "PathBuf",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "pathbuf",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_string",
-      "label": "String",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "string",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_model_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "vec",
       "source_file": "",
       "source_location": ""
     },
@@ -862,61 +785,6 @@
       "source_location": "L65"
     },
     {
-      "id": "src_model_songstatus",
-      "label": "SongStatus",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "songstatus",
-      "source_file": "src/model.rs",
-      "source_location": "L6"
-    },
-    {
-      "id": "src_model_songstatus_error",
-      "label": ".error()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".error()",
-      "source_file": "src/model.rs",
-      "source_location": "L32"
-    },
-    {
-      "id": "src_model_songstatus_is_failed",
-      "label": ".is_failed()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_failed()",
-      "source_file": "src/model.rs",
-      "source_location": "L28"
-    },
-    {
-      "id": "src_model_songstatus_is_ready",
-      "label": ".is_ready()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".is_ready()",
-      "source_file": "src/model.rs",
-      "source_location": "L39"
-    },
-    {
-      "id": "src_model_songstatus_key",
-      "label": ".key()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".key()",
-      "source_file": "src/model.rs",
-      "source_location": "L17"
-    },
-    {
       "id": "src_state",
       "label": "state.rs",
       "_origin": "ast",
@@ -936,7 +804,7 @@
       "file_type": "code",
       "norm_label": "cmd",
       "source_file": "src/state.rs",
-      "source_location": "L20"
+      "source_location": "L23"
     },
     {
       "id": "src_state_dependency_check_task",
@@ -947,7 +815,7 @@
       "file_type": "code",
       "norm_label": "dependency_check_task()",
       "source_file": "src/state.rs",
-      "source_location": "L811"
+      "source_location": "L830"
     },
     {
       "id": "src_state_depsdto",
@@ -958,7 +826,7 @@
       "file_type": "code",
       "norm_label": "depsdto",
       "source_file": "src/state.rs",
-      "source_location": "L933"
+      "source_location": "L952"
     },
     {
       "id": "src_state_detect_local_ip",
@@ -969,7 +837,7 @@
       "file_type": "code",
       "norm_label": "detect_local_ip()",
       "source_file": "src/state.rs",
-      "source_location": "L862"
+      "source_location": "L881"
     },
     {
       "id": "src_state_director_loop",
@@ -980,7 +848,7 @@
       "file_type": "code",
       "norm_label": "director_loop()",
       "source_file": "src/state.rs",
-      "source_location": "L841"
+      "source_location": "L860"
     },
     {
       "id": "src_state_failed_songs_are_not_in_round_robin_or_picked",
@@ -991,7 +859,7 @@
       "file_type": "code",
       "norm_label": "failed_songs_are_not_in_round_robin_or_picked()",
       "source_file": "src/state.rs",
-      "source_location": "L994"
+      "source_location": "L1013"
     },
     {
       "id": "src_state_faileditemdto",
@@ -1002,7 +870,7 @@
       "file_type": "code",
       "norm_label": "faileditemdto",
       "source_file": "src/state.rs",
-      "source_location": "L908"
+      "source_location": "L927"
     },
     {
       "id": "src_state_gui_queue_snapshot",
@@ -1013,7 +881,7 @@
       "file_type": "code",
       "norm_label": "gui_queue_snapshot()",
       "source_file": "src/state.rs",
-      "source_location": "L574"
+      "source_location": "L593"
     },
     {
       "id": "src_state_inner",
@@ -1024,7 +892,7 @@
       "file_type": "code",
       "norm_label": "inner",
       "source_file": "src/state.rs",
-      "source_location": "L42"
+      "source_location": "L45"
     },
     {
       "id": "src_state_inner_new",
@@ -1035,7 +903,7 @@
       "file_type": "code",
       "norm_label": ".new()",
       "source_file": "src/state.rs",
-      "source_location": "L53"
+      "source_location": "L56"
     },
     {
       "id": "src_state_inner_with",
@@ -1046,7 +914,7 @@
       "file_type": "code",
       "norm_label": "inner_with()",
       "source_file": "src/state.rs",
-      "source_location": "L964"
+      "source_location": "L983"
     },
     {
       "id": "src_state_medto",
@@ -1057,7 +925,7 @@
       "file_type": "code",
       "norm_label": "medto",
       "source_file": "src/state.rs",
-      "source_location": "L916"
+      "source_location": "L935"
     },
     {
       "id": "src_state_nowplayingdto",
@@ -1068,7 +936,7 @@
       "file_type": "code",
       "norm_label": "nowplayingdto",
       "source_file": "src/state.rs",
-      "source_location": "L886"
+      "source_location": "L905"
     },
     {
       "id": "src_state_pick_candidate",
@@ -1079,7 +947,7 @@
       "file_type": "code",
       "norm_label": "pick_candidate()",
       "source_file": "src/state.rs",
-      "source_location": "L631"
+      "source_location": "L650"
     },
     {
       "id": "src_state_pick_prefers_owner_who_played_longest_ago",
@@ -1090,7 +958,7 @@
       "file_type": "code",
       "norm_label": "pick_prefers_owner_who_played_longest_ago()",
       "source_file": "src/state.rs",
-      "source_location": "L1008"
+      "source_location": "L1027"
     },
     {
       "id": "src_state_prepare_song",
@@ -1101,7 +969,7 @@
       "file_type": "code",
       "norm_label": "prepare_song()",
       "source_file": "src/state.rs",
-      "source_location": "L678"
+      "source_location": "L697"
     },
     {
       "id": "src_state_prepared",
@@ -1112,7 +980,7 @@
       "file_type": "code",
       "norm_label": "prepared",
       "source_file": "src/state.rs",
-      "source_location": "L653"
+      "source_location": "L672"
     },
     {
       "id": "src_state_queueitemdto",
@@ -1123,7 +991,7 @@
       "file_type": "code",
       "norm_label": "queueitemdto",
       "source_file": "src/state.rs",
-      "source_location": "L897"
+      "source_location": "L916"
     },
     {
       "id": "src_state_refresh_dependencies",
@@ -1134,7 +1002,7 @@
       "file_type": "code",
       "norm_label": "refresh_dependencies()",
       "source_file": "src/state.rs",
-      "source_location": "L797"
+      "source_location": "L816"
     },
     {
       "id": "src_state_round_robin_by_owner_fifo_within_owner",
@@ -1145,7 +1013,7 @@
       "file_type": "code",
       "norm_label": "round_robin_by_owner_fifo_within_owner()",
       "source_file": "src/state.rs",
-      "source_location": "L971"
+      "source_location": "L990"
     },
     {
       "id": "src_state_rr_order",
@@ -1156,7 +1024,7 @@
       "file_type": "code",
       "norm_label": "rr_order()",
       "source_file": "src/state.rs",
-      "source_location": "L604"
+      "source_location": "L623"
     },
     {
       "id": "src_state_rs_arc",
@@ -1299,7 +1167,7 @@
       "file_type": "code",
       "norm_label": "run_pipeline()",
       "source_file": "src/state.rs",
-      "source_location": "L730"
+      "source_location": "L749"
     },
     {
       "id": "src_state_searchcacheentry",
@@ -1310,7 +1178,7 @@
       "file_type": "code",
       "norm_label": "searchcacheentry",
       "source_file": "src/state.rs",
-      "source_location": "L65"
+      "source_location": "L68"
     },
     {
       "id": "src_state_serverdto",
@@ -1321,7 +1189,7 @@
       "file_type": "code",
       "norm_label": "serverdto",
       "source_file": "src/state.rs",
-      "source_location": "L922"
+      "source_location": "L941"
     },
     {
       "id": "src_state_shared",
@@ -1332,7 +1200,7 @@
       "file_type": "code",
       "norm_label": "shared",
       "source_file": "src/state.rs",
-      "source_location": "L70"
+      "source_location": "L73"
     },
     {
       "id": "src_state_shared_cached_search",
@@ -1343,7 +1211,7 @@
       "file_type": "code",
       "norm_label": ".cached_search()",
       "source_file": "src/state.rs",
-      "source_location": "L222"
+      "source_location": "L225"
     },
     {
       "id": "src_state_shared_cancel_install",
@@ -1354,7 +1222,7 @@
       "file_type": "code",
       "norm_label": ".cancel_install()",
       "source_file": "src/state.rs",
-      "source_location": "L163"
+      "source_location": "L166"
     },
     {
       "id": "src_state_shared_cleanup_cache_root",
@@ -1365,7 +1233,7 @@
       "file_type": "code",
       "norm_label": ".cleanup_cache_root()",
       "source_file": "src/state.rs",
-      "source_location": "L180"
+      "source_location": "L183"
     },
     {
       "id": "src_state_shared_cloudflared_program",
@@ -1376,7 +1244,7 @@
       "file_type": "code",
       "norm_label": ".cloudflared_program()",
       "source_file": "src/state.rs",
-      "source_location": "L155"
+      "source_location": "L158"
     },
     {
       "id": "src_state_shared_demucs_program",
@@ -1387,7 +1255,7 @@
       "file_type": "code",
       "norm_label": ".demucs_program()",
       "source_file": "src/state.rs",
-      "source_location": "L151"
+      "source_location": "L154"
     },
     {
       "id": "src_state_shared_director_tick",
@@ -1398,7 +1266,7 @@
       "file_type": "code",
       "norm_label": ".director_tick()",
       "source_file": "src/state.rs",
-      "source_location": "L426"
+      "source_location": "L445"
     },
     {
       "id": "src_state_shared_enqueue",
@@ -1409,7 +1277,29 @@
       "file_type": "code",
       "norm_label": ".enqueue()",
       "source_file": "src/state.rs",
-      "source_location": "L238"
+      "source_location": "L241"
+    },
+    {
+      "id": "src_state_shared_enqueue_desktop",
+      "label": ".enqueue_desktop()",
+      "_origin": "ast",
+      "community": 1,
+      "community_name": "Shared",
+      "file_type": "code",
+      "norm_label": ".enqueue_desktop()",
+      "source_file": "src/state.rs",
+      "source_location": "L252"
+    },
+    {
+      "id": "src_state_shared_enqueue_with_limit",
+      "label": ".enqueue_with_limit()",
+      "_origin": "ast",
+      "community": 1,
+      "community_name": "Shared",
+      "file_type": "code",
+      "norm_label": ".enqueue_with_limit()",
+      "source_file": "src/state.rs",
+      "source_location": "L256"
     },
     {
       "id": "src_state_shared_finish_current",
@@ -1420,7 +1310,7 @@
       "file_type": "code",
       "norm_label": ".finish_current()",
       "source_file": "src/state.rs",
-      "source_location": "L391"
+      "source_location": "L410"
     },
     {
       "id": "src_state_shared_load_failed",
@@ -1431,7 +1321,7 @@
       "file_type": "code",
       "norm_label": ".load_failed()",
       "source_file": "src/state.rs",
-      "source_location": "L406"
+      "source_location": "L425"
     },
     {
       "id": "src_state_shared_new",
@@ -1442,7 +1332,7 @@
       "file_type": "code",
       "norm_label": ".new()",
       "source_file": "src/state.rs",
-      "source_location": "L90"
+      "source_location": "L93"
     },
     {
       "id": "src_state_shared_remove_song",
@@ -1453,7 +1343,7 @@
       "file_type": "code",
       "norm_label": ".remove_song()",
       "source_file": "src/state.rs",
-      "source_location": "L363"
+      "source_location": "L382"
     },
     {
       "id": "src_state_shared_request_shutdown",
@@ -1464,7 +1354,7 @@
       "file_type": "code",
       "norm_label": ".request_shutdown()",
       "source_file": "src/state.rs",
-      "source_location": "L168"
+      "source_location": "L171"
     },
     {
       "id": "src_state_shared_resolve_link",
@@ -1475,7 +1365,7 @@
       "file_type": "code",
       "norm_label": ".resolve_link()",
       "source_file": "src/state.rs",
-      "source_location": "L233"
+      "source_location": "L236"
     },
     {
       "id": "src_state_shared_search",
@@ -1486,7 +1376,7 @@
       "file_type": "code",
       "norm_label": ".search()",
       "source_file": "src/state.rs",
-      "source_location": "L189"
+      "source_location": "L192"
     },
     {
       "id": "src_state_shared_set_runtime_handle",
@@ -1497,7 +1387,7 @@
       "file_type": "code",
       "norm_label": ".set_runtime_handle()",
       "source_file": "src/state.rs",
-      "source_location": "L135"
+      "source_location": "L138"
     },
     {
       "id": "src_state_shared_spawn_bg",
@@ -1508,7 +1398,7 @@
       "file_type": "code",
       "norm_label": ".spawn_bg()",
       "source_file": "src/state.rs",
-      "source_location": "L140"
+      "source_location": "L143"
     },
     {
       "id": "src_state_shared_start_install",
@@ -1519,7 +1409,7 @@
       "file_type": "code",
       "norm_label": ".start_install()",
       "source_file": "src/state.rs",
-      "source_location": "L159"
+      "source_location": "L162"
     },
     {
       "id": "src_state_shared_state_dto",
@@ -1530,7 +1420,7 @@
       "file_type": "code",
       "norm_label": ".state_dto()",
       "source_file": "src/state.rs",
-      "source_location": "L488"
+      "source_location": "L507"
     },
     {
       "id": "src_state_shared_tunnel_target",
@@ -1541,7 +1431,7 @@
       "file_type": "code",
       "norm_label": ".tunnel_target()",
       "source_file": "src/state.rs",
-      "source_location": "L131"
+      "source_location": "L134"
     },
     {
       "id": "src_state_song",
@@ -1552,7 +1442,7 @@
       "file_type": "code",
       "norm_label": "song()",
       "source_file": "src/state.rs",
-      "source_location": "L945"
+      "source_location": "L964"
     },
     {
       "id": "src_state_song_info",
@@ -1563,7 +1453,7 @@
       "file_type": "code",
       "norm_label": "song_info()",
       "source_file": "src/state.rs",
-      "source_location": "L660"
+      "source_location": "L679"
     },
     {
       "id": "src_state_songinfo",
@@ -1574,7 +1464,7 @@
       "file_type": "code",
       "norm_label": "songinfo",
       "source_file": "src/state.rs",
-      "source_location": "L645"
+      "source_location": "L664"
     },
     {
       "id": "src_state_statedto",
@@ -1585,7 +1475,7 @@
       "file_type": "code",
       "norm_label": "statedto",
       "source_file": "src/state.rs",
-      "source_location": "L877"
+      "source_location": "L896"
     },
     {
       "id": "src_state_tunnelstate",
@@ -1596,7 +1486,7 @@
       "file_type": "code",
       "norm_label": "tunnelstate",
       "source_file": "src/state.rs",
-      "source_location": "L26"
+      "source_location": "L29"
     },
     {
       "id": "src_state_tunnelstate_default",
@@ -1607,7 +1497,7 @@
       "file_type": "code",
       "norm_label": ".default()",
       "source_file": "src/state.rs",
-      "source_location": "L33"
+      "source_location": "L36"
     },
     {
       "id": "src_state_update_song",
@@ -1618,7 +1508,7 @@
       "file_type": "code",
       "norm_label": "update_song()",
       "source_file": "src/state.rs",
-      "source_location": "L671"
+      "source_location": "L690"
     },
     {
       "id": "src_state_wait_for_ready_before_starting_queued_song",
@@ -1629,7 +1519,7 @@
       "file_type": "code",
       "norm_label": "wait_for_ready_before_starting_queued_song()",
       "source_file": "src/state.rs",
-      "source_location": "L1023"
+      "source_location": "L1042"
     },
     {
       "id": "unboundedreceiver",
@@ -1723,6 +1613,39 @@
       "source_location": ""
     },
     {
+      "id": "hashset",
+      "label": "HashSet",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "hashset",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "receiver",
+      "label": "Receiver",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "receiver",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "sender",
+      "label": "Sender",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "sender",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_audio_enginesnapshot",
       "label": "EngineSnapshot",
       "_origin": "ast",
@@ -1745,6 +1668,72 @@
       "source_location": "L1"
     },
     {
+      "id": "src_gui_addaction",
+      "label": "AddAction",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "addaction",
+      "source_file": "src/gui.rs",
+      "source_location": "L126"
+    },
+    {
+      "id": "src_gui_addmsg",
+      "label": "AddMsg",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "addmsg",
+      "source_file": "src/gui.rs",
+      "source_location": "L117"
+    },
+    {
+      "id": "src_gui_addsongstate",
+      "label": "AddSongState",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "addsongstate",
+      "source_file": "src/gui.rs",
+      "source_location": "L132"
+    },
+    {
+      "id": "src_gui_addsongstate_new",
+      "label": ".new()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".new()",
+      "source_file": "src/gui.rs",
+      "source_location": "L145"
+    },
+    {
+      "id": "src_gui_addsongstate_set_status",
+      "label": ".set_status()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".set_status()",
+      "source_file": "src/gui.rs",
+      "source_location": "L160"
+    },
+    {
+      "id": "src_gui_addstatuskind",
+      "label": "AddStatusKind",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "addstatuskind",
+      "source_file": "src/gui.rs",
+      "source_location": "L111"
+    },
+    {
       "id": "src_gui_alpha",
       "label": "alpha()",
       "_origin": "ast",
@@ -1753,7 +1742,7 @@
       "file_type": "code",
       "norm_label": "alpha()",
       "source_file": "src/gui.rs",
-      "source_location": "L35"
+      "source_location": "L38"
     },
     {
       "id": "src_gui_badge",
@@ -1764,7 +1753,7 @@
       "file_type": "code",
       "norm_label": "badge()",
       "source_file": "src/gui.rs",
-      "source_location": "L429"
+      "source_location": "L851"
     },
     {
       "id": "src_gui_bold",
@@ -1775,7 +1764,7 @@
       "file_type": "code",
       "norm_label": "bold()",
       "source_file": "src/gui.rs",
-      "source_location": "L31"
+      "source_location": "L34"
     },
     {
       "id": "src_gui_bold_family",
@@ -1786,7 +1775,7 @@
       "file_type": "code",
       "norm_label": "bold_family()",
       "source_file": "src/gui.rs",
-      "source_location": "L27"
+      "source_location": "L30"
     },
     {
       "id": "src_gui_card_frame",
@@ -1797,7 +1786,7 @@
       "file_type": "code",
       "norm_label": "card_frame()",
       "source_file": "src/gui.rs",
-      "source_location": "L219"
+      "source_location": "L641"
     },
     {
       "id": "src_gui_controls",
@@ -1808,7 +1797,7 @@
       "file_type": "code",
       "norm_label": "controls()",
       "source_file": "src/gui.rs",
-      "source_location": "L796"
+      "source_location": "L1229"
     },
     {
       "id": "src_gui_draw_lyrics",
@@ -1819,7 +1808,7 @@
       "file_type": "code",
       "norm_label": "draw_lyrics()",
       "source_file": "src/gui.rs",
-      "source_location": "L728"
+      "source_location": "L1161"
     },
     {
       "id": "src_gui_draw_qr",
@@ -1830,7 +1819,7 @@
       "file_type": "code",
       "norm_label": "draw_qr()",
       "source_file": "src/gui.rs",
-      "source_location": "L454"
+      "source_location": "L876"
     },
     {
       "id": "src_gui_fmt_time",
@@ -1841,7 +1830,7 @@
       "file_type": "code",
       "norm_label": "fmt_time()",
       "source_file": "src/gui.rs",
-      "source_location": "L956"
+      "source_location": "L1389"
     },
     {
       "id": "src_gui_idle_view",
@@ -1852,7 +1841,7 @@
       "file_type": "code",
       "norm_label": "idle_view()",
       "source_file": "src/gui.rs",
-      "source_location": "L544"
+      "source_location": "L967"
     },
     {
       "id": "src_gui_queue_row",
@@ -1863,7 +1852,7 @@
       "file_type": "code",
       "norm_label": "queue_row()",
       "source_file": "src/gui.rs",
-      "source_location": "L361"
+      "source_location": "L783"
     },
     {
       "id": "src_gui_rs_arc",
@@ -1877,6 +1866,17 @@
       "source_location": ""
     },
     {
+      "id": "src_gui_rs_into",
+      "label": "Into",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "into",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_gui_rs_option",
       "label": "Option",
       "_origin": "ast",
@@ -1884,6 +1884,17 @@
       "community_name": "gui.rs",
       "file_type": "code",
       "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_gui_rs_result",
+      "label": "Result",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "result",
       "source_file": "",
       "source_location": ""
     },
@@ -1910,6 +1921,17 @@
       "source_location": ""
     },
     {
+      "id": "src_gui_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "vec",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_gui_rustokeapp",
       "label": "RustokeApp",
       "_origin": "ast",
@@ -1918,7 +1940,18 @@
       "file_type": "code",
       "norm_label": "rustokeapp",
       "source_file": "src/gui.rs",
-      "source_location": "L107"
+      "source_location": "L165"
+    },
+    {
+      "id": "src_gui_rustokeapp_add_search_result",
+      "label": ".add_search_result()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".add_search_result()",
+      "source_file": "src/gui.rs",
+      "source_location": "L275"
     },
     {
       "id": "src_gui_rustokeapp_clear_color",
@@ -1929,7 +1962,7 @@
       "file_type": "code",
       "norm_label": ".clear_color()",
       "source_file": "src/gui.rs",
-      "source_location": "L184"
+      "source_location": "L591"
     },
     {
       "id": "src_gui_rustokeapp_new",
@@ -1940,7 +1973,40 @@
       "file_type": "code",
       "norm_label": ".new()",
       "source_file": "src/gui.rs",
-      "source_location": "L114"
+      "source_location": "L173"
+    },
+    {
+      "id": "src_gui_rustokeapp_poll_add_messages",
+      "label": ".poll_add_messages()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".poll_add_messages()",
+      "source_file": "src/gui.rs",
+      "source_location": "L182"
+    },
+    {
+      "id": "src_gui_rustokeapp_show_add_modal",
+      "label": ".show_add_modal()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".show_add_modal()",
+      "source_file": "src/gui.rs",
+      "source_location": "L295"
+    },
+    {
+      "id": "src_gui_rustokeapp_submit_add_query",
+      "label": ".submit_add_query()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": ".submit_add_query()",
+      "source_file": "src/gui.rs",
+      "source_location": "L238"
     },
     {
       "id": "src_gui_rustokeapp_ui",
@@ -1951,7 +2017,7 @@
       "file_type": "code",
       "norm_label": ".ui()",
       "source_file": "src/gui.rs",
-      "source_location": "L124"
+      "source_location": "L507"
     },
     {
       "id": "src_gui_setup",
@@ -1962,7 +2028,7 @@
       "file_type": "code",
       "norm_label": "setup()",
       "source_file": "src/gui.rs",
-      "source_location": "L39"
+      "source_location": "L42"
     },
     {
       "id": "src_gui_sidebar",
@@ -1973,7 +2039,7 @@
       "file_type": "code",
       "norm_label": "sidebar()",
       "source_file": "src/gui.rs",
-      "source_location": "L227"
+      "source_location": "L649"
     },
     {
       "id": "src_gui_stage",
@@ -1984,7 +2050,7 @@
       "file_type": "code",
       "norm_label": "stage()",
       "source_file": "src/gui.rs",
-      "source_location": "L485"
+      "source_location": "L907"
     },
     {
       "id": "src_gui_status_visual",
@@ -1995,7 +2061,7 @@
       "file_type": "code",
       "norm_label": "status_visual()",
       "source_file": "src/gui.rs",
-      "source_location": "L439"
+      "source_location": "L861"
     },
     {
       "id": "src_gui_top_bar",
@@ -2006,7 +2072,29 @@
       "file_type": "code",
       "norm_label": "top_bar()",
       "source_file": "src/gui.rs",
-      "source_location": "L189"
+      "source_location": "L596"
+    },
+    {
+      "id": "src_gui_truncate_chars",
+      "label": "truncate_chars()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "truncate_chars()",
+      "source_file": "src/gui.rs",
+      "source_location": "L496"
+    },
+    {
+      "id": "src_media_is_youtube_url",
+      "label": "is_youtube_url()",
+      "_origin": "ast",
+      "community": 2,
+      "community_name": "gui.rs",
+      "file_type": "code",
+      "norm_label": "is_youtube_url()",
+      "source_file": "src/media.rs",
+      "source_location": "L46"
     },
     {
       "id": "src_state_guiqueueitem",
@@ -2017,7 +2105,7 @@
       "file_type": "code",
       "norm_label": "guiqueueitem",
       "source_file": "src/state.rs",
-      "source_location": "L564"
+      "source_location": "L583"
     },
     {
       "id": "ui",
@@ -2293,17 +2381,6 @@
       "norm_label": "find_file_recursive()",
       "source_file": "src/media.rs",
       "source_location": "L323"
-    },
-    {
-      "id": "src_media_is_youtube_url",
-      "label": "is_youtube_url()",
-      "_origin": "ast",
-      "community": 3,
-      "community_name": "media.rs",
-      "file_type": "code",
-      "norm_label": "is_youtube_url()",
-      "source_file": "src/media.rs",
-      "source_location": "L46"
     },
     {
       "id": "src_media_resolve_url",
@@ -2724,6 +2801,138 @@
       "source_location": "L186"
     },
     {
+      "id": "src_model",
+      "label": "model.rs",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "model.rs",
+      "source_file": "src/model.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_model_lyricline",
+      "label": "LyricLine",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "lyricline",
+      "source_file": "src/model.rs",
+      "source_location": "L59"
+    },
+    {
+      "id": "src_model_lyrics",
+      "label": "Lyrics",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "lyrics",
+      "source_file": "src/model.rs",
+      "source_location": "L45"
+    },
+    {
+      "id": "src_model_lyrics_is_empty",
+      "label": ".is_empty()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_empty()",
+      "source_file": "src/model.rs",
+      "source_location": "L53"
+    },
+    {
+      "id": "src_model_rs_pathbuf",
+      "label": "PathBuf",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "pathbuf",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_rs_string",
+      "label": "String",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "string",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "vec",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_model_songstatus",
+      "label": "SongStatus",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": "songstatus",
+      "source_file": "src/model.rs",
+      "source_location": "L6"
+    },
+    {
+      "id": "src_model_songstatus_error",
+      "label": ".error()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".error()",
+      "source_file": "src/model.rs",
+      "source_location": "L32"
+    },
+    {
+      "id": "src_model_songstatus_is_failed",
+      "label": ".is_failed()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_failed()",
+      "source_file": "src/model.rs",
+      "source_location": "L28"
+    },
+    {
+      "id": "src_model_songstatus_is_ready",
+      "label": ".is_ready()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".is_ready()",
+      "source_file": "src/model.rs",
+      "source_location": "L39"
+    },
+    {
+      "id": "src_model_songstatus_key",
+      "label": ".key()",
+      "_origin": "ast",
+      "community": 4,
+      "community_name": "lyrics.rs",
+      "file_type": "code",
+      "norm_label": ".key()",
+      "source_file": "src/model.rs",
+      "source_location": "L17"
+    },
+    {
       "id": "apierror",
       "label": "ApiError",
       "_origin": "ast",
@@ -2742,17 +2951,6 @@
       "community_name": "server.rs",
       "file_type": "code",
       "norm_label": "html",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "into",
-      "label": "Into",
-      "_origin": "ast",
-      "community": 5,
-      "community_name": "server.rs",
-      "file_type": "code",
-      "norm_label": "into",
       "source_file": "",
       "source_location": ""
     },
@@ -2988,6 +3186,17 @@
       "source_location": ""
     },
     {
+      "id": "src_server_rs_into",
+      "label": "Into",
+      "_origin": "ast",
+      "community": 5,
+      "community_name": "server.rs",
+      "file_type": "code",
+      "norm_label": "into",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_server_rs_option",
       "label": "Option",
       "_origin": "ast",
@@ -3097,7 +3306,7 @@
       "node_kind": "heading",
       "norm_label": "http api (\u0e43\u0e0a\u0e42\u0e14\u0e22\u0e40\u0e27\u0e47\u0e1a\u0e23\u0e35\u0e42\u0e21\u0e15)",
       "source_file": "README.md",
-      "source_location": "L213"
+      "source_location": "L214"
     },
     {
       "id": "readme_rustoke",
@@ -3121,7 +3330,7 @@
       "node_kind": "heading",
       "norm_label": "ubuntu / debian",
       "source_file": "README.md",
-      "source_location": "L35"
+      "source_location": "L36"
     },
     {
       "id": "readme_windows_powershell",
@@ -3133,7 +3342,7 @@
       "node_kind": "heading",
       "norm_label": "windows (powershell)",
       "source_file": "README.md",
-      "source_location": "L61"
+      "source_location": "L62"
     },
     {
       "id": "readme_\u0e01\u0e32\u0e23\u0e17_\u0e32\u0e07\u0e32\u0e19\u0e42\u0e14\u0e22\u0e2a\u0e23_\u0e1b",
@@ -3145,7 +3354,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e01\u0e32\u0e23\u0e17\u0e4d\u0e32\u0e07\u0e32\u0e19\u0e42\u0e14\u0e22\u0e2a\u0e23\u0e1b",
       "source_file": "README.md",
-      "source_location": "L136"
+      "source_location": "L137"
     },
     {
       "id": "readme_\u0e01\u0e32\u0e23\u0e17\u0e14\u0e2a\u0e2d\u0e1a",
@@ -3157,7 +3366,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e01\u0e32\u0e23\u0e17\u0e14\u0e2a\u0e2d\u0e1a",
       "source_file": "README.md",
-      "source_location": "L225"
+      "source_location": "L226"
     },
     {
       "id": "readme_\u0e04_\u0e27\u0e41\u0e25\u0e30\u0e04\u0e27\u0e32\u0e21\u0e40\u0e1b_\u0e19\u0e18\u0e23\u0e23\u0e21",
@@ -3169,7 +3378,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e04\u0e34\u0e27\u0e41\u0e25\u0e30\u0e04\u0e27\u0e32\u0e21\u0e40\u0e1b\u0e47\u0e19\u0e18\u0e23\u0e23\u0e21",
       "source_file": "README.md",
-      "source_location": "L160"
+      "source_location": "L161"
     },
     {
       "id": "readme_\u0e0a_\u0e2d\u0e07\u0e42\u0e2b\u0e27_\u0e02_\u0e2d\u0e04\u0e27\u0e23\u0e23\u0e30\u0e27_\u0e07",
@@ -3181,7 +3390,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e0a\u0e2d\u0e07\u0e42\u0e2b\u0e27/\u0e02\u0e2d\u0e04\u0e27\u0e23\u0e23\u0e30\u0e27\u0e31\u0e07",
       "source_file": "README.md",
-      "source_location": "L187"
+      "source_location": "L188"
     },
     {
       "id": "readme_\u0e15_\u0e27\u0e40\u0e25_\u0e2d\u0e01_cli",
@@ -3193,7 +3402,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e15\u0e31\u0e27\u0e40\u0e25\u0e37\u0e2d\u0e01 cli",
       "source_file": "README.md",
-      "source_location": "L111"
+      "source_location": "L112"
     },
     {
       "id": "readme_\u0e15_\u0e27\u0e41\u0e1b\u0e23\u0e2a\u0e20\u0e32\u0e1e\u0e41\u0e27\u0e14\u0e25_\u0e2d\u0e21",
@@ -3205,7 +3414,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e15\u0e31\u0e27\u0e41\u0e1b\u0e23\u0e2a\u0e20\u0e32\u0e1e\u0e41\u0e27\u0e14\u0e25\u0e2d\u0e21",
       "source_file": "README.md",
-      "source_location": "L120"
+      "source_location": "L121"
     },
     {
       "id": "readme_\u0e1f_\u0e40\u0e08\u0e2d\u0e23",
@@ -3229,7 +3438,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e27\u0e34\u0e18\u0e35\u0e23\u0e31\u0e19",
       "source_file": "README.md",
-      "source_location": "L97"
+      "source_location": "L98"
     },
     {
       "id": "readme_\u0e2a_\u0e07\u0e17_\u0e15_\u0e2d\u0e07\u0e15_\u0e14\u0e15_\u0e07",
@@ -3241,7 +3450,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e2a\u0e34\u0e07\u0e17\u0e35\u0e15\u0e2d\u0e07\u0e15\u0e34\u0e14\u0e15\u0e31\u0e07",
       "source_file": "README.md",
-      "source_location": "L23"
+      "source_location": "L24"
     },
     {
       "id": "readme_\u0e2a_\u0e0d\u0e0d\u0e32\u0e2d\u0e19_\u0e0d\u0e32\u0e15",
@@ -3253,7 +3462,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e2a\u0e31\u0e0d\u0e0d\u0e32\u0e2d\u0e19\u0e0d\u0e32\u0e15",
       "source_file": "README.md",
-      "source_location": "L239"
+      "source_location": "L240"
     },
     {
       "id": "readme_\u0e40\u0e19_\u0e2d\u0e40\u0e1e\u0e25\u0e07",
@@ -3265,7 +3474,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e40\u0e19\u0e37\u0e2d\u0e40\u0e1e\u0e25\u0e07",
       "source_file": "README.md",
-      "source_location": "L175"
+      "source_location": "L176"
     },
     {
       "id": "readme_\u0e40\u0e2a_\u0e22\u0e07",
@@ -3277,7 +3486,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e40\u0e2a\u0e35\u0e22\u0e07",
       "source_file": "README.md",
-      "source_location": "L181"
+      "source_location": "L182"
     },
     {
       "id": "readme_\u0e42\u0e04\u0e23\u0e07\u0e2a\u0e23_\u0e32\u0e07\u0e42\u0e04_\u0e14",
@@ -3289,7 +3498,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e42\u0e04\u0e23\u0e07\u0e2a\u0e23\u0e32\u0e07\u0e42\u0e04\u0e14",
       "source_file": "README.md",
-      "source_location": "L196"
+      "source_location": "L197"
     },
     {
       "id": "readme_\u0e44\u0e1f\u0e25_\u0e41\u0e25\u0e30\u0e41\u0e04\u0e0a\u0e0a_\u0e27\u0e04\u0e23\u0e32\u0e27",
@@ -3301,7 +3510,7 @@
       "node_kind": "heading",
       "norm_label": "\u0e44\u0e1f\u0e25\u0e4c\u0e41\u0e25\u0e30\u0e41\u0e04\u0e0a\u0e0a\u0e31\u0e27\u0e04\u0e23\u0e32\u0e27",
       "source_file": "README.md",
-      "source_location": "L168"
+      "source_location": "L169"
     },
     {
       "id": "src_tunnel",
@@ -4062,6 +4271,18 @@
       "type": "external"
     },
     {
+      "id": "serialize",
+      "label": "serialize",
+      "_origin": "semantic",
+      "community": 1,
+      "community_name": "Shared",
+      "external": true,
+      "file_type": "concept",
+      "norm_label": "serialize",
+      "source_file": "",
+      "type": "external"
+    },
+    {
       "id": "align",
       "label": "align",
       "_origin": "semantic",
@@ -4430,18 +4651,6 @@
       "external": true,
       "file_type": "concept",
       "norm_label": "stdio",
-      "source_file": "",
-      "type": "external"
-    },
-    {
-      "id": "serialize",
-      "label": "serialize",
-      "_origin": "semantic",
-      "community": 9,
-      "community_name": "installer.rs",
-      "external": true,
-      "file_type": "concept",
-      "norm_label": "serialize",
       "source_file": "",
       "type": "external"
     }
@@ -5024,6 +5233,18 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addsongstate_new",
+      "target": "src_gui_rustokeapp_new",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L150",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_badge",
       "target": "src_gui_rustokeapp_new",
       "relation": "calls",
@@ -5032,7 +5253,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L430",
+      "source_location": "L852",
       "weight": 1.0
     },
     {
@@ -5044,7 +5265,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L32",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -5056,7 +5277,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L32",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -5068,7 +5289,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L220",
+      "source_location": "L642",
       "weight": 1.0
     },
     {
@@ -5080,7 +5301,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L810",
+      "source_location": "L1243",
       "weight": 1.0
     },
     {
@@ -5092,7 +5313,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L810",
+      "source_location": "L1243",
       "weight": 1.0
     },
     {
@@ -5104,7 +5325,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L811",
+      "source_location": "L1244",
       "weight": 1.0
     },
     {
@@ -5116,7 +5337,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L745",
+      "source_location": "L1178",
       "weight": 1.0
     },
     {
@@ -5128,7 +5349,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L747",
+      "source_location": "L1180",
       "weight": 1.0
     },
     {
@@ -5140,31 +5361,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L455",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui_idle_view",
-      "target": "src_gui_bold",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/gui.rs",
-      "source_location": "L552",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui_idle_view",
-      "target": "src_gui_rustokeapp_new",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/gui.rs",
-      "source_location": "L552",
+      "source_location": "L877",
       "weight": 1.0
     },
     {
@@ -5176,7 +5373,31 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L626",
+      "source_location": "L1059",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_idle_view",
+      "target": "src_gui_bold",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L976",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_idle_view",
+      "target": "src_gui_rustokeapp_new",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L976",
       "weight": 1.0
     },
     {
@@ -5188,7 +5409,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L368",
+      "source_location": "L790",
       "weight": 1.0
     },
     {
@@ -5200,7 +5421,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L369",
+      "source_location": "L791",
       "weight": 1.0
     },
     {
@@ -5212,7 +5433,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L373",
+      "source_location": "L795",
       "weight": 1.0
     },
     {
@@ -5224,7 +5445,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L379",
+      "source_location": "L801",
       "weight": 1.0
     },
     {
@@ -5236,7 +5457,115 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L394",
+      "source_location": "L816",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_add_search_result",
+      "target": "src_gui_addsongstate_set_status",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L280",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_poll_add_messages",
+      "target": "src_gui_addsongstate_set_status",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L189",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_gui_rustokeapp_new",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L309",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_gui_alpha",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L316",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_gui_bold",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L321",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_gui_rustokeapp_submit_add_query",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L489",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_gui_rustokeapp_add_search_result",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L490",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_submit_add_query",
+      "target": "src_gui_addsongstate_set_status",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L244",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_ui",
+      "target": "src_gui_rustokeapp_poll_add_messages",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L510",
       "weight": 1.0
     },
     {
@@ -5248,7 +5577,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L145",
+      "source_location": "L534",
       "weight": 1.0
     },
     {
@@ -5260,7 +5589,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L151",
+      "source_location": "L540",
       "weight": 1.0
     },
     {
@@ -5272,7 +5601,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L163",
+      "source_location": "L554",
       "weight": 1.0
     },
     {
@@ -5284,7 +5613,19 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L173",
+      "source_location": "L564",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_ui",
+      "target": "src_gui_rustokeapp_show_add_modal",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L580",
       "weight": 1.0
     },
     {
@@ -5296,7 +5637,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L43",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -5308,7 +5649,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L68",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -5320,7 +5661,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L87",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -5332,7 +5673,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L244",
+      "source_location": "L666",
       "weight": 1.0
     },
     {
@@ -5344,7 +5685,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L246",
+      "source_location": "L668",
       "weight": 1.0
     },
     {
@@ -5356,7 +5697,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L246",
+      "source_location": "L668",
       "weight": 1.0
     },
     {
@@ -5368,7 +5709,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L253",
+      "source_location": "L675",
       "weight": 1.0
     },
     {
@@ -5380,7 +5721,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L339",
+      "source_location": "L761",
       "weight": 1.0
     },
     {
@@ -5392,7 +5733,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L498",
+      "source_location": "L921",
       "weight": 1.0
     },
     {
@@ -5404,7 +5745,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L504",
+      "source_location": "L927",
       "weight": 1.0
     },
     {
@@ -5416,7 +5757,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L531",
+      "source_location": "L954",
       "weight": 1.0
     },
     {
@@ -5428,7 +5769,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L535",
+      "source_location": "L958",
       "weight": 1.0
     },
     {
@@ -5440,7 +5781,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L541",
+      "source_location": "L964",
       "weight": 1.0
     },
     {
@@ -5452,7 +5793,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L441",
+      "source_location": "L863",
       "weight": 1.0
     },
     {
@@ -5464,7 +5805,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L191",
+      "source_location": "L599",
       "weight": 1.0
     },
     {
@@ -5476,7 +5817,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui.rs",
-      "source_location": "L191",
+      "source_location": "L599",
       "weight": 1.0
     },
     {
@@ -6376,7 +6717,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L814",
+      "source_location": "L833",
       "weight": 1.0
     },
     {
@@ -6388,7 +6729,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L815",
+      "source_location": "L834",
       "weight": 1.0
     },
     {
@@ -6400,7 +6741,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L857",
+      "source_location": "L876",
       "weight": 1.0
     },
     {
@@ -6412,31 +6753,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L859",
-      "weight": 1.0
-    },
-    {
-      "source": "src_state_failed_songs_are_not_in_round_robin_or_picked",
-      "target": "src_state_rr_order",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/state.rs",
-      "source_location": "L1001",
-      "weight": 1.0
-    },
-    {
-      "source": "src_state_failed_songs_are_not_in_round_robin_or_picked",
-      "target": "src_state_pick_candidate",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/state.rs",
-      "source_location": "L1003",
+      "source_location": "L878",
       "weight": 1.0
     },
     {
@@ -6448,7 +6765,31 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L995",
+      "source_location": "L1014",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_failed_songs_are_not_in_round_robin_or_picked",
+      "target": "src_state_rr_order",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state.rs",
+      "source_location": "L1020",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_failed_songs_are_not_in_round_robin_or_picked",
+      "target": "src_state_pick_candidate",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state.rs",
+      "source_location": "L1022",
       "weight": 1.0
     },
     {
@@ -6460,7 +6801,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L576",
+      "source_location": "L595",
       "weight": 1.0
     },
     {
@@ -6472,7 +6813,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L55",
+      "source_location": "L58",
       "weight": 1.0
     },
     {
@@ -6484,7 +6825,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L965",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -6496,7 +6837,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1009",
+      "source_location": "L1028",
       "weight": 1.0
     },
     {
@@ -6508,7 +6849,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1018",
+      "source_location": "L1037",
       "weight": 1.0
     },
     {
@@ -6520,7 +6861,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L679",
+      "source_location": "L698",
       "weight": 1.0
     },
     {
@@ -6532,7 +6873,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L683",
+      "source_location": "L702",
       "weight": 1.0
     },
     {
@@ -6544,7 +6885,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L800",
+      "source_location": "L819",
       "weight": 1.0
     },
     {
@@ -6556,19 +6897,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L801",
-      "weight": 1.0
-    },
-    {
-      "source": "src_state_round_robin_by_owner_fifo_within_owner",
-      "target": "src_state_inner_with",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "src/state.rs",
-      "source_location": "L972",
+      "source_location": "L820",
       "weight": 1.0
     },
     {
@@ -6580,7 +6909,19 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L981",
+      "source_location": "L1000",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_round_robin_by_owner_fifo_within_owner",
+      "target": "src_state_inner_with",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state.rs",
+      "source_location": "L991",
       "weight": 1.0
     },
     {
@@ -6592,7 +6933,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L742",
+      "source_location": "L761",
       "weight": 1.0
     },
     {
@@ -6604,7 +6945,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L765",
+      "source_location": "L784",
       "weight": 1.0
     },
     {
@@ -6616,7 +6957,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L431",
+      "source_location": "L450",
       "weight": 1.0
     },
     {
@@ -6628,7 +6969,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L440",
+      "source_location": "L459",
       "weight": 1.0
     },
     {
@@ -6640,11 +6981,35 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L452",
+      "source_location": "L471",
       "weight": 1.0
     },
     {
       "source": "src_state_shared_enqueue",
+      "target": "src_state_shared_enqueue_with_limit",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state.rs",
+      "source_location": "L247",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_state_shared_enqueue_with_limit",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state.rs",
+      "source_location": "L253",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
       "target": "src_state_shared_new",
       "relation": "calls",
       "_origin": "ast",
@@ -6652,11 +7017,11 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L291",
+      "source_location": "L310",
       "weight": 1.0
     },
     {
-      "source": "src_state_shared_enqueue",
+      "source": "src_state_shared_enqueue_with_limit",
       "target": "src_state_tunnelstate_default",
       "relation": "calls",
       "_origin": "ast",
@@ -6664,11 +7029,11 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L347",
+      "source_location": "L366",
       "weight": 1.0
     },
     {
-      "source": "src_state_shared_enqueue",
+      "source": "src_state_shared_enqueue_with_limit",
       "target": "src_state_prepare_song",
       "relation": "calls",
       "_origin": "ast",
@@ -6676,7 +7041,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L357",
+      "source_location": "L376",
       "weight": 1.0
     },
     {
@@ -6688,7 +7053,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L103",
+      "source_location": "L106",
       "weight": 1.0
     },
     {
@@ -6700,7 +7065,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L91",
+      "source_location": "L94",
       "weight": 1.0
     },
     {
@@ -6712,7 +7077,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L198",
+      "source_location": "L201",
       "weight": 1.0
     },
     {
@@ -6724,7 +7089,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L491",
+      "source_location": "L510",
       "weight": 1.0
     },
     {
@@ -6736,7 +7101,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L960",
+      "source_location": "L979",
       "weight": 1.0
     },
     {
@@ -6748,7 +7113,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L1024",
+      "source_location": "L1043",
       "weight": 1.0
     },
     {
@@ -6884,6 +7249,114 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addaction",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L127",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addaction",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L128",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addmsg",
+      "target": "src_gui_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L120",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addmsg",
+      "target": "src_gui_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L123",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_rs_option",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L137",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_rs_vec",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L138",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "hashset",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L139",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "sender",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L140",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "receiver",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L141",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_rustokeapp",
       "target": "src_gui_rs_arc",
       "relation": "references",
@@ -6892,7 +7365,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/gui.rs",
-      "source_location": "L108",
+      "source_location": "L166",
       "weight": 1.0
     },
     {
@@ -6904,7 +7377,19 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/gui.rs",
-      "source_location": "L109",
+      "source_location": "L167",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp",
+      "target": "src_gui_addsongstate",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "src/gui.rs",
+      "source_location": "L169",
       "weight": 1.0
     },
     {
@@ -7204,7 +7689,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L912",
+      "source_location": "L931",
       "weight": 1.0
     },
     {
@@ -7216,7 +7701,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L568",
+      "source_location": "L587",
       "weight": 1.0
     },
     {
@@ -7228,7 +7713,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L569",
+      "source_location": "L588",
       "weight": 1.0
     },
     {
@@ -7240,7 +7725,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L570",
+      "source_location": "L589",
       "weight": 1.0
     },
     {
@@ -7252,7 +7737,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L43",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -7264,7 +7749,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L44",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -7276,7 +7761,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L49",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -7288,7 +7773,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L890",
+      "source_location": "L909",
       "weight": 1.0
     },
     {
@@ -7300,7 +7785,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L655",
+      "source_location": "L674",
       "weight": 1.0
     },
     {
@@ -7312,7 +7797,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L656",
+      "source_location": "L675",
       "weight": 1.0
     },
     {
@@ -7324,7 +7809,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L657",
+      "source_location": "L676",
       "weight": 1.0
     },
     {
@@ -7336,7 +7821,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L903",
+      "source_location": "L922",
       "weight": 1.0
     },
     {
@@ -7348,7 +7833,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L904",
+      "source_location": "L923",
       "weight": 1.0
     },
     {
@@ -7360,7 +7845,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L66",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -7372,7 +7857,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L67",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -7384,7 +7869,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L925",
+      "source_location": "L944",
       "weight": 1.0
     },
     {
@@ -7396,7 +7881,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L926",
+      "source_location": "L945",
       "weight": 1.0
     },
     {
@@ -7408,7 +7893,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L928",
+      "source_location": "L947",
       "weight": 1.0
     },
     {
@@ -7420,7 +7905,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L929",
+      "source_location": "L948",
       "weight": 1.0
     },
     {
@@ -7432,7 +7917,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L71",
+      "source_location": "L74",
       "weight": 1.0
     },
     {
@@ -7444,7 +7929,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L73",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -7456,7 +7941,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L74",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -7468,7 +7953,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L79",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -7480,7 +7965,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L80",
+      "source_location": "L83",
       "weight": 1.0
     },
     {
@@ -7492,7 +7977,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L81",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -7504,7 +7989,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L83",
+      "source_location": "L86",
       "weight": 1.0
     },
     {
@@ -7516,7 +8001,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L84",
+      "source_location": "L87",
       "weight": 1.0
     },
     {
@@ -7528,7 +8013,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L85",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -7540,7 +8025,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L86",
+      "source_location": "L89",
       "weight": 1.0
     },
     {
@@ -7552,7 +8037,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L647",
+      "source_location": "L666",
       "weight": 1.0
     },
     {
@@ -7564,7 +8049,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L649",
+      "source_location": "L668",
       "weight": 1.0
     },
     {
@@ -7576,7 +8061,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L650",
+      "source_location": "L669",
       "weight": 1.0
     },
     {
@@ -7588,7 +8073,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L878",
+      "source_location": "L897",
       "weight": 1.0
     },
     {
@@ -7600,7 +8085,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L880",
+      "source_location": "L899",
       "weight": 1.0
     },
     {
@@ -7612,7 +8097,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L881",
+      "source_location": "L900",
       "weight": 1.0
     },
     {
@@ -7624,7 +8109,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L882",
+      "source_location": "L901",
       "weight": 1.0
     },
     {
@@ -7636,7 +8121,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "src/state.rs",
-      "source_location": "L29",
+      "source_location": "L32",
       "weight": 1.0
     },
     {
@@ -7928,6 +8413,102 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addmsg",
+      "target": "src_gui_rs_vec",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L118",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addmsg",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L118",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addmsg",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L123",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_addstatuskind",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L137",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L138",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L139",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_addmsg",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L141",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate_set_status",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/gui.rs",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_controls",
       "target": "src_state_shared",
       "relation": "references",
@@ -7936,7 +8517,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
       "weight": 1.0
     },
     {
@@ -7948,7 +8529,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -7960,7 +8541,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L361",
+      "source_location": "L783",
       "weight": 1.0
     },
     {
@@ -7972,7 +8553,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L108",
+      "source_location": "L166",
       "weight": 1.0
     },
     {
@@ -7984,7 +8565,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L114",
+      "source_location": "L173",
       "weight": 1.0
     },
     {
@@ -7996,7 +8577,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L227",
+      "source_location": "L649",
       "weight": 1.0
     },
     {
@@ -8008,7 +8589,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -8020,7 +8601,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -8980,7 +9561,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L811",
+      "source_location": "L830",
       "weight": 1.0
     },
     {
@@ -8992,7 +9573,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L862",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
@@ -9004,7 +9585,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L841",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -9016,7 +9597,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L841",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -9028,7 +9609,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -9040,7 +9621,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -9052,7 +9633,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L44",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -9064,7 +9645,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L49",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -9076,7 +9657,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L49",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -9088,7 +9669,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L964",
+      "source_location": "L983",
       "weight": 1.0
     },
     {
@@ -9100,7 +9681,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L678",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -9112,7 +9693,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L797",
+      "source_location": "L816",
       "weight": 1.0
     },
     {
@@ -9124,7 +9705,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L604",
+      "source_location": "L623",
       "weight": 1.0
     },
     {
@@ -9136,7 +9717,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -9148,7 +9729,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -9160,7 +9741,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -9172,7 +9753,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L67",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -9184,7 +9765,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L72",
+      "source_location": "L75",
       "weight": 1.0
     },
     {
@@ -9196,7 +9777,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L76",
+      "source_location": "L79",
       "weight": 1.0
     },
     {
@@ -9208,7 +9789,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L77",
+      "source_location": "L80",
       "weight": 1.0
     },
     {
@@ -9220,7 +9801,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L78",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -9232,7 +9813,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L80",
+      "source_location": "L83",
       "weight": 1.0
     },
     {
@@ -9244,7 +9825,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L81",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -9256,7 +9837,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L81",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -9268,7 +9849,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L85",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -9280,7 +9861,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L222",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -9292,7 +9873,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L222",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -9304,7 +9885,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L426",
+      "source_location": "L445",
       "weight": 1.0
     },
     {
@@ -9316,7 +9897,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
       "weight": 1.0
     },
     {
@@ -9328,7 +9909,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
       "weight": 1.0
     },
     {
@@ -9340,7 +9921,79 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_model_song",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_state_rs_self",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_state_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_model_song",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_state_rs_self",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_state_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "generic_arg",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
       "weight": 1.0
     },
     {
@@ -9352,7 +10005,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -9364,7 +10017,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -9376,7 +10029,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L363",
+      "source_location": "L382",
       "weight": 1.0
     },
     {
@@ -9388,7 +10041,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -9400,7 +10053,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -9412,7 +10065,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -9424,7 +10077,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -9436,7 +10089,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -9448,7 +10101,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -9460,7 +10113,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -9472,7 +10125,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L159",
+      "source_location": "L162",
       "weight": 1.0
     },
     {
@@ -9484,7 +10137,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L159",
+      "source_location": "L162",
       "weight": 1.0
     },
     {
@@ -9496,7 +10149,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L660",
+      "source_location": "L679",
       "weight": 1.0
     },
     {
@@ -9508,7 +10161,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L878",
+      "source_location": "L897",
       "weight": 1.0
     },
     {
@@ -9520,7 +10173,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L879",
+      "source_location": "L898",
       "weight": 1.0
     },
     {
@@ -9532,7 +10185,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L880",
+      "source_location": "L899",
       "weight": 1.0
     },
     {
@@ -9544,7 +10197,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state.rs",
-      "source_location": "L29",
+      "source_location": "L32",
       "weight": 1.0
     },
     {
@@ -9645,7 +10298,7 @@
     },
     {
       "source": "src_gui",
-      "target": "src_gui_rs_arc",
+      "target": "hashset",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -9657,19 +10310,55 @@
     },
     {
       "source": "src_gui",
-      "target": "egui",
+      "target": "src_model",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/gui.rs",
-      "source_location": "L4",
+      "source_location": "L10",
       "weight": 1.0
     },
     {
       "source": "src_gui",
-      "target": "src_audio",
+      "target": "state",
+      "relation": "imports_from",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/gui.rs",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_rs_arc",
+      "relation": "imports_from",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/gui.rs",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "mpsc",
+      "relation": "imports_from",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "import",
+      "source_file": "src/gui.rs",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "egui",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -9681,19 +10370,7 @@
     },
     {
       "source": "src_gui",
-      "target": "src_model",
-      "relation": "imports_from",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "import",
-      "source_file": "src/gui.rs",
-      "source_location": "L7",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "state",
+      "target": "src_audio",
       "relation": "imports_from",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -10192,7 +10869,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/state.rs",
-      "source_location": "L942",
+      "source_location": "L961",
       "weight": 1.0
     },
     {
@@ -10204,7 +10881,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/state.rs",
-      "source_location": "L943",
+      "source_location": "L962",
       "weight": 1.0
     },
     {
@@ -10424,6 +11101,30 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addsongstate_set_status",
+      "target": "src_gui_addstatuskind",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate_set_status",
+      "target": "src_gui_rs_into",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_badge",
       "target": "color32",
       "relation": "references",
@@ -10432,7 +11133,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L429",
+      "source_location": "L851",
       "weight": 1.0
     },
     {
@@ -10444,7 +11145,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L429",
+      "source_location": "L851",
       "weight": 1.0
     },
     {
@@ -10456,7 +11157,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
       "weight": 1.0
     },
     {
@@ -10468,7 +11169,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
       "weight": 1.0
     },
     {
@@ -10480,7 +11181,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
       "weight": 1.0
     },
     {
@@ -10492,7 +11193,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
       "weight": 1.0
     },
     {
@@ -10504,7 +11205,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L728",
+      "source_location": "L1161",
       "weight": 1.0
     },
     {
@@ -10516,7 +11217,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L728",
+      "source_location": "L1161",
       "weight": 1.0
     },
     {
@@ -10528,7 +11229,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L454",
+      "source_location": "L876",
       "weight": 1.0
     },
     {
@@ -10540,7 +11241,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -10552,7 +11253,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -10564,7 +11265,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -10576,7 +11277,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -10588,7 +11289,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -10600,7 +11301,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L361",
+      "source_location": "L783",
       "weight": 1.0
     },
     {
@@ -10612,7 +11313,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L361",
+      "source_location": "L783",
       "weight": 1.0
     },
     {
@@ -10624,7 +11325,31 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L361",
+      "source_location": "L783",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_add_search_result",
+      "target": "context",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L275",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_add_search_result",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L275",
       "weight": 1.0
     },
     {
@@ -10636,7 +11361,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L184",
+      "source_location": "L591",
       "weight": 1.0
     },
     {
@@ -10648,7 +11373,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L114",
+      "source_location": "L173",
       "weight": 1.0
     },
     {
@@ -10660,7 +11385,43 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L114",
+      "source_location": "L173",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "context",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L295",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_submit_add_query",
+      "target": "context",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L238",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_submit_add_query",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L238",
       "weight": 1.0
     },
     {
@@ -10672,7 +11433,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L124",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -10684,7 +11445,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L124",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -10696,7 +11457,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L39",
+      "source_location": "L42",
       "weight": 1.0
     },
     {
@@ -10708,7 +11469,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L227",
+      "source_location": "L649",
       "weight": 1.0
     },
     {
@@ -10720,7 +11481,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L227",
+      "source_location": "L649",
       "weight": 1.0
     },
     {
@@ -10732,7 +11493,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L227",
+      "source_location": "L649",
       "weight": 1.0
     },
     {
@@ -10744,7 +11505,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L227",
+      "source_location": "L649",
       "weight": 1.0
     },
     {
@@ -10756,7 +11517,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10768,7 +11529,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10780,7 +11541,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10792,7 +11553,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10804,7 +11565,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10816,7 +11577,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L485",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -10828,7 +11589,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L439",
+      "source_location": "L861",
       "weight": 1.0
     },
     {
@@ -10840,7 +11601,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L189",
+      "source_location": "L596",
       "weight": 1.0
     },
     {
@@ -10852,7 +11613,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/gui.rs",
-      "source_location": "L189",
+      "source_location": "L596",
       "weight": 1.0
     },
     {
@@ -11553,7 +12314,7 @@
     },
     {
       "source": "src_server_bad_request",
-      "target": "into",
+      "target": "src_server_rs_into",
       "relation": "references",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -11584,7 +12345,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L811",
+      "source_location": "L830",
       "weight": 1.0
     },
     {
@@ -11596,7 +12357,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L841",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -11608,7 +12369,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L841",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -11620,7 +12381,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -11632,7 +12393,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L964",
+      "source_location": "L983",
       "weight": 1.0
     },
     {
@@ -11644,7 +12405,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L631",
+      "source_location": "L650",
       "weight": 1.0
     },
     {
@@ -11656,7 +12417,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L678",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -11668,7 +12429,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L678",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -11680,7 +12441,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L678",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -11692,7 +12453,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L797",
+      "source_location": "L816",
       "weight": 1.0
     },
     {
@@ -11704,7 +12465,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L604",
+      "source_location": "L623",
       "weight": 1.0
     },
     {
@@ -11716,7 +12477,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -11728,7 +12489,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -11740,7 +12501,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -11752,7 +12513,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -11764,7 +12525,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L426",
+      "source_location": "L445",
       "weight": 1.0
     },
     {
@@ -11776,7 +12537,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
       "weight": 1.0
     },
     {
@@ -11788,7 +12549,55 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_state_rs_arc",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_model_searchresult",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_state_rs_arc",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "parameter_type",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
       "weight": 1.0
     },
     {
@@ -11800,7 +12609,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L406",
+      "source_location": "L425",
       "weight": 1.0
     },
     {
@@ -11812,7 +12621,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L406",
+      "source_location": "L425",
       "weight": 1.0
     },
     {
@@ -11824,7 +12633,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -11836,7 +12645,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -11848,7 +12657,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -11860,7 +12669,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -11872,7 +12681,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -11884,7 +12693,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L135",
+      "source_location": "L138",
       "weight": 1.0
     },
     {
@@ -11896,7 +12705,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L140",
+      "source_location": "L143",
       "weight": 1.0
     },
     {
@@ -11908,7 +12717,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L159",
+      "source_location": "L162",
       "weight": 1.0
     },
     {
@@ -11920,7 +12729,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L964",
       "weight": 1.0
     },
     {
@@ -11932,7 +12741,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L660",
+      "source_location": "L679",
       "weight": 1.0
     },
     {
@@ -11944,7 +12753,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L671",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -11956,7 +12765,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L671",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -11968,7 +12777,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state.rs",
-      "source_location": "L671",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -12200,6 +13009,18 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addsongstate_new",
+      "target": "src_gui_rs_self",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L145",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_alpha",
       "target": "color32",
       "relation": "references",
@@ -12208,7 +13029,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L35",
+      "source_location": "L38",
       "weight": 1.0
     },
     {
@@ -12220,7 +13041,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L31",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -12232,7 +13053,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L27",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -12244,7 +13065,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L219",
+      "source_location": "L641",
       "weight": 1.0
     },
     {
@@ -12256,7 +13077,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L956",
+      "source_location": "L1389",
       "weight": 1.0
     },
     {
@@ -12268,7 +13089,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L114",
+      "source_location": "L173",
       "weight": 1.0
     },
     {
@@ -12280,7 +13101,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L439",
+      "source_location": "L861",
       "weight": 1.0
     },
     {
@@ -12292,7 +13113,19 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/gui.rs",
-      "source_location": "L439",
+      "source_location": "L861",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_truncate_chars",
+      "target": "src_gui_rs_string",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/gui.rs",
+      "source_location": "L496",
       "weight": 1.0
     },
     {
@@ -12928,7 +13761,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L862",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
@@ -12940,7 +13773,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -12952,7 +13785,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -12964,7 +13797,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L53",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -12976,7 +13809,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L964",
+      "source_location": "L983",
       "weight": 1.0
     },
     {
@@ -12988,7 +13821,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L631",
+      "source_location": "L650",
       "weight": 1.0
     },
     {
@@ -13000,7 +13833,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L604",
+      "source_location": "L623",
       "weight": 1.0
     },
     {
@@ -13012,7 +13845,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -13024,7 +13857,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L222",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -13036,7 +13869,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L155",
+      "source_location": "L158",
       "weight": 1.0
     },
     {
@@ -13048,7 +13881,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L151",
+      "source_location": "L154",
       "weight": 1.0
     },
     {
@@ -13060,7 +13893,31 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_desktop",
+      "target": "src_state_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared_enqueue_with_limit",
+      "target": "src_state_rs_result",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "return_type",
+      "source_file": "src/state.rs",
+      "source_location": "L256",
       "weight": 1.0
     },
     {
@@ -13072,7 +13929,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -13084,7 +13941,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L363",
+      "source_location": "L382",
       "weight": 1.0
     },
     {
@@ -13096,7 +13953,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -13108,7 +13965,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -13120,7 +13977,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L159",
+      "source_location": "L162",
       "weight": 1.0
     },
     {
@@ -13132,7 +13989,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L488",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -13144,7 +14001,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L131",
+      "source_location": "L134",
       "weight": 1.0
     },
     {
@@ -13156,7 +14013,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L660",
+      "source_location": "L679",
       "weight": 1.0
     },
     {
@@ -13168,7 +14025,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state.rs",
-      "source_location": "L33",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -13201,7 +14058,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L136",
+      "source_location": "L137",
       "weight": 1.0
     },
     {
@@ -13212,7 +14069,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L196",
+      "source_location": "L197",
       "weight": 1.0
     },
     {
@@ -13223,7 +14080,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L225",
+      "source_location": "L226",
       "weight": 1.0
     },
     {
@@ -13234,7 +14091,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L23",
+      "source_location": "L24",
       "weight": 1.0
     },
     {
@@ -13245,7 +14102,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L239",
+      "source_location": "L240",
       "weight": 1.0
     },
     {
@@ -13267,7 +14124,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L97",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -13278,7 +14135,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L160",
+      "source_location": "L161",
       "weight": 1.0
     },
     {
@@ -13289,7 +14146,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L168",
+      "source_location": "L169",
       "weight": 1.0
     },
     {
@@ -13300,7 +14157,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L175",
+      "source_location": "L176",
       "weight": 1.0
     },
     {
@@ -13311,7 +14168,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L181",
+      "source_location": "L182",
       "weight": 1.0
     },
     {
@@ -13322,7 +14179,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L187",
+      "source_location": "L188",
       "weight": 1.0
     },
     {
@@ -13333,7 +14190,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L111",
+      "source_location": "L112",
       "weight": 1.0
     },
     {
@@ -13344,7 +14201,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L120",
+      "source_location": "L121",
       "weight": 1.0
     },
     {
@@ -13355,7 +14212,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L35",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -13366,7 +14223,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L61",
+      "source_location": "L62",
       "weight": 1.0
     },
     {
@@ -13377,7 +14234,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L213",
+      "source_location": "L214",
       "weight": 1.0
     },
     {
@@ -13646,156 +14503,13 @@
     },
     {
       "source": "src_gui",
-      "target": "src_gui_rustokeapp",
+      "target": "src_gui_addstatuskind",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L107",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_top_bar",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L189",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_card_frame",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L219",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_sidebar",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L227",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_bold_family",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L27",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_bold",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L31",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_alpha",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L35",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_queue_row",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L361",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_setup",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L39",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_badge",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L429",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_status_visual",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L439",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_draw_qr",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L454",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_stage",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L485",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui",
-      "target": "src_gui_idle_view",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui.rs",
-      "source_location": "L544",
+      "source_location": "L111",
       "weight": 1.0
     },
     {
@@ -13806,7 +14520,18 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L728",
+      "source_location": "L1161",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_addmsg",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L117",
       "weight": 1.0
     },
     {
@@ -13817,7 +14542,29 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L796",
+      "source_location": "L1229",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_addaction",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L126",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_addsongstate",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L132",
       "weight": 1.0
     },
     {
@@ -13828,7 +14575,172 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L956",
+      "source_location": "L1389",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_rustokeapp",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L165",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_bold_family",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_bold",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_alpha",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L38",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_setup",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_truncate_chars",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L496",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_top_bar",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L596",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_card_frame",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L641",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_sidebar",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L649",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_queue_row",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L783",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_badge",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L851",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_status_visual",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L861",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_draw_qr",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L876",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_stage",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L907",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui",
+      "target": "src_gui_idle_view",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L967",
       "weight": 1.0
     },
     {
@@ -14856,13 +15768,24 @@
     },
     {
       "source": "src_state",
+      "target": "src_state_failed_songs_are_not_in_round_robin_or_picked",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/state.rs",
+      "source_location": "L1013",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state",
       "target": "src_state_pick_prefers_owner_who_played_longest_ago",
       "relation": "contains",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1008",
+      "source_location": "L1027",
       "weight": 1.0
     },
     {
@@ -14873,7 +15796,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L1023",
+      "source_location": "L1042",
       "weight": 1.0
     },
     {
@@ -14884,7 +15807,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L20",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
@@ -14895,7 +15818,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L26",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
@@ -14906,7 +15829,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L42",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -14917,7 +15840,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L564",
+      "source_location": "L583",
       "weight": 1.0
     },
     {
@@ -14928,7 +15851,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L574",
+      "source_location": "L593",
       "weight": 1.0
     },
     {
@@ -14939,7 +15862,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L604",
+      "source_location": "L623",
       "weight": 1.0
     },
     {
@@ -14950,7 +15873,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L631",
+      "source_location": "L650",
       "weight": 1.0
     },
     {
@@ -14961,18 +15884,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L645",
-      "weight": 1.0
-    },
-    {
-      "source": "src_state",
-      "target": "src_state_searchcacheentry",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/state.rs",
-      "source_location": "L65",
+      "source_location": "L664",
       "weight": 1.0
     },
     {
@@ -14983,7 +15895,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L653",
+      "source_location": "L672",
       "weight": 1.0
     },
     {
@@ -14994,7 +15906,18 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L660",
+      "source_location": "L679",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state",
+      "target": "src_state_searchcacheentry",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/state.rs",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -15005,7 +15928,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L671",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -15016,7 +15939,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L678",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -15027,7 +15950,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L70",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -15038,7 +15961,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L730",
+      "source_location": "L749",
       "weight": 1.0
     },
     {
@@ -15049,7 +15972,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L797",
+      "source_location": "L816",
       "weight": 1.0
     },
     {
@@ -15060,7 +15983,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L811",
+      "source_location": "L830",
       "weight": 1.0
     },
     {
@@ -15071,7 +15994,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L841",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -15082,7 +16005,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L862",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
@@ -15093,7 +16016,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L877",
+      "source_location": "L896",
       "weight": 1.0
     },
     {
@@ -15104,7 +16027,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L886",
+      "source_location": "L905",
       "weight": 1.0
     },
     {
@@ -15115,7 +16038,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L897",
+      "source_location": "L916",
       "weight": 1.0
     },
     {
@@ -15126,7 +16049,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L908",
+      "source_location": "L927",
       "weight": 1.0
     },
     {
@@ -15137,7 +16060,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L916",
+      "source_location": "L935",
       "weight": 1.0
     },
     {
@@ -15148,7 +16071,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L922",
+      "source_location": "L941",
       "weight": 1.0
     },
     {
@@ -15159,7 +16082,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L933",
+      "source_location": "L952",
       "weight": 1.0
     },
     {
@@ -15170,7 +16093,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L945",
+      "source_location": "L964",
       "weight": 1.0
     },
     {
@@ -15181,7 +16104,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L964",
+      "source_location": "L983",
       "weight": 1.0
     },
     {
@@ -15192,18 +16115,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L971",
-      "weight": 1.0
-    },
-    {
-      "source": "src_state",
-      "target": "src_state_failed_songs_are_not_in_round_robin_or_picked",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/state.rs",
-      "source_location": "L994",
+      "source_location": "L990",
       "weight": 1.0
     },
     {
@@ -15291,7 +16203,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L123",
+      "source_location": "L506",
       "weight": 1.0
     },
     {
@@ -15313,7 +16225,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L32",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -15592,6 +16504,28 @@
       "weight": 1.0
     },
     {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_addsongstate_new",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L145",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_addsongstate",
+      "target": "src_gui_addsongstate_set_status",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
       "source": "src_gui_rustokeapp",
       "target": "src_gui_rustokeapp_new",
       "relation": "method",
@@ -15599,7 +16533,51 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L114",
+      "source_location": "L173",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp",
+      "target": "src_gui_rustokeapp_poll_add_messages",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L182",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp",
+      "target": "src_gui_rustokeapp_submit_add_query",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L238",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp",
+      "target": "src_gui_rustokeapp_add_search_result",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L275",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp",
+      "target": "src_gui_rustokeapp_show_add_modal",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui.rs",
+      "source_location": "L295",
       "weight": 1.0
     },
     {
@@ -15610,7 +16588,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L124",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -15621,7 +16599,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/gui.rs",
-      "source_location": "L184",
+      "source_location": "L591",
       "weight": 1.0
     },
     {
@@ -15753,7 +16731,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L53",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -15764,7 +16742,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L131",
+      "source_location": "L134",
       "weight": 1.0
     },
     {
@@ -15775,7 +16753,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L135",
+      "source_location": "L138",
       "weight": 1.0
     },
     {
@@ -15786,7 +16764,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L140",
+      "source_location": "L143",
       "weight": 1.0
     },
     {
@@ -15797,7 +16775,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L151",
+      "source_location": "L154",
       "weight": 1.0
     },
     {
@@ -15808,7 +16786,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L155",
+      "source_location": "L158",
       "weight": 1.0
     },
     {
@@ -15819,7 +16797,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L159",
+      "source_location": "L162",
       "weight": 1.0
     },
     {
@@ -15830,7 +16808,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L163",
+      "source_location": "L166",
       "weight": 1.0
     },
     {
@@ -15841,7 +16819,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L168",
+      "source_location": "L171",
       "weight": 1.0
     },
     {
@@ -15852,7 +16830,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L180",
+      "source_location": "L183",
       "weight": 1.0
     },
     {
@@ -15863,7 +16841,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L189",
+      "source_location": "L192",
       "weight": 1.0
     },
     {
@@ -15874,7 +16852,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L222",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -15885,7 +16863,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L233",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -15896,7 +16874,29 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L238",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared",
+      "target": "src_state_shared_enqueue_desktop",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/state.rs",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_shared",
+      "target": "src_state_shared_enqueue_with_limit",
+      "relation": "method",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/state.rs",
+      "source_location": "L256",
       "weight": 1.0
     },
     {
@@ -15907,7 +16907,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L363",
+      "source_location": "L382",
       "weight": 1.0
     },
     {
@@ -15918,7 +16918,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L391",
+      "source_location": "L410",
       "weight": 1.0
     },
     {
@@ -15929,7 +16929,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L406",
+      "source_location": "L425",
       "weight": 1.0
     },
     {
@@ -15940,7 +16940,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L426",
+      "source_location": "L445",
       "weight": 1.0
     },
     {
@@ -15951,7 +16951,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L488",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -15962,7 +16962,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L90",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -15973,7 +16973,31 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state.rs",
-      "source_location": "L33",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_show_add_modal",
+      "target": "src_media_is_youtube_url",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L306",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_rustokeapp_submit_add_query",
+      "target": "src_media_is_youtube_url",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "context": "call",
+      "source_file": "src/gui.rs",
+      "source_location": "L252",
       "weight": 1.0
     },
     {
@@ -15997,7 +17021,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L708",
+      "source_location": "L727",
       "weight": 1.0
     },
     {
@@ -16009,10 +17033,10 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "src/state.rs",
-      "source_location": "L751",
+      "source_location": "L770",
       "weight": 1.0
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "f00c1232ee6f7128453e17d508465ca2408baae5"
+  "built_at_commit": "2d86f4a237e77d3bfc155b59e53e92fe08932a39"
 }

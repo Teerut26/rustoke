@@ -16,6 +16,9 @@ use crate::model::{Lyrics, SearchResult, Song, SongStatus};
 
 const CANCELLED_MSG: &str = "__cancelled__";
 
+pub const DESKTOP_CLIENT_ID: &str = "desktop";
+pub const DESKTOP_OWNER_NAME: &str = "เครื่องหลัก";
+
 #[derive(Debug, Clone)]
 pub enum Cmd {
     /// Skip the current song (desktop control).
@@ -241,6 +244,22 @@ impl Shared {
         raw_name: &str,
         meta: SearchResult,
     ) -> Result<Song, String> {
+        self.enqueue_with_limit(client_id, raw_name, meta, true)
+    }
+
+    /// Add a song directly from the desktop app. The host machine is not bound by
+    /// the per-person queue limit (other fairness rules still apply).
+    pub fn enqueue_desktop(self: &Arc<Self>, meta: SearchResult) -> Result<Song, String> {
+        self.enqueue_with_limit(DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, meta, false)
+    }
+
+    fn enqueue_with_limit(
+        self: &Arc<Self>,
+        client_id: &str,
+        raw_name: &str,
+        meta: SearchResult,
+        enforce_limit: bool,
+    ) -> Result<Song, String> {
         let client_id = client_id.trim();
         if client_id.is_empty() || client_id.len() > 128 {
             return Err("ไม่พบรหัสอุปกรณ์ผู้ใช้ กรุณารีเฟรชหน้าเว็บ".to_string());
@@ -310,7 +329,7 @@ impl Shared {
                 .iter()
                 .filter(|s| s.owner_id == client_id && !s.status.is_failed())
                 .count();
-            if owner_pending >= self.config.queue_limit {
+            if enforce_limit && owner_pending >= self.config.queue_limit {
                 return Err(format!(
                     "คุณเพิ่มเพลงครบ {} เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ",
                     self.config.queue_limit
