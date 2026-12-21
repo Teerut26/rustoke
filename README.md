@@ -1,0 +1,239 @@
+# Rustoke 🎤
+
+คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube, ดาวน์โหลดด้วย **yt-dlp**, แยกเสียงร้อง/ดนตรีด้วย **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
+
+รองรับ **Linux** และ **Windows**
+
+---
+
+## ฟีเจอร์
+
+- **จอคาราโอเกะ (egui)**: ชื่อเพลง, ศิลปิน, ผู้เพิ่ม, คิวถัดไป, เนื้อเพลงซิงค์ไฮไลต์บรรทัดปัจจุบัน, แถบเวลา/seek
+- **แผงควบคุม**: เล่น/หยุดชั่วคราว, เริ่มใหม่, ข้ามเพลง, ปรับคีย์ −6…+6 ครึ่งเสียง, ความเร็ว 0.50x–1.50x, สลับ **คาราโอเกะ (ตัดเสียงร้อง)** / **เสียงต้นฉบับ**, ปรับระดับเสียงร้องและเสียงรวม
+- **QR Code + Cloudflare Quick Tunnel**: เปิด `cloudflared tunnel --url http://127.0.0.1:<port>` อัตโนมัติ แล้วโชว์ QR ของลิงก์ `https://*.trycloudflare.com`
+- **เว็บรีโมตบนมือถือ (ภาษาไทย)**: ตั้งชื่อเล่น, ค้นหา YouTube หรือวางลิงก์, ดูคิว/เพลงกำลังเล่น, ลบเพลงของตัวเอง; เป็นไฟล์ HTML เดียวฝังในไบนารี
+- **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
+- **Demucs 2 stems**: `vocals.wav` + `no_vocals.wav` (instrumental) แยกเก็บในแคชชั่วคราว
+- **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน
+- **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
+- **แคชชั่วคราวอัตโนมัติ**: ลบไฟล์เพลงทันทีเมื่อเล่นจบ/ข้าม/ลบ/ล้มเหลว และล้างแคชทั้งโฟลเดอร์ตอนเริ่มโปรแกรม; ไม่มีคลังเพลงถาวร
+
+---
+
+## สิ่งที่ต้องติดตั้ง
+
+| โปรแกรม | ใช้ทำอะไร | หมายเหตุ |
+|---|---|---|
+| Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
+| `yt-dlp` + `ffmpeg` | ค้นหา/ดาวน์โหลดเสียง YouTube | ต้องอยู่ใน `PATH` |
+| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี | ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` |
+| `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้) |
+| ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
+
+### Ubuntu / Debian
+
+```bash
+sudo apt update
+sudo apt install -y build-essential pkg-config clang libclang-dev \
+  libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
+  libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
+  ffmpeg python3 python3-venv pipx
+pipx install yt-dlp
+
+# Demucs (แนะนำแยก venv; ใช้ CPU torch เพื่อไม่ดาวน์โหลด CUDA ก้อนใหญ่)
+python3 -m venv ~/.venvs/demucs
+~/.venvs/demucs/bin/pip install --upgrade pip
+~/.venvs/demucs/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+~/.venvs/demucs/bin/pip install demucs numpy
+# เพื่อให้ Rustoke เรียกเจอ: ใส่ PATH หรือกำหนด RUSTOKE_DEMUCS
+echo 'export PATH="$HOME/.venvs/demucs/bin:$PATH"' >> ~/.bashrc
+# ถ้ามี NVIDIA GPU ใช้ torch เวอร์ชัน CUDA แทน đểแยกเสียงเร็วขึ้น
+
+# cloudflared: ติดตั้งตาม https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+# (หรือดาวน์โหลดไบนารีไปไว้ใน PATH)
+```
+
+> `rubberband-sys` ใช้ `bindgen` จึงต้องมี `libclang` ถ้าคอมไพล์แล้วหา libclang ไม่เจอ ให้ตั้ง `LIBCLANG_PATH` เช่น
+> `export LIBCLANG_PATH=$(dirname "$(find /usr/lib /usr/local/lib -name 'libclang*.so*' 2>/dev/null | head -1)")`
+
+### Windows (PowerShell)
+
+1. ติดตั้ง **Rust (MSVC)** จาก rustup, **Visual Studio Build Tools** (Desktop development with C++), และ **LLVM** (ให้มี `libclang.dll`)
+2. ติดตั้งเครื่องมือ (ตัวอย่างด้วย winget):
+
+```powershell
+winget install --id yt-dlp.yt-dlp -e
+winget install --id Gyan.FFmpeg -e
+winget install --id Cloudflare.cloudflared -e
+winget install --id Python.Python.3.12 -e
+```
+
+3. ติดตั้ง Demucs (CPU):
+
+```powershell
+py -m venv $env:USERPROFILE\demucs-venv
+$env:USERPROFILE\demucs-venv\Scripts\python -m pip install --upgrade pip
+$env:USERPROFILE\demucs-venv\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+$env:USERPROFILE\demucs-venv\Scripts\pip install demucs numpy
+# วิธีง่ายสุด: กำหนดตำแหน่ง demucs.exe ให้ Rustoke
+$env:RUSTOKE_DEMUCS = "$env:USERPROFILE\demucs-venv\Scripts\demucs.exe"
+# หรือเพิ่มเข้า PATH ถาวร
+```
+
+4. ตอนคอมไพล์ ให้ชี้ `libclang` ของ LLVM:
+
+```powershell
+$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+cargo build --release
+.\target\release\rustoke.exe
+```
+
+> ครั้งแรกที่รัน Demucs จะดาวน์โหลดโมเดล `htdemucs` อัตโนมัติ (ต้องต่ออินเทอร์เน็ต) และการแยกเสียงกิน CPU/เวลาใกล้เคียงความยาวเพลง (ขึ้นกับเครื่อง; GPU เร็วขึ้นมาก)
+
+---
+
+## วิธีรัน
+
+```bash
+cargo build --release
+./target/release/rustoke
+```
+
+เปิดแล้ว:
+1. รอแถบสถานะมุมขวาบนขึ้น **Cloudflare Tunnel ออนไลน์** และ QR Code ปรากฏบนแผงขวา
+2. ให้เพื่อนสแกน QR → เปิดเว็บรีโมต → ตั้งชื่อเล่น → ค้นหาหรือวางลิงก์ YouTube → กดเพิ่มเข้าคิว
+3. ระบบจะดาวน์โหลด → แยกเสียงด้วย Demucs → ดึงเนื้อเพลง → เล่นอัตโนมัติเมื่อพร้อม (ถ้าระหว่างรอเพลงแรกยังไม่มีอะไรเล่น จะขึ้นหน้าจอ "พร้อมร้องเพลง")
+
+ปุ่มลัดบนหน้าจอหลัก: `Space` เล่น/หยุดชั่วคราว, `F11` เต็มจอ
+
+### ตัวเลือก CLI
+
+| ตัวเลือก | ความหมาย |
+|---|---|
+| `--headless` | รันเฉพาะเซิร์ฟเวอร์เว็บ + คิว + คุมเสียง (ไม่เปิดหน้าต่าง egui) เหมาะกับเครื่องที่ไม่มีจอหรือทดสอบ |
+| `--no-tunnel` | ไม่เปิด Cloudflare Tunnel ใช้ LAN/localhost อย่างเดียว (QR จะชี้ไปที่ `http://<local-ip>:<port>`) |
+| `--port <PORT>` | เปลี่ยนพอร์ตเว็บ (ค่าเริ่มต้น `8787`) |
+| `--help` | แสดงวิธีใช้ |
+
+### ตัวแปรสภาพแวดล้อม
+
+| ตัวแปร | ค่าเริ่มต้น | ความหมาย |
+|---|---|---|
+| `RUSTOKE_PORT` | `8787` | พอร์ตเซิร์ฟเวอร์เว็บรีโมต |
+| `RUSTOKE_QUEUE_LIMIT` | `3` | จำนวนเพลงสูงสุดต่อคนในคิว (ไม่นับเพลงที่กำลังเล่น/ล้มเหลว) |
+| `RUSTOKE_YTDLP` | `yt-dlp` | path/ชื่อคำสั่ง yt-dlp |
+| `RUSTOKE_DEMUCS` | `demucs` | path/ชื่อคำสั่ง demucs |
+| `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
+| `RUSTOKE_DEMUCS_MODEL` | `htdemucs` | ชื่อโมเดล Demucs |
+| `RUSTOKE_NO_TUNNEL` | – | `1` = ปิด tunnel เหมือน `--no-tunnel` |
+| `RUSTOKE_NULL_AUDIO` | – | `1` = ใช้เสียงจำลอง (ไม่ต้องมีอุปกรณ์เสียง) สำหรับทดสอบ/เซิร์ฟเวอร์ |
+
+---
+
+## การทำงานโดยสรุป
+
+```
+มือถือ (สแกน QR)
+   │  HTTP ผ่าน https://xxxx.trycloudflare.com
+   ▼
+cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
+                                      │  POST /api/search, /api/queue
+                                      ▼
+                         คิวแบบ round-robin ต่อคน (จำกัดต่อคน)
+                                      │
+             ┌────────────────────────┼─────────────────────────┐
+             ▼                        ▼                         ▼
+     yt-dlp ดาวน์โหลด          Demucs --two-stems vocals     LRCLIB lyrics
+     (input.wav)               (vocals.wav, instrumental.wav)  (synced/plain)
+             └────────────────────────┴─────────────────────────┘
+                                      ▼
+                       Director เลือกเพลงถัดไปที่พร้อม
+                                      ▼
+                 egui จอคาราโอเกะ + เครื่องเสียง (cpal + Rubber Band)
+                                      │
+                               เล่นจบ/ข้าม → ลบไฟล์ทันที
+```
+
+### คิวและความเป็นธรรม
+
+- แต่ละคน (ระบุด้วย `client_id` ที่สุ่มเก็บใน `localStorage` ของเบราว์เซอร์) เพิ่มได้ไม่เกิน `RUSTOKE_QUEUE_LIMIT` เพลงที่ยังไม่เล่น (เพลงที่ล้มเหลวไม่นับ และลบรายการที่ล้มเหลวได้)
+- เพลงเดียวกันจะไม่ถูกเพิ่มซ้ำถ้ายังอยู่ในคิวหรือกำลังเล่น
+- ลำดับคิวคำนวณแบบ **round-robin**: เลือกเจ้าของคิวที่ "ได้เล่นล่าสุดนานที่สุด" ก่อน (ถ้ายังไม่เคยเล่นมาก่อน เรียงตามเวลาที่เพิ่มเพลง) ภายในคิวของคนคนเดียวกันเรียงตามลำดับที่เพิ่ม (FIFO)
+- เจ้าของเพลงลบเพลงของตัวเองในคิว/รายการที่ล้มเหลวได้; เครื่องหลัก (หน้าจอ egui) ลบ/ข้ามเพลงใดก็ได้
+- เว็บรีโมตไม่มีปุ่มควบคุมการเล่น (เล่น/หยุด/ข้าม/ปรับเสียง อยู่บนหน้าจอหลัก)
+
+### ไฟล์และแคชชั่วคราว
+
+- แคชอยู่ที่ `<temp>/rustoke/p<port>/cache/<song-id>/` (Linux: `/tmp/rustoke/p8787/cache/...`, Windows: `%TEMP%\rustoke\p8787\cache\...`)
+- ระหว่างเตรียมเพลงจะมี `input.wav` แล้วเปลี่ยนเป็น `vocals.wav` + `instrumental.wav` (ลบโฟลเดอร์ `separated/` และ `input.wav` ทิ้ง)
+- เมื่อเพลงเล่นจบ, ถูกข้าม, ถูกลบก่อนเล่น, หรือล้มเหลว → ลบโฟลเดอร์เพลงนั้นทันที และตอนเริ่มโปรแกรมจะล้างแคชของพอร์ตนั้นทิ้ง (ไม่เก็บคลังเพลงถาวร)
+- ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; แยกเสียงทีละเพลง (Demucs ใช้ซีพียูหนัก), ดาวน์โหลดพร้อมกันได้ 2 เพลง
+
+### เนื้อเพลง
+
+- ค้นหาใน LRCLIB ด้วยชื่อเพลง/ศิลปิน (ทำความสะอาดชื่อ YouTube เช่น `(Official Video)`, `| Lyrics`, `Artist - Song`)
+- ถ้าพบ `syncedLyrics` จะ parse เป็นบรรทัดตามเวลาแล้วไฮไลต์บรรทัดปัจจุบันบนจอ (ตำแหน่งอิงเวลาเพลงจริง รองรับการปรับความเร็ว/คีย์)
+- ถ้าไม่พบซิงค์จะแสดง `plainLyrics` และถ้าไม่พบเลยจะขึ้นข้อความ "ไม่พบเนื้อเพลง"
+
+### เสียง
+
+- โหลด `instrumental.wav` + `vocals.wav` เข้าหน่วยความจำ, resample เป็น sample rate ของอุปกรณ์ (Catmull-Rom), ผสมตามสัดส่วนเสียงร้อง (`vocal_gain` 0 = คาราโอเกะ, 1 = ต้นฉบับ)
+- Rubber Band แบบ realtime (R3/Finer + Formant Preserved) ทำหน้าที่ pitch shift และ time stretch อิสระต่อกัน
+- ถ้าไม่พบอุปกรณ์เสียงเอาต์พุต จะ fallback เป็นโหมด null audio (คิว/เวลาเดินต่อแต่ไม่มีเสียง) พร้อมแจ้งเตือนบนหน้าจอ
+
+### ช่องโหว่/ข้อควรระวัง
+
+- Quick Tunnel เป็นลิงก์สาธารณะแบบสุ่มใหม่ทุกครั้งที่เปิดแอป และปิดเมื่อปิดแอป — ใครมีลิงก์ก็เพิ่มเพลงได้ (ไม่มีรหัสผ่าน) เหมาะกับงานปาร์ตี้ในบ้าน/วงแคบ
+- ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
+- วิดีโอ YouTube บางคลิปอาจดาวน์โหลดไม่ได้ผ่าน yt-dlp (ต้องล็อกอิน/จำกัดอายุ/DRM/ผู้ให้บริการบล็อก IP) ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" ให้ลบออกได้
+- ครั้งแรกของ Demucs ต้องอินเทอร์เน็ตสำหรับดาวน์โหลดโมเดล; ถ้าใช้ CPU ล้วนจะใช้เวลาประมาณความยาวเพลงหรือมากกว่า
+
+---
+
+## โครงสร้างโค้ด
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `src/main.rs` | parse CLI, เริ่ม audio host, pre-bind พอร์ต, รัน tokio runtime (server + tunnel + director) และเปิด eframe หรือโหมด headless |
+| `src/config.rs` | ค่าเริ่มต้น, parse CLI/env, ตำแหน่งแคชตามพอร์ต |
+| `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
+| `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
+| `src/media.rs` | เรียก yt-dlp (search/resolve/download), Demucs (2 stems), ตรวจ dependency |
+| `src/state.rs` | `Shared`, คิว round-robin, pipeline เตรียมเพลง, director ควบคุมการเล่น, DTO ของ API |
+| `src/audio.rs` | `EngineState`/`EngineHandle`, cpal output, decode/resample WAV, Rubber Band realtime, null audio |
+| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove` |
+| `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
+| `src/gui.rs` | หน้าจอ egui: จอเนื้อเพลง, คิว, QR, แผงควบคุม, ฟอนต์ไทย/ธีม |
+| `web/index.html` | เว็บรีโมตมือถือ (HTML/CSS/JS ฝังในไบนารี) |
+| `assets/` | ฟอนต์ Noto Sans Thai (Regular/Bold) และ NOTICE |
+
+### HTTP API (ใช้โดยเว็บรีโมต)
+
+| Method & Path | Body/Query | คำตอบ |
+|---|---|---|
+| `GET /` | – | หน้าเว็บรีโมต |
+| `GET /api/state?client_id=...` | – | สถานะคิว (เรียงแบบ round-robin), เพลงกำลังเล่น, เพลงของฉันที่ล้มเหลว, สถานะ tunnel/deps |
+| `POST /api/search` | `{"q":"ชื่อเพลง"}` | รายการผลค้นหา YouTube (แคช 5 นาที) |
+| `POST /api/queue` | `{"client_id","name","video_id","title","artist","duration_secs"}` หรือ `{"client_id","name","url"}` | `{"ok":true,"id":"..."}` (ตรวจชื่อ, ลิมิต, เพลงซ้ำ, URL YouTube) |
+| `POST /api/remove` | `{"client_id","song_id"}` | ลบเพลงของตัวเองในคิว/รายการล้มเหลว |
+
+---
+
+## การทดสอบ
+
+```bash
+cargo test                 # unit tests (คิว, LRC parser, resampler, realtime stretcher, ฯลฯ)
+cargo test live_fetch_yellow_has_synced_lyrics -- --ignored --nocapture   # ทดสอบเรียก LRCLIB จริง
+```
+
+ทดสอบโหมดไม่มีหน้าจอ/ไม่มีอุปกรณ์เสียง:
+
+```bash
+RUSTOKE_NULL_AUDIO=1 ./target/debug/rustoke --headless --no-tunnel --port 18787
+curl "http://127.0.0.1:18787/api/state?client_id=demo"
+```
+
+## สัญญาอนุญาต
+
+- โปรเจกต์นี้ใช้สัญญาอนุญาต **GPL-2.0-or-later** เนื่องจากลิงก์กับ Rubber Band Library (GPL v2+)
+- ฟอนต์ Noto Sans Thai อยู่ภายใต้ SIL Open Font License 1.1 (ดู `assets/NOTICE.txt`)

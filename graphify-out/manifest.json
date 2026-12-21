@@ -1,0 +1,86 @@
+{
+  "Cargo.toml": {
+    "mtime": 1797862341.8489664,
+    "seen": 1797862987.044427,
+    "ast_hash": "a0b4df1d187e52dd668a2fff45dc7a8c",
+    "semantic_hash": ""
+  },
+  "src/audio.rs": {
+    "mtime": 1797862817.8138592,
+    "seen": 1797862987.044433,
+    "ast_hash": "710d8ec0abacd29a01d6e495205879a6",
+    "semantic_hash": ""
+  },
+  "src/config.rs": {
+    "mtime": 1797862817.8138592,
+    "seen": 1797862987.0444374,
+    "ast_hash": "f4c605cf393a5150585ceb820c5528dc",
+    "semantic_hash": ""
+  },
+  "src/gui.rs": {
+    "mtime": 1797862534.1780741,
+    "seen": 1797862987.0444403,
+    "ast_hash": "7721cc0571a8b0f9fc6d69447bf64877",
+    "semantic_hash": ""
+  },
+  "src/lyrics.rs": {
+    "mtime": 1797862664.184767,
+    "seen": 1797862987.044443,
+    "ast_hash": "3f163ce4eb14582acf10b1eeca1cb570",
+    "semantic_hash": ""
+  },
+  "src/main.rs": {
+    "mtime": 1797862341.8369665,
+    "seen": 1797862987.0444453,
+    "ast_hash": "f2ab20b9c8bffb92fd51857a13ca4f81",
+    "semantic_hash": ""
+  },
+  "src/media.rs": {
+    "mtime": 1797862664.187767,
+    "seen": 1797862987.044448,
+    "ast_hash": "29158f3f1db2a37da3485f9e8f122d12",
+    "semantic_hash": ""
+  },
+  "src/model.rs": {
+    "mtime": 1797861751.927965,
+    "seen": 1797862987.0444503,
+    "ast_hash": "5783dffc1c5d43458e4a4522f555a9d7",
+    "semantic_hash": ""
+  },
+  "src/server.rs": {
+    "mtime": 1797862534.1580746,
+    "seen": 1797862987.044453,
+    "ast_hash": "3fb67e1901c0df328f84914c3e5bbd04",
+    "semantic_hash": ""
+  },
+  "src/state.rs": {
+    "mtime": 1797862677.4974284,
+    "seen": 1797862987.044455,
+    "ast_hash": "ac72c5952efabcdeb1085d515122da07",
+    "semantic_hash": ""
+  },
+  "src/tunnel.rs": {
+    "mtime": 1797862041.9895904,
+    "seen": 1797862987.0444574,
+    "ast_hash": "ce9c14e626eeaa7c8a3a62956b2e1435",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797862817.8138592,
+    "seen": 1797862987.0444603,
+    "ast_hash": "91a3c06af26b5e21c34b8201c42809f9",
+    "semantic_hash": ""
+  },
+  "assets/NOTICE.txt": {
+    "mtime": 1797862781.2317896,
+    "seen": 1797862987.0444624,
+    "ast_hash": "eaf3b8e5a253392e00c98c5da97b7b80",
+    "semantic_hash": ""
+  },
+  "web/index.html": {
+    "mtime": 1797862817.8148592,
+    "seen": 1797862987.0444646,
+    "ast_hash": "a15729b0c1a7b5b1e93892e2ffb62baf",
+    "semantic_hash": ""
+  }
+}

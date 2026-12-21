@@ -1,0 +1,6 @@
+Noto Sans Thai fonts (assets/NotoSansThai-Regular.ttf, assets/NotoSansThai-Bold.ttf)
+Copyright 2010-2020 Google LLC
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Source: https://github.com/googlefonts/noto-fonts / https://fonts.google.com/noto/specimen/Noto+Sans+Thai
+
+Bundled unmodified for rendering Thai text in the Rustoke egui interface.

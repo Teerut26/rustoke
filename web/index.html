@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0c1c">
+<meta name="color-scheme" content="dark">
+<title>Rustoke — รีโมทเพิ่มเพลง</title>
+<style>
+  :root {
+    --bg: #0d0c1c;
+    --card: rgba(28, 25, 56, 0.82);
+    --card-border: rgba(255, 255, 255, 0.08);
+    --text: #f4f1ff;
+    --muted: #a7a1c4;
+    --pink: #ff4f9a;
+    --pink-2: #ff7a59;
+    --cyan: #3ee6d0;
+    --violet: #8b5cf6;
+    --green: #46d69a;
+    --yellow: #f6c453;
+    --red: #ff6b6b;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Noto Sans Thai", "Sarabun", "Thonburi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+  .bg-glow {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 70% 45% at 15% -5%, rgba(139, 92, 246, 0.35), transparent 65%),
+      radial-gradient(ellipse 60% 40% at 95% 10%, rgba(255, 79, 154, 0.25), transparent 60%),
+      radial-gradient(ellipse 75% 50% at 50% 110%, rgba(62, 230, 208, 0.12), transparent 65%);
+  }
+  #app { max-width: 680px; margin: 0 auto; padding: 18px 16px calc(30px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .brand { display: flex; flex-direction: column; line-height: 1.1; }
+  .logo {
+    font-size: 26px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(100deg, var(--pink), var(--pink-2) 55%, var(--yellow));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; letter-spacing: .3px; }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255, 255, 255, 0.07); color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 999px;
+    padding: 8px 14px; font-size: 14px; font-family: inherit; cursor: pointer;
+    max-width: 52vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .user-chip .edit { color: var(--muted); font-size: 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .card-title { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; margin-bottom: 12px; }
+  .step {
+    width: 24px; height: 24px; border-radius: 8px; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--pink), var(--pink-2));
+    color: #fff; font-size: 13px; font-weight: 800;
+  }
+  .pill { margin-left: auto; background: rgba(255,255,255,.09); color: var(--muted); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+  .search-row { display: flex; gap: 8px; }
+  #queryInput {
+    flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+    background: rgba(9, 8, 22, 0.68); color: var(--text);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+    font-family: inherit; font-size: 16px; outline: none;
+  }
+  #queryInput::placeholder { color: #7f799d; }
+  #queryInput:focus { border-color: rgba(255, 79, 154, 0.75); box-shadow: 0 0 0 3px rgba(255, 79, 154, 0.16); }
+  .btn {
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: 0; border-radius: 14px; padding: 0 16px; min-height: 46px;
+    transition: transform .08s ease, opacity .15s ease, filter .15s ease;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--pink), var(--pink-2));
+    color: #fff; box-shadow: 0 8px 18px rgba(255, 79, 154, 0.28);
+    min-width: 98px;
+  }
+  .btn.ghost { background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--card-border); }
+  .btn.text { background: transparent; color: var(--muted); padding: 0 8px; min-height: 38px; }
+  .btn.add-btn {
+    min-height: 40px; padding: 0 13px; font-size: 14px;
+    background: rgba(255, 79, 154, 0.14); color: #ff8cbd;
+    border: 1px solid rgba(255, 79, 154, 0.35);
+  }
+  .btn.add-btn:not(:disabled):hover { background: rgba(255, 79, 154, 0.24); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .hint b { color: var(--text); }
+  .hint.full b { color: var(--yellow); }
+  .status-line { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .status-line.error { color: var(--red); }
+  .status-line.ok { color: var(--green); }
+  .hidden { display: none !important; }
+  .results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .result-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 11px; border-radius: 14px;
+    background: rgba(9, 8, 22, 0.5); border: 1px solid rgba(255,255,255,.06);
+  }
+  .result-main { flex: 1; min-width: 0; }
+  .result-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .result-meta, .queue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .meta-err { color: var(--red); font-size: 12px; margin-top: 4px; }
+  .dot { opacity: .55; }
+  /* Now playing */
+  .now-empty { color: var(--muted); font-size: 14px; padding: 6px 0 2px; }
+  .now-content { display: flex; align-items: flex-start; gap: 12px; }
+  .now-top { flex: 1; min-width: 0; }
+  .now-title { font-size: 18px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .now-sub { color: var(--muted); font-size: 13px; margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .now-duration { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.mine { background: rgba(62, 230, 208, 0.13); color: var(--cyan); }
+  .badge.live { background: rgba(70, 214, 154, 0.15); color: var(--green); }
+  .badge.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.3s infinite; }
+  .badge.warn { background: rgba(246, 196, 83, 0.15); color: var(--yellow); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+  /* Queue */
+  .queue-list { display: flex; flex-direction: column; gap: 8px; }
+  .empty-note { color: var(--muted); font-size: 14px; padding: 4px 0; }
+  .queue-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px; border-radius: 14px;
+    background: rgba(9, 8, 22, 0.45); border: 1px solid rgba(255,255,255,.055);
+  }
+  .queue-item.mine { border-color: rgba(62, 230, 208, 0.22); background: rgba(62, 230, 208, 0.055); }
+  .queue-num {
+    width: 26px; height: 26px; border-radius: 9px; flex: 0 0 auto;
+    background: rgba(255,255,255,.07); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+  .queue-main { flex: 1; min-width: 0; }
+  .queue-title { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .queue-right { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+  .status { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .status-ready { background: rgba(70, 214, 154, 0.14); color: var(--green); }
+  .status-queued { background: rgba(255,255,255,.07); color: var(--muted); }
+  .status-working { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
+  .spinner {
+    width: 13px; height: 13px; border-radius: 50%; flex: 0 0 auto;
+    border: 2px solid rgba(196,181,253,.25); border-top-color: #c4b5fd;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .icon-btn {
+    width: 30px; height: 30px; border-radius: 9px; border: 0; cursor: pointer;
+    background: rgba(255,255,255,.06); color: var(--muted); font-size: 13px; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: rgba(255, 107, 107, 0.16); color: var(--red); }
+  .icon-btn:disabled { opacity: .4; }
+  .failed-box { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .failed-item {
+    padding: 10px 12px; border-radius: 14px;
+    background: rgba(255, 107, 107, 0.08); border: 1px solid rgba(255, 107, 107, 0.25);
+  }
+  .failed-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .failed-title { font-size: 13px; font-weight: 700; color: #ffb3b3; overflow-wrap: anywhere; }
+  .failed-err { font-size: 12px; color: #ff9a9a; margin-top: 4px; overflow-wrap: anywhere; }
+  .banner {
+    padding: 11px 13px; border-radius: 14px; margin-bottom: 12px; font-size: 13px;
+    background: rgba(246, 196, 83, 0.1); border: 1px solid rgba(246, 196, 83, 0.28); color: #ffe0a3;
+  }
+  .banner.error { background: rgba(255, 107, 107, 0.1); border-color: rgba(255, 107, 107, 0.3); color: #ffb3b3; }
+  .foot { text-align: center; color: #6f6a8d; font-size: 12px; margin-top: 18px; }
+  /* Modal */
+  .modal {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(5, 4, 14, 0.78); backdrop-filter: blur(6px);
+  }
+  .modal-card {
+    width: 100%; max-width: 420px; background: #1a1836;
+    border: 1px solid var(--card-border); border-radius: 22px; padding: 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .modal-card h2 { margin: 0 0 6px; font-size: 20px; }
+  .modal-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .modal-card input {
+    width: 100%; height: 48px; padding: 0 14px; font-family: inherit; font-size: 16px;
+    background: rgba(9, 8, 22, 0.68); color: var(--text);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 14px; outline: none;
+  }
+  .modal-card input:focus { border-color: rgba(255, 79, 154, 0.75); }
+  .name-error { color: var(--red); font-size: 13px; min-height: 20px; margin-top: 6px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .modal-actions .btn.primary { flex: 1; }
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 80;
+    transform: translate(-50%, 18px); opacity: 0; pointer-events: none;
+    background: #241f4a; color: var(--text); border: 1px solid rgba(255,255,255,.14);
+    padding: 11px 17px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0,0,0,.4); max-width: calc(100vw - 36px);
+    transition: opacity .2s ease, transform .2s ease; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { background: #4a1d32; border-color: rgba(255,107,107,.4); color: #ffd0d0; }
+  @media (max-width: 420px) {
+    .card { padding: 14px; border-radius: 18px; }
+    .search-row { flex-direction: column; }
+    .btn.primary { width: 100%; }
+    .logo { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="logo">RUSTOKE</span>
+      <span class="sub">รีโมทเพิ่มเพลงคาราโอเกะ</span>
+    </div>
+    <button id="userChip" class="user-chip" type="button" title="เปลี่ยนชื่อเล่น">
+      <span id="userName">ตั้งชื่อเล่น</span><span class="edit">✎</span>
+    </button>
+  </header>
+
+  <div id="offlineBanner" class="banner error hidden">🔌 การเชื่อมต่อขาดหาย กำลังลองเชื่อมต่อใหม่...</div>
+  <div id="depBanner" class="banner hidden"></div>
+
+  <main>
+    <section class="card add-card">
+      <div class="card-title"><span class="step">1</span> เพิ่มเพลงเข้าคิว</div>
+      <form id="addForm" class="search-row" autocomplete="off">
+        <input id="queryInput" type="search" inputmode="search" enterkeyhint="search"
+               placeholder="ค้นหาชื่อเพลง หรือวางลิงก์ YouTube" maxlength="300" aria-label="ค้นหาชื่อเพลงหรือลิงก์ YouTube">
+        <button id="submitBtn" class="btn primary" type="submit">ค้นหา</button>
+      </form>
+      <div id="hintLine" class="hint">เพิ่มได้อีก <b id="quotaText">–</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน</div>
+      <div id="searchStatus" class="status-line hidden"></div>
+      <div id="results" class="results"></div>
+    </section>
+
+    <section class="card now-card">
+      <div class="card-title"><span class="step">2</span> กำลังเล่น</div>
+      <div id="nowPlaying" class="now-empty">ยังไม่มีเพลงที่กำลังเล่น</div>
+    </section>
+
+    <section class="card queue-card">
+      <div class="card-title"><span class="step">3</span> คิวถัดไป <span id="queueCount" class="pill">0</span></div>
+      <div id="queueList" class="queue-list"></div>
+      <div id="failedBox" class="failed-box"></div>
+    </section>
+
+    <footer class="foot">Rustoke · Karaoke party remote</footer>
+  </main>
+</div>
+
+<div id="nameModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+  <div class="modal-card">
+    <h2 id="nameTitle">🎤 คุณชื่ออะไร?</h2>
+    <p>ชื่อนี้จะแสดงให้คนอื่นเห็นว่าใครเพิ่มเพลงในคิว</p>
+    <input id="nameInput" type="text" maxlength="20" placeholder="ชื่อเล่นของคุณ" autocomplete="nickname">
+    <div id="nameError" class="name-error"></div>
+    <div class="modal-actions">
+      <button id="nameCancel" class="btn ghost hidden" type="button">ยกเลิก</button>
+      <button id="nameSave" class="btn primary" type="button">เริ่มใช้งาน</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var memCid = null;
+  var memName = '';
+  var store = {
+    get cid() {
+      var v = null;
+      try { v = localStorage.getItem('rustoke_cid'); } catch (e) {}
+      if (!v) {
+        if (!memCid) {
+          memCid = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        }
+        v = memCid;
+        try { localStorage.setItem('rustoke_cid', v); } catch (e) {}
+      }
+      return v;
+    },
+    get name() {
+      var v = null;
+      try { v = localStorage.getItem('rustoke_name'); } catch (e) {}
+      return v !== null ? v : memName;
+    },
+    set name(v) {
+      memName = v;
+      try { localStorage.setItem('rustoke_name', v); } catch (e) {}
+    }
+  };
+
+  var state = {
+    data: null,
+    results: [],
+    addedIds: {},
+    searching: false,
+    adding: false,
+    toastTimer: null,
+    offline: false
+  };
+
+  var STATUS = {
+    queued: ['รอคิว', 'status-queued'],
+    ready: ['พร้อมเล่น', 'status-ready'],
+    downloading: ['กำลังโหลด', 'status-working'],
+    separating: ['กำลังแยกเสียงร้อง', 'status-working'],
+    fetching: ['กำลังโหลดเนื้อเพลง', 'status-working']
+  };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+
+  function fmtTime(sec) {
+    if (sec === null || sec === undefined || !isFinite(sec)) return '';
+    var total = Math.max(0, Math.round(Number(sec)));
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  function looksLikeUrl(v) {
+    return /^(https?:\/\/)?(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(v.trim());
+  }
+
+  function requireName() {
+    if (!store.name) {
+      openNameModal();
+      return false;
+    }
+    return true;
+  }
+
+  function toast(msg, kind) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (kind === 'error' ? ' error' : '');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      t.className = 'toast' + (kind === 'error' ? ' error' : '');
+    }, 3400);
+  }
+
+  function api(path, opts) {
+    return fetch('/api' + path, opts).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) {}
+        if (!res.ok) {
+          var msg = (data && data.error) ? data.error : ('เกิดข้อผิดพลาด (' + res.status + ')');
+          throw new Error(msg);
+        }
+        return data;
+      });
+    });
+  }
+
+  function post(path, body) {
+    return api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  }
+
+  // ---------------- Name modal ----------------
+  function openNameModal() {
+    $('nameInput').value = store.name || '';
+    $('nameError').textContent = '';
+    $('nameModal').classList.remove('hidden');
+    $('nameCancel').classList.toggle('hidden', !store.name);
+    $('nameTitle').textContent = store.name ? '✎ เปลี่ยนชื่อเล่น' : '🎤 คุณชื่ออะไร?';
+    setTimeout(function () { $('nameInput').focus(); }, 60);
+  }
+
+  function closeNameModal() {
+    $('nameModal').classList.add('hidden');
+  }
+
+  function saveName() {
+    var v = $('nameInput').value.trim().slice(0, 20);
+    if (!v) {
+      $('nameError').textContent = 'กรุณาพิมพ์ชื่อเล่นก่อนนะ';
+      return;
+    }
+    var isNew = !store.name;
+    store.name = v;
+    closeNameModal();
+    updateUserChip();
+    toast(isNew ? ('ยินดีต้อนรับ ' + v + ' 🎤') : 'บันทึกชื่อแล้ว');
+  }
+
+  function updateUserChip() {
+    $('userName').textContent = store.name || 'ตั้งชื่อเล่น';
+  }
+
+  // ---------------- Render ----------------
+  function pendingLeft() {
+    var d = state.data;
+    if (!d) return null;
+    return Math.max(0, d.me.limit - d.me.pending_count);
+  }
+
+  function renderState() {
+    var d = state.data;
+    if (!d) return;
+    renderQuota(d);
+    renderNowPlaying(d.now_playing);
+    renderQueue(d.queue || []);
+    renderFailed(d.my_failed || []);
+    renderServer(d.server || {});
+    updateSubmitLabel();
+    updateResultButtons();
+  }
+
+  function renderQuota(d) {
+    var left = Math.max(0, d.me.limit - d.me.pending_count);
+    $('quotaText').textContent = left + ' / ' + d.me.limit;
+    $('hintLine').classList.toggle('full', left === 0);
+    if (left === 0) {
+      $('hintLine').innerHTML = 'คุณเพิ่มเพลงครบ <b>' + d.me.limit + '</b> เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ';
+    } else {
+      $('hintLine').innerHTML = 'เพิ่มได้อีก <b id="quotaText">' + left + ' / ' + d.me.limit + '</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน';
+    }
+  }
+
+  function renderNowPlaying(np) {
+    var box = $('nowPlaying');
+    box.replaceChildren();
+    if (!np) {
+      box.className = 'now-empty';
+      box.textContent = 'ยังไม่มีเพลงที่กำลังเล่น';
+      return;
+    }
+    box.className = 'now-content';
+    var top = el('div', 'now-top');
+    top.appendChild(el('div', 'now-title', np.title));
+    var sub = el('div', 'now-sub');
+    sub.appendChild(el('span', '', np.artist || 'YouTube'));
+    sub.appendChild(el('span', 'dot', '•'));
+    sub.appendChild(el('span', '', 'เพิ่มโดย ' + (np.owner_name || 'ไม่ทราบชื่อ')));
+    if (np.is_mine) sub.appendChild(el('span', 'badge mine', 'ของฉัน'));
+    top.appendChild(sub);
+    var badge = el('span', 'badge ' + (np.paused ? 'warn' : 'live'), np.paused ? 'หยุดชั่วคราว' : 'กำลังเล่น');
+    if (np.duration_secs) top.appendChild(el('div', 'now-duration', 'ความยาว ' + fmtTime(np.duration_secs)));
+    box.appendChild(top);
+    box.appendChild(badge);
+  }
+
+  function renderQueue(queue) {
+    $('queueCount').textContent = String(queue.length);
+    var box = $('queueList');
+    box.replaceChildren();
+    if (!queue.length) {
+      box.appendChild(el('div', 'empty-note', 'ยังไม่มีเพลงในคิว — เพิ่มเพลงแรกได้เลย!'));
+      return;
+    }
+    queue.forEach(function (item, idx) {
+      var row = el('div', 'queue-item' + (item.is_mine ? ' mine' : ''));
+      row.appendChild(el('div', 'queue-num', String(idx + 1)));
+
+      var main = el('div', 'queue-main');
+      main.appendChild(el('div', 'queue-title', item.title));
+      var meta = el('div', 'queue-meta');
+      meta.appendChild(el('span', '', item.artist || 'YouTube'));
+      meta.appendChild(el('span', 'dot', '•'));
+      meta.appendChild(el('span', '', 'เพิ่มโดย ' + (item.owner_name || 'ไม่ทราบชื่อ')));
+      if (item.duration_secs) {
+        meta.appendChild(el('span', 'dot', '•'));
+        meta.appendChild(el('span', '', fmtTime(item.duration_secs)));
+      }
+      main.appendChild(meta);
+      row.appendChild(main);
+
+      var right = el('div', 'queue-right');
+      var st = STATUS[item.status] || [item.status || 'รอคิว', 'status-queued'];
+      right.appendChild(el('span', 'status ' + st[1], st[0]));
+      if (item.status === 'downloading' || item.status === 'separating' || item.status === 'fetching') {
+        right.appendChild(el('span', 'spinner'));
+      }
+      if (item.is_mine) {
+        var rm = el('button', 'icon-btn', '✕');
+        rm.type = 'button';
+        rm.title = 'ลบเพลงนี้';
+        rm.setAttribute('aria-label', 'ลบเพลงนี้');
+        rm.addEventListener('click', function () { removeSong(item, rm); });
+        right.appendChild(rm);
+      }
+      row.appendChild(right);
+      box.appendChild(row);
+    });
+  }
+
+  function renderFailed(list) {
+    var box = $('failedBox');
+    box.replaceChildren();
+    box.classList.toggle('hidden', list.length === 0);
+    list.forEach(function (f) {
+      var wrap = el('div', 'failed-item');
+      var top = el('div', 'failed-top');
+      top.appendChild(el('div', 'failed-title', '⚠ ' + f.title));
+      var btn = el('button', 'icon-btn', '✕');
+      btn.type = 'button';
+      btn.title = 'ลบรายการที่ล้มเหลว';
+      btn.setAttribute('aria-label', 'ลบรายการที่ล้มเหลว');
+      btn.addEventListener('click', function () { removeSong(f, btn); });
+      top.appendChild(btn);
+      wrap.appendChild(top);
+      wrap.appendChild(el('div', 'failed-err', f.error || 'เพิ่มเพลงไม่สำเร็จ'));
+      box.appendChild(wrap);
+    });
+  }
+
+  function renderServer(server) {
+    var deps = server.deps || {};
+    var msgs = [];
+    if (deps.checked) {
+      if (deps.yt_dlp === false) {
+        msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ yt-dlp — ค้นหา/เพิ่มเพลงจะไม่สำเร็จ');
+      }
+      if (deps.demucs === false) {
+        msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ Demucs — จะแยกเสียงร้องไม่ได้');
+      }
+    }
+    var banner = $('depBanner');
+    if (msgs.length) {
+      banner.textContent = '⚠ ' + msgs.join(' · ');
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  function updateSubmitLabel() {
+    var q = $('queryInput').value.trim();
+    var isUrl = looksLikeUrl(q);
+    var btn = $('submitBtn');
+    if (state.adding) btn.textContent = 'กำลังเพิ่ม...';
+    else if (state.searching) btn.textContent = 'กำลังค้นหา...';
+    else btn.textContent = isUrl ? 'เพิ่มจากลิงก์' : 'ค้นหา';
+    btn.disabled = state.adding || state.searching;
+  }
+
+  function updateResultButtons() {
+    var buttons = $('results').querySelectorAll('button.add-btn');
+    var left = pendingLeft();
+    buttons.forEach(function (btn) {
+      var vid = btn.dataset.vid;
+      if (state.addedIds[vid]) {
+        btn.textContent = 'เพิ่มแล้ว ✓';
+        btn.disabled = true;
+      } else if (left !== null && left <= 0) {
+        btn.textContent = 'คิวเต็ม';
+        btn.disabled = true;
+      } else if (state.adding) {
+        btn.textContent = 'กำลังเพิ่ม...';
+        btn.disabled = true;
+      } else {
+        btn.textContent = '+ เข้าคิว';
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function setSearchStatus(msg, kind) {
+    var line = $('searchStatus');
+    if (!msg) {
+      line.className = 'status-line hidden';
+      line.textContent = '';
+      return;
+    }
+    line.textContent = msg;
+    line.className = 'status-line' + (kind ? ' ' + kind : '');
+  }
+
+  // ---------------- Actions ----------------
+  function renderResults() {
+    var box = $('results');
+    box.replaceChildren();
+    state.results.forEach(function (r) {
+      var item = el('div', 'result-item');
+      var main = el('div', 'result-main');
+      main.appendChild(el('div', 'result-title', r.title));
+      var meta = el('div', 'result-meta');
+      meta.appendChild(el('span', '', r.artist || 'YouTube'));
+      if (r.duration_secs) {
+        meta.appendChild(el('span', 'dot', '•'));
+        meta.appendChild(el('span', '', fmtTime(r.duration_secs)));
+      }
+      main.appendChild(meta);
+      item.appendChild(main);
+
+      var btn = el('button', 'btn add-btn', '+ เข้าคิว');
+      btn.type = 'button';
+      btn.dataset.vid = r.video_id;
+      btn.addEventListener('click', function () { addFromResult(r); });
+      item.appendChild(btn);
+      box.appendChild(item);
+    });
+    updateResultButtons();
+  }
+
+  function doSearch(q) {
+    state.searching = true;
+    updateSubmitLabel();
+    setSearchStatus('กำลังค้นหา YouTube...', '');
+    post('/search', { q: q }).then(function (res) {
+      state.results = res.results || [];
+      renderResults();
+      if (state.results.length) {
+        setSearchStatus('พบ ' + state.results.length + ' เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”', '');
+      } else {
+        setSearchStatus('ไม่พบผลการค้นหา ลองคำอื่นดูนะ', 'error');
+      }
+    }).catch(function (e) {
+      state.results = [];
+      renderResults();
+      setSearchStatus(e.message, 'error');
+    }).finally(function () {
+      state.searching = false;
+      updateSubmitLabel();
+    });
+  }
+
+  function addFromResult(r) {
+    if (state.adding) return;
+    if (!requireName()) return;
+    state.adding = true;
+    updateResultButtons();
+    updateSubmitLabel();
+    post('/queue', {
+      client_id: store.cid,
+      name: store.name,
+      video_id: r.video_id,
+      title: r.title,
+      artist: r.artist,
+      duration_secs: r.duration_secs
+    }).then(function () {
+      state.addedIds[r.video_id] = true;
+      toast('เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง');
+      return refreshState();
+    }).catch(function (e) {
+      if (e.message && e.message.indexOf('อยู่ในคิวแล้ว') !== -1) state.addedIds[r.video_id] = true;
+      toast(e.message, 'error');
+    }).finally(function () {
+      state.adding = false;
+      updateResultButtons();
+      updateSubmitLabel();
+    });
+  }
+
+  function addByUrl(url) {
+    if (state.adding) return;
+    if (!requireName()) return;
+    state.adding = true;
+    updateSubmitLabel();
+    setSearchStatus('กำลังตรวจสอบลิงก์ YouTube...', '');
+    post('/queue', { client_id: store.cid, name: store.name, url: url }).then(function () {
+      toast('เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง');
+      $('queryInput').value = '';
+      state.results = [];
+      renderResults();
+      setSearchStatus('เพิ่มเข้าคิวแล้ว! ระบบกำลังดาวน์โหลดและแยกเสียงร้อง...', 'ok');
+      setTimeout(function () {
+        if ($('searchStatus').textContent.indexOf('เพิ่มเข้าคิวแล้ว') === 0) setSearchStatus('', '');
+      }, 4500);
+      return refreshState();
+    }).catch(function (e) {
+      setSearchStatus(e.message, 'error');
+      toast(e.message, 'error');
+    }).finally(function () {
+      state.adding = false;
+      updateSubmitLabel();
+    });
+  }
+
+  function removeSong(item, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    post('/remove', { client_id: store.cid, song_id: item.id }).then(function () {
+      toast('ลบเพลงออกจากคิวแล้ว');
+      return refreshState();
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast(e.message, 'error');
+    });
+  }
+
+  function refreshState() {
+    return api('/state?client_id=' + encodeURIComponent(store.cid)).then(function (data) {
+      state.data = data;
+      if (state.offline) {
+        state.offline = false;
+        $('offlineBanner').classList.add('hidden');
+      }
+      renderState();
+    }).catch(function () {
+      state.offline = true;
+      $('offlineBanner').classList.remove('hidden');
+    });
+  }
+
+  // ---------------- Events ----------------
+  $('addForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var q = $('queryInput').value.trim();
+    if (!q) {
+      toast('พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube ก่อนนะ');
+      return;
+    }
+    if (!requireName()) return;
+    if (looksLikeUrl(q)) addByUrl(q);
+    else doSearch(q);
+  });
+
+  $('queryInput').addEventListener('input', updateSubmitLabel);
+
+  $('userChip').addEventListener('click', openNameModal);
+  $('nameSave').addEventListener('click', saveName);
+  $('nameCancel').addEventListener('click', closeNameModal);
+  $('nameInput').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      saveName();
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') refreshState();
+  });
+  window.addEventListener('online', function () { refreshState(); });
+
+  // ---------------- Boot ----------------
+  updateUserChip();
+  if (!store.name) openNameModal();
+  updateSubmitLabel();
+  refreshState();
+  setInterval(function () {
+    if (document.visibilityState === 'visible') refreshState();
+  }, 2000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,960 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tokio::sync::{mpsc, Notify, Semaphore};
+use tokio_util::sync::CancellationToken;
+
+use crate::audio::EngineHandle;
+use crate::config::{Config, MAX_SONG_DURATION_SECS};
+use crate::lyrics;
+use crate::media::{self, Deps};
+use crate::model::{Lyrics, SearchResult, Song, SongStatus};
+
+const CANCELLED_MSG: &str = "__cancelled__";
+
+#[derive(Debug, Clone)]
+pub enum Cmd {
+    /// Skip the current song (desktop control).
+    Skip,
+}
+
+#[derive(Clone, Debug)]
+pub struct TunnelState {
+    pub url: Option<String>,
+    pub status: String,
+    pub error: Option<String>,
+}
+
+impl Default for TunnelState {
+    fn default() -> Self {
+        Self {
+            url: None,
+            status: "กำลังเริ่ม Cloudflare Tunnel...".to_string(),
+            error: None,
+        }
+    }
+}
+
+pub struct Inner {
+    pub pending: Vec<Song>,
+    pub current: Option<Song>,
+    /// owner_id -> sequence number of the last time that owner got a song started.
+    pub last_played: HashMap<String, u64>,
+    pub play_seq: u64,
+    pub add_seq: u64,
+    pub jobs: HashMap<String, CancellationToken>,
+}
+
+impl Inner {
+    fn new() -> Self {
+        Self {
+            pending: Vec::new(),
+            current: None,
+            last_played: HashMap::new(),
+            play_seq: 0,
+            add_seq: 0,
+            jobs: HashMap::new(),
+        }
+    }
+}
+
+struct SearchCacheEntry {
+    at: Instant,
+    results: Vec<SearchResult>,
+}
+
+pub struct Shared {
+    pub config: Config,
+    pub inner: Mutex<Inner>,
+    pub engine: EngineHandle,
+    pub http: reqwest::Client,
+    pub notify: Notify,
+    pub deps: Mutex<Deps>,
+    pub tunnel: Mutex<TunnelState>,
+    search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
+    pub download_sem: Semaphore,
+    pub demucs_sem: Semaphore,
+    pub shutdown: CancellationToken,
+    pub cmd_tx: mpsc::UnboundedSender<Cmd>,
+    pub local_url: String,
+}
+
+impl Shared {
+    pub fn new(config: Config, engine: EngineHandle, cmd_tx: mpsc::UnboundedSender<Cmd>) -> Arc<Self> {
+        let ip = detect_local_ip();
+        let local_url = match &ip {
+            Some(ip) => format!("http://{ip}:{}", config.port),
+            None => format!("http://127.0.0.1:{}", config.port),
+        };
+        let tunnel = if config.no_tunnel {
+            TunnelState {
+                url: None,
+                status: "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost".to_string(),
+                error: None,
+            }
+        } else {
+            TunnelState::default()
+        };
+        let http = reqwest::Client::builder()
+            .user_agent("Rustoke/0.1 (karaoke desktop app)")
+            .connect_timeout(Duration::from_secs(8))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        Arc::new(Self {
+            config,
+            inner: Mutex::new(Inner::new()),
+            engine,
+            http,
+            notify: Notify::new(),
+            deps: Mutex::new(Deps::default()),
+            tunnel: Mutex::new(tunnel),
+            search_cache: Mutex::new(HashMap::new()),
+            // Demucs is the CPU-heavy stage; one at a time. Downloads can overlap.
+            download_sem: Semaphore::new(2),
+            demucs_sem: Semaphore::new(1),
+            shutdown: CancellationToken::new(),
+            cmd_tx,
+            local_url,
+        })
+    }
+
+    pub fn tunnel_target(&self) -> String {
+        format!("http://127.0.0.1:{}", self.config.port)
+    }
+
+    /// Cancel everything and stop playback. Safe to call multiple times.
+    pub fn request_shutdown(&self) {
+        self.shutdown.cancel();
+        {
+            let mut inner = self.inner.lock().unwrap();
+            for (_, token) in inner.jobs.drain() {
+                token.cancel();
+            }
+        }
+        self.engine.stop();
+    }
+
+    /// Remove the ephemeral cache root (all downloaded/separated files).
+    pub fn cleanup_cache_root(&self) {
+        let _ = std::fs::remove_dir_all(&self.config.cache_root);
+    }
+
+    // ---------------------------------------------------------------------
+    // Search + enqueue
+    // ---------------------------------------------------------------------
+
+    /// Search YouTube via yt-dlp, using a short-lived in-memory cache.
+    pub async fn search(self: &Arc<Self>, raw_query: &str) -> Result<Vec<SearchResult>, String> {
+        let q = raw_query.trim();
+        if q.is_empty() {
+            return Err("กรุณาพิมพ์ชื่อเพลงที่ต้องการค้นหา".to_string());
+        }
+        if media::is_youtube_url(q) {
+            return Err("นี่เป็นลิงก์ YouTube — วางในช่องแล้วกด “เพิ่มจากลิงก์” ได้เลย".to_string());
+        }
+        let key = q.to_lowercase();
+        if let Some(cached) = self.cached_search(&key) {
+            return Ok(cached);
+        }
+        let deps = self.deps.lock().unwrap().clone();
+        if deps.checked && !deps.yt_dlp {
+            return Err("เซิร์ฟเวอร์ไม่พบ yt-dlp — ติดตั้ง yt-dlp หรือกำหนด RUSTOKE_YTDLP ก่อนนะ".to_string());
+        }
+        let results = media::search_youtube(&self.config, q).await?;
+        let mut cache = self.search_cache.lock().unwrap();
+        cache.insert(
+            key,
+            SearchCacheEntry {
+                at: Instant::now(),
+                results: results.clone(),
+            },
+        );
+        if cache.len() > 200 {
+            // Keep the cache bounded.
+            let cutoff = Instant::now() - Duration::from_secs(600);
+            cache.retain(|_, v| v.at > cutoff);
+        }
+        Ok(results)
+    }
+
+    fn cached_search(&self, key: &str) -> Option<Vec<SearchResult>> {
+        let cache = self.search_cache.lock().unwrap();
+        let entry = cache.get(key)?;
+        if entry.at.elapsed() < Duration::from_secs(300) {
+            Some(entry.results.clone())
+        } else {
+            None
+        }
+    }
+
+    /// Resolve a pasted YouTube link into metadata.
+    pub async fn resolve_link(self: &Arc<Self>, url: &str) -> Result<SearchResult, String> {
+        media::resolve_url(&self.config, url).await
+    }
+
+    /// Validate user + metadata, enforce per-user limit & duplicates, and schedule preparation.
+    pub fn enqueue(
+        self: &Arc<Self>,
+        client_id: &str,
+        raw_name: &str,
+        meta: SearchResult,
+    ) -> Result<Song, String> {
+        let client_id = client_id.trim();
+        if client_id.is_empty() || client_id.len() > 128 {
+            return Err("ไม่พบรหัสอุปกรณ์ผู้ใช้ กรุณารีเฟรชหน้าเว็บ".to_string());
+        }
+        let name: String = raw_name
+            .trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(20)
+            .collect();
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return Err("กรุณาตั้งชื่อเล่นก่อนเพิ่มเพลง".to_string());
+        }
+        let video_id = meta.video_id.trim().to_string();
+        if video_id.len() < 5
+            || video_id.len() > 32
+            || !video_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err("รหัสวิดีโอ YouTube ไม่ถูกต้อง".to_string());
+        }
+        if let Some(d) = meta.duration_secs {
+            if d.is_finite() && d > MAX_SONG_DURATION_SECS + 1.0 {
+                return Err(format!(
+                    "เพลงนี้ยาวเกินไป ({:.1} นาที) — รองรับสูงสุด {} นาที",
+                    d / 60.0,
+                    (MAX_SONG_DURATION_SECS / 60.0) as u32
+                ));
+            }
+        }
+        let title: String = {
+            let t = meta.title.trim();
+            if t.is_empty() { "ไม่ทราบชื่อเพลง".to_string() } else { t.chars().take(180).collect() }
+        };
+        let artist: String = {
+            let a = meta.artist.trim();
+            if a.is_empty() { "YouTube".to_string() } else { a.chars().take(100).collect() }
+        };
+        let duration_secs = meta
+            .duration_secs
+            .filter(|d| d.is_finite() && *d > 0.0);
+
+        let id = uuid::Uuid::new_v4().to_string();
+        let workdir = self.config.cache_root.join(&id);
+        let url = format!("https://www.youtube.com/watch?v={video_id}");
+        let token = CancellationToken::new();
+
+        let cleanup_old_failed: Vec<PathBuf>;
+        let song = {
+            let mut inner = self.inner.lock().unwrap();
+            // Allow the owner to retry a failed song with the same video by dropping their failed entry.
+            let mut removed_paths = Vec::new();
+            inner.pending.retain(|s| {
+                if s.owner_id == client_id && s.video_id == video_id && s.status.is_failed() {
+                    removed_paths.push(s.workdir.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            cleanup_old_failed = removed_paths;
+
+            let owner_pending = inner
+                .pending
+                .iter()
+                .filter(|s| s.owner_id == client_id && !s.status.is_failed())
+                .count();
+            if owner_pending >= self.config.queue_limit {
+                return Err(format!(
+                    "คุณเพิ่มเพลงครบ {} เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ",
+                    self.config.queue_limit
+                ));
+            }
+            if inner
+                .pending
+                .iter()
+                .any(|s| s.video_id == video_id && !s.status.is_failed())
+                || inner
+                    .current
+                    .as_ref()
+                    .is_some_and(|c| c.video_id == video_id)
+            {
+                return Err("เพลงนี้อยู่ในคิวแล้ว รอฟังก่อนนะ".to_string());
+            }
+
+            inner.add_seq += 1;
+            let added_seq = inner.add_seq;
+            let song = Song {
+                id: id.clone(),
+                video_id,
+                url,
+                title,
+                artist,
+                duration_secs,
+                owner_id: client_id.to_string(),
+                owner_name: name,
+                added_seq,
+                status: SongStatus::Queued,
+                workdir,
+                instrumental_path: None,
+                vocal_path: None,
+                lyrics: Lyrics::default(),
+            };
+            inner.pending.push(song.clone());
+            inner.jobs.insert(id.clone(), token.clone());
+            song
+        };
+        for p in cleanup_old_failed {
+            let _ = std::fs::remove_dir_all(p);
+        }
+
+        tokio::spawn(prepare_song(self.clone(), song.id.clone(), token));
+        self.notify.notify_one();
+        Ok(song)
+    }
+
+    /// Remove a pending/failed song. Only the owner may remove it unless `admin`.
+    pub fn remove_song(&self, requester_id: &str, song_id: &str, admin: bool) -> Result<(), String> {
+        let (removed, token) = {
+            let mut inner = self.inner.lock().unwrap();
+            let pos = inner
+                .pending
+                .iter()
+                .position(|s| s.id == song_id)
+                .ok_or_else(|| "ไม่พบเพลงนี้ในคิว (อาจกำลังเล่นหรือถูกลบไปแล้ว)".to_string())?;
+            if !admin && inner.pending[pos].owner_id != requester_id {
+                return Err("ลบได้เฉพาะเพลงของคุณเอง".to_string());
+            }
+            let song = inner.pending.remove(pos);
+            let token = inner.jobs.remove(&song.id);
+            (song, token)
+        };
+        if let Some(t) = token {
+            t.cancel();
+        }
+        let _ = std::fs::remove_dir_all(&removed.workdir);
+        self.notify.notify_one();
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------------
+    // Director: playback scheduling and ephemeral file cleanup
+    // ---------------------------------------------------------------------
+
+    /// Called when the current song ended naturally or was skipped.
+    pub fn finish_current(&self) {
+        let current = {
+            let mut inner = self.inner.lock().unwrap();
+            let current = inner.current.take();
+            if current.is_some() {
+                self.engine.stop();
+            }
+            current
+        };
+        if let Some(song) = current {
+            let _ = std::fs::remove_dir_all(&song.workdir);
+            self.notify.notify_one();
+        }
+    }
+
+    fn load_failed(&self, song: Song, message: String) {
+        let workdir = song.workdir.clone();
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.current.as_ref().is_some_and(|c| c.id == song.id) {
+                inner.current = None;
+            }
+            self.engine.stop();
+            let mut failed = song;
+            failed.status = SongStatus::Failed(message);
+            failed.instrumental_path = None;
+            failed.vocal_path = None;
+            inner.pending.push(failed);
+        }
+        let _ = std::fs::remove_dir_all(workdir);
+        self.notify.notify_one();
+    }
+
+    /// One scheduler pass: finish current if ended; start the next ready song in
+    /// round-robin fairness order when idle.
+    pub async fn director_tick(self: &Arc<Self>) {
+        let snap = self.engine.snapshot();
+        if snap.ended {
+            let has_current = self.inner.lock().unwrap().current.is_some();
+            if has_current {
+                self.finish_current();
+            }
+        }
+
+        let next = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.current.is_some() {
+                return;
+            }
+            let Some(idx) = pick_candidate(&inner) else {
+                return;
+            };
+            let song = inner.pending.remove(idx);
+            inner.current = Some(song.clone());
+            song
+        };
+
+        let (Some(instrumental), Some(vocals)) = (
+            next.instrumental_path.clone(),
+            next.vocal_path.clone(),
+        ) else {
+            self.load_failed(next, "ไม่พบไฟล์เสียงที่แยกไว้".to_string());
+            return;
+        };
+
+        let engine = self.engine.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            engine.load_wavs(&instrumental, &vocals)
+        })
+        .await;
+
+        match result {
+            Ok(Ok(_duration)) => {
+                {
+                    let mut inner = self.inner.lock().unwrap();
+                    inner.play_seq += 1;
+                    let seq = inner.play_seq;
+                    inner
+                        .last_played
+                        .insert(next.owner_id.clone(), seq);
+                }
+                self.engine.play();
+                self.notify.notify_one();
+            }
+            Ok(Err(e)) => {
+                self.load_failed(next, format!("โหลดไฟล์เสียงไม่สำเร็จ: {e}"));
+            }
+            Err(join_err) => {
+                self.load_failed(next, format!("งานโหลดเสียงหยุดผิดปกติ: {join_err}"));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // DTOs for the web remote and desktop GUI
+    // ---------------------------------------------------------------------
+
+    pub fn state_dto(&self, client_id: &str) -> StateDto {
+        let (current, queue, owner_pending, my_failed) = {
+            let inner = self.inner.lock().unwrap();
+            let ordered: Vec<Song> = rr_order(&inner).into_iter().cloned().collect();
+            let owner_pending = inner
+                .pending
+                .iter()
+                .filter(|s| s.owner_id == client_id && !s.status.is_failed())
+                .count();
+            let my_failed = inner
+                .pending
+                .iter()
+                .filter(|s| {
+                    s.owner_id == client_id && s.status.is_failed() && !client_id.is_empty()
+                })
+                .map(|s| FailedItemDto {
+                    id: s.id.clone(),
+                    title: s.title.clone(),
+                    artist: s.artist.clone(),
+                    error: s.status.error().unwrap_or("เพิ่มเพลงไม่สำเร็จ").to_string(),
+                })
+                .collect();
+            (inner.current.clone(), ordered, owner_pending, my_failed)
+        };
+        let snap = self.engine.snapshot();
+        let now_playing = current.map(|c| NowPlayingDto {
+            id: c.id.clone(),
+            title: c.title.clone(),
+            artist: c.artist.clone(),
+            owner_name: c.owner_name.clone(),
+            is_mine: !client_id.is_empty() && c.owner_id == client_id,
+            duration_secs: snap.duration_secs.max(0.0),
+            paused: snap.paused || !snap.has_track,
+        });
+        let queue = queue
+            .into_iter()
+            .map(|s| QueueItemDto {
+                id: s.id.clone(),
+                title: s.title.clone(),
+                artist: s.artist.clone(),
+                owner_name: s.owner_name.clone(),
+                is_mine: !client_id.is_empty() && s.owner_id == client_id,
+                status: s.status.key().to_string(),
+                duration_secs: s.duration_secs,
+            })
+            .collect();
+        let deps = self.deps.lock().unwrap().clone();
+        let tunnel = self.tunnel.lock().unwrap().clone();
+        StateDto {
+            now_playing,
+            queue,
+            my_failed,
+            me: MeDto {
+                pending_count: owner_pending,
+                limit: self.config.queue_limit,
+            },
+            server: ServerDto {
+                tunnel_url: tunnel.url,
+                tunnel_status: tunnel.status,
+                tunnel_error: tunnel.error,
+                local_url: self.local_url.clone(),
+                queue_limit: self.config.queue_limit,
+                deps: DepsDto {
+                    checked: deps.checked,
+                    yt_dlp: deps.yt_dlp,
+                    demucs: deps.demucs,
+                    cloudflared: deps.cloudflared,
+                },
+            },
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct GuiQueueItem {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub owner_name: String,
+    pub status: SongStatus,
+    pub duration_secs: Option<f64>,
+}
+
+/// Snapshot for the desktop egui app (queue in round-robin display order + failed entries).
+pub fn gui_queue_snapshot(shared: &Shared) -> (Vec<GuiQueueItem>, Vec<GuiQueueItem>, Option<Song>) {
+    let inner = shared.inner.lock().unwrap();
+    let queue = rr_order(&inner)
+        .into_iter()
+        .map(|s| GuiQueueItem {
+            id: s.id.clone(),
+            title: s.title.clone(),
+            artist: s.artist.clone(),
+            owner_name: s.owner_name.clone(),
+            status: s.status.clone(),
+            duration_secs: s.duration_secs,
+        })
+        .collect();
+    let failed = inner
+        .pending
+        .iter()
+        .filter(|s| s.status.is_failed())
+        .map(|s| GuiQueueItem {
+            id: s.id.clone(),
+            title: s.title.clone(),
+            artist: s.artist.clone(),
+            owner_name: s.owner_name.clone(),
+            status: s.status.clone(),
+            duration_secs: s.duration_secs,
+        })
+        .collect();
+    (queue, failed, inner.current.clone())
+}
+
+/// Non-failed pending songs in fair round-robin order (owners take turns; FIFO within owner).
+pub fn rr_order(inner: &Inner) -> Vec<&Song> {
+    let mut remaining: Vec<&Song> = inner
+        .pending
+        .iter()
+        .filter(|s| !s.status.is_failed())
+        .collect();
+    let mut last = inner.last_played.clone();
+    let mut seq = inner.play_seq;
+    let mut out = Vec::with_capacity(remaining.len());
+    while !remaining.is_empty() {
+        let mut best_idx = 0usize;
+        let mut best_key = (u64::MAX, u64::MAX);
+        for (i, s) in remaining.iter().enumerate() {
+            let key = (*last.get(&s.owner_id).unwrap_or(&0), s.added_seq);
+            if key < best_key {
+                best_key = key;
+                best_idx = i;
+            }
+        }
+        let song = remaining.remove(best_idx);
+        seq += 1;
+        last.insert(song.owner_id.clone(), seq);
+        out.push(song);
+    }
+    out
+}
+
+fn pick_candidate(inner: &Inner) -> Option<usize> {
+    inner
+        .pending
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.status.is_ready())
+        .min_by_key(|(_, s)| (*inner.last_played.get(&s.owner_id).unwrap_or(&0), s.added_seq))
+        .map(|(i, _)| i)
+}
+
+// ---------------------------------------------------------------------
+// Background pipeline (yt-dlp -> Demucs -> lyrics)
+// ---------------------------------------------------------------------
+
+struct SongInfo {
+    url: String,
+    workdir: PathBuf,
+    title: String,
+    artist: String,
+    duration_secs: Option<f64>,
+}
+
+struct Prepared {
+    instrumental: PathBuf,
+    vocals: PathBuf,
+    lyrics: Lyrics,
+    duration_secs: Option<f64>,
+}
+
+fn song_info(shared: &Shared, song_id: &str) -> Option<SongInfo> {
+    let inner = shared.inner.lock().unwrap();
+    inner.pending.iter().find(|s| s.id == song_id).map(|s| SongInfo {
+        url: s.url.clone(),
+        workdir: s.workdir.clone(),
+        title: s.title.clone(),
+        artist: s.artist.clone(),
+        duration_secs: s.duration_secs,
+    })
+}
+
+fn update_song(shared: &Shared, song_id: &str, f: impl FnOnce(&mut Song)) {
+    let mut inner = shared.inner.lock().unwrap();
+    if let Some(song) = inner.pending.iter_mut().find(|s| s.id == song_id) {
+        f(song);
+    }
+}
+
+async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: CancellationToken) {
+    let Some(info) = song_info(&shared, &song_id) else {
+        return;
+    };
+    let cfg = shared.config.clone();
+    let result = run_pipeline(&shared, &cfg, &song_id, &info, &cancel).await;
+
+    let cancelled = cancel.is_cancelled() || shared.shutdown.is_cancelled();
+    if cancelled || result.as_ref().is_err_and(|e| e == CANCELLED_MSG) {
+        let _ = std::fs::remove_dir_all(&info.workdir);
+        let mut inner = shared.inner.lock().unwrap();
+        inner.jobs.remove(&song_id);
+        return;
+    }
+
+    match result {
+        Ok(prep) => {
+            let mut inner = shared.inner.lock().unwrap();
+            inner.jobs.remove(&song_id);
+            let mut ready = false;
+            if let Some(song) = inner.pending.iter_mut().find(|s| s.id == song_id) {
+                song.instrumental_path = Some(prep.instrumental);
+                song.vocal_path = Some(prep.vocals);
+                song.lyrics = prep.lyrics;
+                if prep.duration_secs.is_some() {
+                    song.duration_secs = prep.duration_secs;
+                }
+                song.status = SongStatus::Ready;
+                ready = true;
+            }
+            drop(inner);
+            if ready {
+                shared.notify.notify_one();
+            } else {
+                let _ = std::fs::remove_dir_all(&info.workdir);
+            }
+        }
+        Err(message) => {
+            let _ = std::fs::remove_dir_all(&info.workdir);
+            let mut inner = shared.inner.lock().unwrap();
+            inner.jobs.remove(&song_id);
+            if let Some(song) = inner.pending.iter_mut().find(|s| s.id == song_id) {
+                song.status = SongStatus::Failed(message);
+                song.instrumental_path = None;
+                song.vocal_path = None;
+            }
+            drop(inner);
+            shared.notify.notify_one();
+        }
+    }
+}
+
+async fn run_pipeline(
+    shared: &Arc<Shared>,
+    cfg: &Config,
+    song_id: &str,
+    info: &SongInfo,
+    cancel: &CancellationToken,
+) -> Result<Prepared, String> {
+    if let Err(e) = std::fs::create_dir_all(&info.workdir) {
+        return Err(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"));
+    }
+
+    // 1) Download with yt-dlp.
+    update_song(shared, song_id, |s| s.status = SongStatus::Downloading);
+    let wav = {
+        let permit = tokio::select! {
+            _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
+            p = shared.download_sem.acquire() => p.map_err(|_| "ระบบดาวน์โหลดหยุดทำงาน".to_string())?,
+        };
+        let res = media::download_audio(cfg, &info.url, &info.workdir, cancel)
+            .await
+            .map_err(|e| e.message("yt-dlp"));
+        drop(permit);
+        res?
+    };
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_MSG.to_string());
+    }
+
+    // 2) Separate vocals / instrumental with Demucs.
+    update_song(shared, song_id, |s| s.status = SongStatus::Separating);
+    let (instrumental, vocals) = {
+        let permit = tokio::select! {
+            _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
+            p = shared.demucs_sem.acquire() => p.map_err(|_| "ระบบแยกเสียงหยุดทำงาน".to_string())?,
+        };
+        let res = media::separate_vocals(cfg, &wav, &info.workdir, cancel)
+            .await
+            .map_err(|e| e.message("Demucs"));
+        drop(permit);
+        res?
+    };
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_MSG.to_string());
+    }
+
+    // 3) Synced lyrics from LRCLIB (non-fatal).
+    update_song(shared, song_id, |s| s.status = SongStatus::FetchingLyrics);
+    let duration_secs = media::wav_duration_secs(&instrumental).or(info.duration_secs);
+    let lyrics = lyrics::fetch_lyrics(&shared.http, &info.title, &info.artist, duration_secs).await;
+    eprintln!(
+        "[lyrics] {} — synced={} lines, plain={}",
+        info.title,
+        lyrics.synced.len(),
+        lyrics.plain.is_some()
+    );
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_MSG.to_string());
+    }
+
+    Ok(Prepared {
+        instrumental,
+        vocals,
+        lyrics,
+        duration_secs,
+    })
+}
+
+pub async fn dependency_check_task(shared: Arc<Shared>) {
+    let deps = media::check_dependencies(&shared.config).await;
+    if shared.shutdown.is_cancelled() {
+        return;
+    }
+    *shared.deps.lock().unwrap() = deps.clone();
+    if shared.config.no_tunnel {
+        shared.tunnel.lock().unwrap().status =
+            "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost".to_string();
+    } else if !deps.cloudflared {
+        let mut t = shared.tunnel.lock().unwrap();
+        t.status = "ไม่พบ cloudflared — ใช้ LAN/localhost แทน".to_string();
+        t.error = Some("ไม่พบโปรแกรม cloudflared ใน PATH (ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED)".to_string());
+    }
+}
+
+pub async fn director_loop(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<Cmd>) {
+    loop {
+        if shared.shutdown.is_cancelled() {
+            break;
+        }
+        tokio::select! {
+            _ = shared.shutdown.cancelled() => break,
+            cmd = rx.recv() => {
+                match cmd {
+                    Some(Cmd::Skip) => shared.finish_current(),
+                    None => {}
+                }
+            }
+            _ = shared.notify.notified() => {}
+            _ = tokio::time::sleep(Duration::from_millis(120)) => {}
+        }
+        shared.director_tick().await;
+    }
+    shared.finish_current();
+}
+
+fn detect_local_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) if !v4.is_loopback() => Some(v4.to_string()),
+        std::net::IpAddr::V6(v6) if !v6.is_loopback() => Some(v6.to_string()),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------------
+// DTO definitions (JSON API)
+// ---------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug)]
+pub struct StateDto {
+    pub now_playing: Option<NowPlayingDto>,
+    pub queue: Vec<QueueItemDto>,
+    pub my_failed: Vec<FailedItemDto>,
+    pub me: MeDto,
+    pub server: ServerDto,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct NowPlayingDto {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub owner_name: String,
+    pub is_mine: bool,
+    pub duration_secs: f64,
+    pub paused: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct QueueItemDto {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub owner_name: String,
+    pub is_mine: bool,
+    pub status: String,
+    pub duration_secs: Option<f64>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct FailedItemDto {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub error: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct MeDto {
+    pub pending_count: usize,
+    pub limit: usize,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ServerDto {
+    pub tunnel_url: Option<String>,
+    pub tunnel_status: String,
+    pub tunnel_error: Option<String>,
+    pub local_url: String,
+    pub queue_limit: usize,
+    pub deps: DepsDto,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct DepsDto {
+    pub checked: bool,
+    pub yt_dlp: bool,
+    pub demucs: bool,
+    pub cloudflared: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Lyrics;
+
+    fn song(seq: u64, owner: &str, status: SongStatus) -> Song {
+        Song {
+            id: format!("id-{seq}"),
+            video_id: format!("vid{seq:06}"),
+            url: "https://www.youtube.com/watch?v=vid".into(),
+            title: format!("Song {seq}"),
+            artist: "Artist".into(),
+            duration_secs: Some(180.0),
+            owner_id: owner.into(),
+            owner_name: owner.into(),
+            added_seq: seq,
+            status,
+            workdir: std::env::temp_dir().join(format!("rustoke-test-{seq}")),
+            instrumental_path: None,
+            vocal_path: None,
+            lyrics: Lyrics::default(),
+        }
+    }
+
+    fn inner_with(songs: Vec<Song>) -> Inner {
+        let mut inner = Inner::new();
+        inner.pending = songs;
+        inner
+    }
+
+    #[test]
+    fn round_robin_by_owner_fifo_within_owner() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "A", SongStatus::Ready),
+            song(3, "A", SongStatus::Ready),
+            song(4, "B", SongStatus::Ready),
+            song(5, "C", SongStatus::Ready),
+            song(6, "B", SongStatus::Ready),
+        ]);
+        // First pass: A1, B4, C5 (first come), then A2, B6, then A3.
+        let order: Vec<&str> = rr_order(&inner).iter().map(|s| s.owner_id.as_str()).collect();
+        assert_eq!(order, vec!["A", "B", "C", "A", "B", "A"]);
+
+        // Simulate A1 playing (removed from pending, A's last_played becomes 1):
+        // order continues B, C, A, B, A.
+        inner.pending.retain(|s| s.id != "id-1");
+        inner.last_played.insert("A".into(), 1);
+        inner.play_seq = 1;
+        let order: Vec<String> = rr_order(&inner).iter().map(|s| s.id.clone()).collect();
+        assert_eq!(order, vec!["id-4", "id-5", "id-2", "id-6", "id-3"]);
+    }
+
+    #[test]
+    fn failed_songs_are_not_in_round_robin_or_picked() {
+        let inner = inner_with(vec![
+            song(1, "A", SongStatus::Failed("boom".into())),
+            song(2, "A", SongStatus::Queued),
+            song(3, "B", SongStatus::Failed("nope".into())),
+            song(4, "B", SongStatus::Ready),
+        ]);
+        let order: Vec<&str> = rr_order(&inner).iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(order, vec!["id-2", "id-4"]);
+        let idx = pick_candidate(&inner).unwrap();
+        assert_eq!(inner.pending[idx].id, "id-4");
+    }
+
+    #[test]
+    fn pick_prefers_owner_who_played_longest_ago() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "B", SongStatus::Ready),
+            song(3, "C", SongStatus::Ready),
+        ]);
+        inner.last_played.insert("A".into(), 5);
+        inner.last_played.insert("B".into(), 3);
+        inner.last_played.insert("C".into(), 4);
+        inner.play_seq = 5;
+        let idx = pick_candidate(&inner).unwrap();
+        assert_eq!(inner.pending[idx].id, "id-2"); // B played least recently
+    }
+
+    #[test]
+    fn wait_for_ready_before_starting_queued_song() {
+        let inner = inner_with(vec![
+            song(1, "A", SongStatus::Queued),
+            song(2, "B", SongStatus::Downloading),
+        ]);
+        assert!(pick_candidate(&inner).is_none());
+    }
+}
