@@ -1,0 +1,186 @@
+# Release pipeline for the Rust desktop app (Rustoke).
+#
+# Trigger: push a version tag matching v* (e.g. v0.1.0 -> ./push-tag.sh).
+# Flow:    compile check (Linux) -> build release binaries on Linux, Windows, macOS
+#          -> upload the raw executables to Google Drive (kudrive:rustoke/<tag>/).
+#
+# Required repository secret: RCLONE_CONFIG — an rclone.conf containing the [kudrive] remote.
+
+name: Release Desktop App
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions: {}   # every job declares exactly what it needs
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false   # never cancel a release — a killed run leaves a tag with no published files
+
+env:
+  APP_NAME: rustoke
+  DRIVE: kudrive:rustoke
+
+jobs:
+  # Compile gate — must pass before any platform build or upload runs.
+  check:
+    name: Compile check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config clang libclang-dev \
+            libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
+            libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo check
+        run: cargo check --locked --all-targets
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: check
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-latest
+            source: target/release/rustoke
+            artifact: rustoke-linux-x64
+          - platform: windows-x64
+            runner: windows-latest
+            source: target/release/rustoke.exe
+            artifact: rustoke-windows-x64.exe
+          - platform: macos-arm64
+            runner: macos-latest
+            source: target/release/rustoke
+            artifact: rustoke-macos-arm64
+          - platform: macos-x64
+            runner: macos-15-intel
+            source: target/release/rustoke
+            artifact: rustoke-macos-x64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config clang libclang-dev \
+            libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
+            libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Configure libclang (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path (Join-Path $llvm 'libclang.dll'))) {
+            Write-Error "libclang.dll not found in $llvm"
+            exit 1
+          }
+          "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Configure libclang (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for d in "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" "$(xcode-select -p)/usr/lib"; do
+            if [ -f "$d/libclang.dylib" ]; then
+              echo "LIBCLANG_PATH=$d" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Prepare artifact (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "${{ matrix.source }}" "dist/${{ matrix.artifact }}"
+          chmod +x "dist/${{ matrix.artifact }}"
+
+      - name: Prepare artifact (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "${{ matrix.source }}" "dist/${{ matrix.artifact }}"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.platform }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  publish:
+    name: Upload to Google Drive
+    needs: [ check, build ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: dist
+          merge-multiple: true
+
+      - name: Check files to upload
+        run: |
+          if [ -z "$(ls -A dist 2>/dev/null)" ]; then
+            echo "::error::No build artifacts were downloaded."
+            exit 1
+          fi
+          ls -lh dist
+
+      - name: Install rclone
+        run: sudo apt-get update && sudo apt-get install -y rclone
+
+      - name: Upload to ${{ env.DRIVE }}/${{ github.ref_name }}
+        env:
+          RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          conf="$RUNNER_TEMP/rclone.conf"
+          printf '%s\n' "$RCLONE_CONFIG_CONTENT" > "$conf"
+          if ! rclone --config "$conf" listremotes | grep -qx 'kudrive:'; then
+            echo "::error::Secret RCLONE_CONFIG has no [kudrive] remote."
+            rm -f "$conf"
+            exit 1
+          fi
+          rclone --config "$conf" copy dist/ "$DRIVE/$TAG/" -P
+          rm -f "$conf"
+
+      - name: Job summary
+        run: |
+          {
+            echo "### Uploaded to \`$DRIVE/$TAG/\`"
+            echo
+            echo '```'
+            ls -lh dist | tail -n +2
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
