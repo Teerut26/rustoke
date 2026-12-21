@@ -1,11 +1,11 @@
 # Graph Report - rustoke  (2026-12-22)
 
 ## Corpus Check
-- 16 files · ~27,617 words
+- 16 files · ~27,646 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 544 nodes · 1440 edges · 34 communities (12 shown, 22 thin omitted)
+- 544 nodes · 1441 edges · 34 communities (12 shown, 22 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 9 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -85,7 +85,7 @@ Nodes (38): AtomicBool, AtomicU32, AtomicU64, Device, Drop, JoinHandle, AudioHos
 
 ### Community 1 - "Shared"
 Cohesion: 0.06
-Nodes (63): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+55 more)
+Nodes (64): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+56 more)
 
 ### Community 2 - "gui.rs"
 Cohesion: 0.10
@@ -100,8 +100,8 @@ Cohesion: 0.20
 Nodes (21): deserialize, best_from_items(), choose_best_prefers_synced_and_duration(), clean_artist(), clean_lyric_text(), clean_titles(), clean_youtube_title(), fetch_lyrics() (+13 more)
 
 ### Community 5 - "server.rs"
-Cohesion: 0.17
-Nodes (31): ApiError, Html, Query, api_install_cancel(), api_install_retry(), api_queue(), api_remove(), api_search() (+23 more)
+Cohesion: 0.16
+Nodes (32): ApiError, Html, Query, api_install_cancel(), api_install_retry(), api_queue(), api_remove(), api_search() (+24 more)
 
 ### Community 6 - "Rustoke 🎤"
 Cohesion: 0.11
@@ -116,8 +116,8 @@ Cohesion: 0.70
 Nodes (4): fail(), semver_sort(), push-tag.sh script, ver_gt()
 
 ### Community 9 - "installer.rs"
-Cohesion: 0.10
-Nodes (51): R, serialize, app_data_dir(), cancel(), clean_line(), cloudflared_asset(), cloudflared_asset_is_known(), demucs_venv_dir() (+43 more)
+Cohesion: 0.11
+Nodes (50): R, app_data_dir(), cancel(), clean_line(), cloudflared_asset(), cloudflared_asset_is_known(), demucs_venv_dir(), extract_tgz() (+42 more)
 
 ### Community 25 - "youtube.rs"
 Cohesion: 0.16
@@ -125,7 +125,7 @@ Nodes (19): InnertubeError, PlayerResponse, audio_ext_for_mime(), download_audio
 
 ### Community 33 - "youtube_auth.rs"
 Cohesion: 0.08
-Nodes (52): AtomicUsize, AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, SessionOptions, describe_oauth_error() (+44 more)
+Nodes (51): AtomicUsize, AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, SessionOptions, describe_oauth_error() (+43 more)
 
 ## Knowledge Gaps
 - **14 isolated node(s):** `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian`, `Windows (PowerShell)`, `ตัวเลือก CLI` (+9 more)
@@ -146,6 +146,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `audio.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.08065268065268065 - nodes in this community are weakly interconnected._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.05954134231011993 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05875077303648732 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.10442890442890443 - nodes in this community are weakly interconnected._

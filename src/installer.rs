@@ -143,6 +143,103 @@ pub fn managed_demucs_path() -> PathBuf {
     }
 }
 
+/// Path to the managed venv's Python interpreter, when a managed Demucs install exists.
+pub fn managed_demucs_python() -> Option<PathBuf> {
+    let venv = demucs_venv_dir();
+    let python = if cfg!(windows) {
+        venv.join("Scripts").join("python.exe")
+    } else {
+        venv.join("bin").join("python")
+    };
+    (python.is_file() && managed_demucs_path().is_file()).then_some(python)
+}
+
+/// Quantized Demucs models (e.g. `mdx_q`, `mdx_extra_q`) need the `diffq` package.
+pub fn model_needs_diffq(model: &str) -> bool {
+    model.trim().ends_with("_q")
+}
+
+fn venv_site_packages(venv: &Path) -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return vec![venv.join("Lib").join("site-packages")];
+    }
+    let mut dirs = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(venv.join("lib")) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("python"))
+            {
+                dirs.push(path.join("site-packages"));
+            }
+        }
+    }
+    dirs
+}
+
+fn venv_has_package(venv: &Path, package: &str) -> bool {
+    venv_site_packages(venv).iter().any(|sp| {
+        if sp.join(package).is_dir() || sp.join(format!("{package}.py")).is_file() {
+            return true;
+        }
+        let prefix = format!("{package}-");
+        std::fs::read_dir(sp).ok().is_some_and(|entries| {
+            entries.flatten().any(|e| {
+                e.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".dist-info"))
+            })
+        })
+    })
+}
+
+/// Make sure the managed Demucs venv has `diffq` installed (needed for quantized
+/// models). Older installs only had `demucs` + `numpy`; install it on demand,
+/// once, instead of failing with Demucs' opaque message.
+pub async fn ensure_demucs_diffq(cancel: &CancellationToken) -> Result<(), String> {
+    let Some(python) = managed_demucs_python() else {
+        return Ok(());
+    };
+    let venv = demucs_venv_dir();
+    if venv_has_package(&venv, "diffq") {
+        return Ok(());
+    }
+    eprintln!("[demucs] ไม่พบแพ็กเกจ diffq ใน venv — กำลังติดตั้ง (ครั้งแรกอาจใช้เวลาสักครู่)...");
+    let mut cmd = Command::new(&python);
+    cmd.args([
+        "-m",
+        "pip",
+        "install",
+        "--disable-pip-version-check",
+        "diffq",
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
+    let res = tokio::select! {
+        _ = cancel.cancelled() => return Err("ยกเลิกแล้ว".to_string()),
+        res = tokio::time::timeout(Duration::from_secs(10 * 60), cmd.output()) => res,
+    };
+    let out = match res {
+        Err(_) => return Err("ติดตั้งแพ็กเกจ diffq ใช้เวลานานเกินไป".to_string()),
+        Ok(Err(e)) => return Err(format!("ติดตั้งแพ็กเกจ diffq ไม่สำเร็จ: {e}")),
+        Ok(Ok(out)) => out,
+    };
+    if !out.status.success() {
+        let detail = tail_output(&out.stderr, &out.stdout);
+        eprintln!("[demucs] ติดตั้ง diffq ล้มเหลว: {detail}");
+        return Err(format!("ติดตั้งแพ็กเกจ diffq ไม่สำเร็จ: {detail}"));
+    }
+    if !venv_has_package(&venv, "diffq") {
+        return Err("ติดตั้งแพ็กเกจ diffq แล้วแต่ยังตรวจไม่พบใน venv".to_string());
+    }
+    eprintln!("[demucs] ติดตั้ง diffq เรียบร้อย");
+    Ok(())
+}
+
 pub fn managed_cloudflared_path() -> PathBuf {
     app_data_dir()
         .join("bin")
@@ -715,7 +812,7 @@ async fn install_demucs(
     )
     .await?;
 
-    set_progress(shared, Tool::Demucs, "กำลังติดตั้ง Demucs และ numpy...", 80);
+    set_progress(shared, Tool::Demucs, "กำลังติดตั้ง Demucs, numpy และ diffq...", 80);
     run_streaming(
         shared,
         &venv_python_str,
@@ -727,6 +824,7 @@ async fn install_demucs(
             "--disable-pip-version-check".to_string(),
             "demucs".to_string(),
             "numpy".to_string(),
+            "diffq".to_string(),
         ],
         Duration::from_secs(20 * 60),
         cancel,

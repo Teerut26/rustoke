@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -77,6 +78,10 @@ pub struct Song {
     pub instrumental_path: Option<PathBuf>,
     pub vocal_path: Option<PathBuf>,
     pub lyrics: Lyrics,
+    /// Download progress (0-100) while `SongStatus::Downloading` is active.
+    pub progress_pct: Option<u8>,
+    /// When preparation started (used to show elapsed time in the UI/logs).
+    pub prep_started: Option<Instant>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

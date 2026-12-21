@@ -14,6 +14,8 @@ pub enum CmdError {
     NotFound(String),
     Spawn(String),
     Failed(String),
+    /// User-facing message that should be shown verbatim (no program prefix).
+    Message(String),
 }
 
 impl CmdError {
@@ -27,6 +29,7 @@ impl CmdError {
                 format!("{program_label} ทำงานไม่สำเร็จ")
             }
             CmdError::Failed(detail) => format!("{program_label} ทำงานไม่สำเร็จ: {detail}"),
+            CmdError::Message(msg) => msg.clone(),
         }
     }
 }
@@ -128,6 +131,28 @@ pub(crate) async fn run_command(
                     if out.status.success() {
                         Ok(out)
                     } else {
+                        // Print the full tail of stderr to the terminal so failures
+                        // (e.g. Demucs/Python tracebacks) can be diagnosed there.
+                        let stderr_text = strip_ansi(&String::from_utf8_lossy(&out.stderr));
+                        let stdout_text = strip_ansi(&String::from_utf8_lossy(&out.stdout));
+                        let full = if stderr_text.trim().is_empty() {
+                            stdout_text
+                        } else {
+                            stderr_text
+                        };
+                        let lines: Vec<&str> = full
+                            .split(['\n', '\r'])
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty())
+                            .collect();
+                        if !lines.is_empty() {
+                            let start = lines.len().saturating_sub(60);
+                            eprintln!(
+                                "[cmd] {program} ล้มเหลว ({}) — เอาต์พุตท้ายสุด:\n{}",
+                                out.status,
+                                lines[start..].join("\n")
+                            );
+                        }
                         let mut detail = tail_text(&out.stderr, 4, 420);
                         if detail.is_empty() {
                             detail = tail_text(&out.stdout, 4, 420);
@@ -181,6 +206,13 @@ pub async fn separate_vocals(
     ];
     match run_command(demucs_program, &args, Duration::from_secs(3600), cancel).await {
         Ok(_) => {}
+        Err(CmdError::Cancelled) => return Err(CmdError::Cancelled),
+        Err(CmdError::Failed(detail)) if detail.to_lowercase().contains("diffq") => {
+            return Err(CmdError::Message(format!(
+                "โมเดล Demucs “{}” ต้องใช้แพ็กเกจ diffq แต่ยังไม่ได้ติดตั้ง — ลองเลือกโมเดล htdemucs หรือติดตั้ง diffq ใน venv ของ Demucs",
+                cfg.demucs_model
+            )));
+        }
         Err(other) => return Err(other),
     }
 

@@ -332,34 +332,90 @@ impl Shared {
     /// is tried as a fallback.
     pub(crate) async fn youtube_download_audio(
         self: &Arc<Self>,
+        song_id: &str,
         url: &str,
         workdir: &std::path::Path,
         cancel: &CancellationToken,
     ) -> Result<PathBuf, String> {
+        let on_stage = |stage: crate::youtube::DownloadStage| match stage {
+            crate::youtube::DownloadStage::Downloading(p) => {
+                let pct = p.total_bytes.and_then(|t| {
+                    if t == 0 {
+                        Some(100u8)
+                    } else {
+                        Some((p.bytes.saturating_mul(100) / t).min(100) as u8)
+                    }
+                });
+                update_song(self, song_id, |s| s.progress_pct = pct);
+                let total = p
+                    .total_bytes
+                    .map(fmt_size)
+                    .unwrap_or_else(|| "?".to_string());
+                song_log(
+                    song_id,
+                    format!(
+                        "↓ ดาวน์โหลด {} ({}/{}) · {}/s",
+                        pct.map(|v| format!("{v}%")).unwrap_or_else(|| "?".into()),
+                        fmt_size(p.bytes),
+                        total,
+                        fmt_size(p.bytes_per_sec as u64)
+                    ),
+                );
+            }
+            crate::youtube::DownloadStage::ConvertingWav => {
+                update_song(self, song_id, |s| s.progress_pct = None);
+                song_log(song_id, "↻ แปลงเสียงเป็น WAV (ffmpeg)…");
+            }
+            crate::youtube::DownloadStage::Converted => {
+                song_log(song_id, "✓ แปลงเสียงเป็น WAV เสร็จ");
+            }
+        };
         let client = self
             .youtube_client()
             .await
             .map_err(|e| self.decorate_youtube_error(e))?;
-        match crate::youtube::download_audio(&self.config, &client, url, workdir, cancel).await {
+        song_log(song_id, format!("ดึงข้อมูลวิดีโอและลิงก์ stream: {url}"));
+        match crate::youtube::download_audio(
+            &self.config,
+            &client,
+            url,
+            workdir,
+            cancel,
+            Some(&on_stage),
+        )
+        .await
+        {
             Ok(path) => Ok(path),
             Err(primary_err) => {
                 if self.youtube_is_logged_in()
                     && !cancel.is_cancelled()
                     && crate::youtube::is_login_error(&primary_err)
                 {
+                    song_log(
+                        song_id,
+                        format!(
+                            "ดาวน์โหลดแบบไม่ล็อกอินไม่สำเร็จ ({primary_err}) — ลองใหม่ด้วยบัญชี YouTube ที่ล็อกอินไว้"
+                        ),
+                    );
                     let _ = std::fs::remove_dir_all(workdir);
                     let _ = std::fs::create_dir_all(workdir);
+                    update_song(self, song_id, |s| s.progress_pct = None);
                     if let Ok(acct) = self.youtube_account_client().await {
-                        if let Ok(path) = crate::youtube::download_audio(
+                        match crate::youtube::download_audio(
                             &self.config,
                             &acct,
                             url,
                             workdir,
                             cancel,
+                            Some(&on_stage),
                         )
                         .await
                         {
-                            return Ok(path);
+                            Ok(path) => return Ok(path),
+                            Err(e) => {
+                                song_log(song_id, format!("ดาวน์โหลดด้วยบัญชีที่ล็อกอินล้มเหลว: {e}"));
+                                return Err(self.decorate_youtube_error(e));
+                            }
                         }
                     }
                     let _ = std::fs::remove_dir_all(workdir);
@@ -497,6 +553,8 @@ impl Shared {
                 instrumental_path: None,
                 vocal_path: None,
                 lyrics: Lyrics::default(),
+                progress_pct: None,
+                prep_started: None,
             };
             inner.pending.push(song.clone());
             inner.jobs.insert(id.clone(), token.clone());
@@ -621,6 +679,10 @@ impl Shared {
                         .last_played
                         .insert(next.owner_id.clone(), seq);
                 }
+                eprintln!(
+                    "[play] ▶ เริ่มเล่น \"{}\" — {} (เพิ่มโดย {})",
+                    next.title, next.artist, next.owner_name
+                );
                 self.engine.play();
                 self.notify.notify_one();
             }
@@ -673,14 +735,19 @@ impl Shared {
         });
         let queue = queue
             .into_iter()
-            .map(|s| QueueItemDto {
-                id: s.id.clone(),
-                title: s.title.clone(),
-                artist: s.artist.clone(),
-                owner_name: s.owner_name.clone(),
-                is_mine: !client_id.is_empty() && s.owner_id == client_id,
-                status: s.status.key().to_string(),
-                duration_secs: s.duration_secs,
+            .map(|s| {
+                let (progress_pct, elapsed_secs) = progress_view(&s);
+                QueueItemDto {
+                    id: s.id.clone(),
+                    title: s.title.clone(),
+                    artist: s.artist.clone(),
+                    owner_name: s.owner_name.clone(),
+                    is_mine: !client_id.is_empty() && s.owner_id == client_id,
+                    status: s.status.key().to_string(),
+                    duration_secs: s.duration_secs,
+                    progress_pct,
+                    elapsed_secs,
+                }
             })
             .collect();
         let deps = self.deps.lock().unwrap().clone();
@@ -720,34 +787,33 @@ pub struct GuiQueueItem {
     pub owner_name: String,
     pub status: SongStatus,
     pub duration_secs: Option<f64>,
+    pub progress_pct: Option<u8>,
+    pub elapsed_secs: Option<u64>,
+}
+
+fn gui_item(s: &Song) -> GuiQueueItem {
+    let (progress_pct, elapsed_secs) = progress_view(s);
+    GuiQueueItem {
+        id: s.id.clone(),
+        title: s.title.clone(),
+        artist: s.artist.clone(),
+        owner_name: s.owner_name.clone(),
+        status: s.status.clone(),
+        duration_secs: s.duration_secs,
+        progress_pct,
+        elapsed_secs,
+    }
 }
 
 /// Snapshot for the desktop egui app (queue in round-robin display order + failed entries).
 pub fn gui_queue_snapshot(shared: &Shared) -> (Vec<GuiQueueItem>, Vec<GuiQueueItem>, Option<Song>) {
     let inner = shared.inner.lock().unwrap();
-    let queue = rr_order(&inner)
-        .into_iter()
-        .map(|s| GuiQueueItem {
-            id: s.id.clone(),
-            title: s.title.clone(),
-            artist: s.artist.clone(),
-            owner_name: s.owner_name.clone(),
-            status: s.status.clone(),
-            duration_secs: s.duration_secs,
-        })
-        .collect();
+    let queue = rr_order(&inner).into_iter().map(gui_item).collect();
     let failed = inner
         .pending
         .iter()
         .filter(|s| s.status.is_failed())
-        .map(|s| GuiQueueItem {
-            id: s.id.clone(),
-            title: s.title.clone(),
-            artist: s.artist.clone(),
-            owner_name: s.owner_name.clone(),
-            status: s.status.clone(),
-            duration_secs: s.duration_secs,
-        })
+        .map(gui_item)
         .collect();
     (queue, failed, inner.current.clone())
 }
@@ -799,6 +865,7 @@ struct SongInfo {
     workdir: PathBuf,
     title: String,
     artist: String,
+    owner_name: String,
     duration_secs: Option<f64>,
 }
 
@@ -816,8 +883,56 @@ fn song_info(shared: &Shared, song_id: &str) -> Option<SongInfo> {
         workdir: s.workdir.clone(),
         title: s.title.clone(),
         artist: s.artist.clone(),
+        owner_name: s.owner_name.clone(),
         duration_secs: s.duration_secs,
     })
+}
+
+fn short_id(id: &str) -> String {
+    id.chars().take(8).collect()
+}
+
+fn fmt_size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    const MB: f64 = KB * 1024.0;
+    let b = bytes as f64;
+    if b >= MB {
+        format!("{:.1} MB", b / MB)
+    } else if b >= KB {
+        format!("{:.0} KB", b / KB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+fn fmt_dur(d: Duration) -> String {
+    let s = d.as_secs_f64();
+    if s >= 60.0 {
+        format!("{}m {:04.1}s", (s / 60.0) as u64, s % 60.0)
+    } else {
+        format!("{s:.1}s")
+    }
+}
+
+/// Terminal log line for a song's preparation pipeline.
+fn song_log(song_id: &str, msg: impl AsRef<str>) {
+    eprintln!("[song] [{}] {}", short_id(song_id), msg.as_ref());
+}
+
+/// Progress + elapsed time shown while a song is being prepared.
+fn progress_view(song: &Song) -> (Option<u8>, Option<u64>) {
+    let active = matches!(
+        song.status,
+        SongStatus::Downloading | SongStatus::Separating | SongStatus::FetchingLyrics
+    );
+    if active {
+        (
+            song.progress_pct,
+            song.prep_started.map(|t| t.elapsed().as_secs()),
+        )
+    } else {
+        (None, None)
+    }
 }
 
 fn update_song(shared: &Shared, song_id: &str, f: impl FnOnce(&mut Song)) {
@@ -831,11 +946,31 @@ async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: Cancellation
     let Some(info) = song_info(&shared, &song_id) else {
         return;
     };
+    let started = Instant::now();
+    update_song(&shared, &song_id, |s| {
+        s.prep_started = Some(started);
+        s.progress_pct = None;
+    });
+    song_log(
+        &song_id,
+        format!(
+            "เริ่มเตรียมเพลง \"{}\" — {} (เพิ่มโดย {}) [{}]",
+            info.title, info.artist, info.owner_name, info.url
+        ),
+    );
     let cfg = shared.config.clone();
     let result = run_pipeline(&shared, &cfg, &song_id, &info, &cancel).await;
 
     let cancelled = cancel.is_cancelled() || shared.shutdown.is_cancelled();
     if cancelled || result.as_ref().is_err_and(|e| e == CANCELLED_MSG) {
+        song_log(
+            &song_id,
+            format!(
+                "ยกเลิกการเตรียม \"{}\" (ใช้เวลา {})",
+                info.title,
+                fmt_dur(started.elapsed())
+            ),
+        );
         let _ = std::fs::remove_dir_all(&info.workdir);
         let mut inner = shared.inner.lock().unwrap();
         inner.jobs.remove(&song_id);
@@ -844,6 +979,9 @@ async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: Cancellation
 
     match result {
         Ok(prep) => {
+            let synced_lines = prep.lyrics.synced.len();
+            let has_plain = prep.lyrics.plain.is_some();
+            let duration_secs = prep.duration_secs;
             let mut inner = shared.inner.lock().unwrap();
             inner.jobs.remove(&song_id);
             let mut ready = false;
@@ -854,17 +992,39 @@ async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: Cancellation
                 if prep.duration_secs.is_some() {
                     song.duration_secs = prep.duration_secs;
                 }
+                song.progress_pct = None;
                 song.status = SongStatus::Ready;
                 ready = true;
             }
             drop(inner);
             if ready {
+                song_log(
+                    &song_id,
+                    format!(
+                        "✓ พร้อมเล่น \"{}\" (ใช้เวลารวม {} · เนื้อเพลง synced={} lines, plain={} · ความยาว {})",
+                        info.title,
+                        fmt_dur(started.elapsed()),
+                        synced_lines,
+                        has_plain,
+                        duration_secs
+                            .map(|d| format!("{d:.1}s"))
+                            .unwrap_or_else(|| "ไม่ทราบ".to_string())
+                    ),
+                );
                 shared.notify.notify_one();
             } else {
                 let _ = std::fs::remove_dir_all(&info.workdir);
             }
         }
         Err(message) => {
+            song_log(
+                &song_id,
+                format!(
+                    "✗ เตรียมเพลงล้มเหลว \"{}\" หลัง {}: {message}",
+                    info.title,
+                    fmt_dur(started.elapsed())
+                ),
+            );
             let _ = std::fs::remove_dir_all(&info.workdir);
             let mut inner = shared.inner.lock().unwrap();
             inner.jobs.remove(&song_id);
@@ -872,6 +1032,7 @@ async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: Cancellation
                 song.status = SongStatus::Failed(message);
                 song.instrumental_path = None;
                 song.vocal_path = None;
+                song.progress_pct = None;
             }
             drop(inner);
             shared.notify.notify_one();
@@ -889,20 +1050,36 @@ async fn run_pipeline(
     if let Err(e) = std::fs::create_dir_all(&info.workdir) {
         return Err(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"));
     }
+    song_log(
+        song_id,
+        format!("โฟลเดอร์ชั่วคราว: {}", info.workdir.display()),
+    );
 
     // 1) Download with innertube-rs (YouTube InnerTube).
-    update_song(shared, song_id, |s| s.status = SongStatus::Downloading);
+    update_song(shared, song_id, |s| {
+        s.status = SongStatus::Downloading;
+        s.progress_pct = None;
+    });
+    song_log(song_id, "ขั้นที่ 1/3 ดาวน์โหลดเสียงจาก YouTube…");
+    let download_started = Instant::now();
     let wav = {
         let permit = tokio::select! {
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.download_sem.acquire() => p.map_err(|_| "ระบบดาวน์โหลดหยุดทำงาน".to_string())?,
         };
         let res = shared
-            .youtube_download_audio(&info.url, &info.workdir, cancel)
+            .youtube_download_audio(song_id, &info.url, &info.workdir, cancel)
             .await;
         drop(permit);
         res?
     };
+    song_log(
+        song_id,
+        format!(
+            "✓ ดาวน์โหลด + แปลง WAV เสร็จ ({})",
+            fmt_dur(download_started.elapsed())
+        ),
+    );
     if cancel.is_cancelled() {
         return Err(CANCELLED_MSG.to_string());
     }
@@ -912,31 +1089,60 @@ async fn run_pipeline(
     // that have not begun separating yet (a song already separating keeps its model).
     let mut demucs_cfg = cfg.clone();
     demucs_cfg.demucs_model = shared.demucs_model();
-    update_song(shared, song_id, |s| s.status = SongStatus::Separating);
+    update_song(shared, song_id, |s| {
+        s.status = SongStatus::Separating;
+        s.progress_pct = None;
+    });
+    let demucs_model = demucs_cfg.demucs_model.clone();
+    song_log(
+        song_id,
+        format!("ขั้นที่ 2/3 แยกเสียงร้องด้วย Demucs (โมเดล: {demucs_model})…"),
+    );
+    let demucs_started = Instant::now();
     let (instrumental, vocals) = {
         let permit = tokio::select! {
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.demucs_sem.acquire() => p.map_err(|_| "ระบบแยกเสียงหยุดทำงาน".to_string())?,
         };
+        if installer::model_needs_diffq(&demucs_model) {
+            installer::ensure_demucs_diffq(cancel).await?;
+        }
         let res = media::separate_vocals(&demucs_cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
             .await
             .map_err(|e| e.message("Demucs"));
         drop(permit);
         res?
     };
+    song_log(
+        song_id,
+        format!(
+            "✓ แยกเสียงร้องเสร็จ ({}) → ดนตรี: {} · ร้อง: {}",
+            fmt_dur(demucs_started.elapsed()),
+            instrumental.display(),
+            vocals.display()
+        ),
+    );
     if cancel.is_cancelled() {
         return Err(CANCELLED_MSG.to_string());
     }
 
     // 3) Synced lyrics from LRCLIB (non-fatal).
-    update_song(shared, song_id, |s| s.status = SongStatus::FetchingLyrics);
+    update_song(shared, song_id, |s| {
+        s.status = SongStatus::FetchingLyrics;
+        s.progress_pct = None;
+    });
+    song_log(song_id, "ขั้นที่ 3/3 โหลดเนื้อเพลง (LRCLIB)…");
+    let lyrics_started = Instant::now();
     let duration_secs = media::wav_duration_secs(&instrumental).or(info.duration_secs);
     let lyrics = lyrics::fetch_lyrics(&shared.http, &info.title, &info.artist, duration_secs).await;
-    eprintln!(
-        "[lyrics] {} — synced={} lines, plain={}",
-        info.title,
-        lyrics.synced.len(),
-        lyrics.plain.is_some()
+    song_log(
+        song_id,
+        format!(
+            "✓ เนื้อเพลง synced={} lines, plain={} ({})",
+            lyrics.synced.len(),
+            lyrics.plain.is_some(),
+            fmt_dur(lyrics_started.elapsed())
+        ),
     );
     if cancel.is_cancelled() {
         return Err(CANCELLED_MSG.to_string());
@@ -1058,6 +1264,8 @@ pub struct QueueItemDto {
     pub is_mine: bool,
     pub status: String,
     pub duration_secs: Option<f64>,
+    pub progress_pct: Option<u8>,
+    pub elapsed_secs: Option<u64>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1114,6 +1322,8 @@ mod tests {
             instrumental_path: None,
             vocal_path: None,
             lyrics: Lyrics::default(),
+            progress_pct: None,
+            prep_started: None,
         }
     }
 

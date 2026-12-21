@@ -525,8 +525,16 @@
 
       var right = el('div', 'queue-right');
       var st = STATUS[item.status] || [item.status || 'รอคิว', 'status-queued'];
-      right.appendChild(el('span', 'status ' + st[1], st[0]));
-      if (item.status === 'downloading' || item.status === 'separating' || item.status === 'fetching') {
+      var stLabel = st[0];
+      var working = item.status === 'downloading' || item.status === 'separating' || item.status === 'fetching';
+      if (item.status === 'downloading' && item.progress_pct !== null && item.progress_pct !== undefined) {
+        stLabel += ' ' + item.progress_pct + '%';
+      }
+      if (working && item.elapsed_secs !== null && item.elapsed_secs !== undefined) {
+        stLabel += ' · ' + fmtTime(item.elapsed_secs);
+      }
+      right.appendChild(el('span', 'status ' + st[1], stLabel));
+      if (working) {
         right.appendChild(el('span', 'spinner'));
       }
       if (item.is_mine) {

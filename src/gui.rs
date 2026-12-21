@@ -911,7 +911,7 @@ fn queue_row(
     is_failed: bool,
     remove_id: &mut Option<String>,
 ) {
-    let (status_text, fg, bg) = status_visual(&item.status);
+    let (status_text, fg, bg) = status_visual(item);
     ui.horizontal(|ui| {
         if !is_failed {
             ui.label(
@@ -954,7 +954,10 @@ fn queue_row(
             }
             if let Some(err) = item.status.error() {
                 let short: String = err.chars().take(60).collect();
-                ui.add(egui::Label::new(RichText::new(short).size(10.5).color(RED)).truncate());
+                ui.add(
+                    egui::Label::new(RichText::new(short).size(10.5).color(RED)).truncate(),
+                )
+                .on_hover_text(err);
             }
         });
     });
@@ -1377,13 +1380,35 @@ fn badge(ui: &mut egui::Ui, text: &str, fg: Color32, bg: Color32) {
         });
 }
 
-fn status_visual(status: &SongStatus) -> (String, Color32, Color32) {
-    match status {
+fn status_visual(item: &GuiQueueItem) -> (String, Color32, Color32) {
+    let elapsed = item
+        .elapsed_secs
+        .map(|s| format!(" · {}", fmt_time(s as f64)))
+        .unwrap_or_default();
+    match item.status {
         SongStatus::Ready => ("พร้อมเล่น".to_string(), ACCENT, alpha(ACCENT, 18)),
         SongStatus::Queued => ("รอคิว".to_string(), MUTED, alpha(MUTED, 16)),
-        SongStatus::Downloading => ("กำลังโหลด".to_string(), ACCENT, alpha(ACCENT, 14)),
-        SongStatus::Separating => ("กำลังแยกเสียงร้อง".to_string(), ACCENT, alpha(ACCENT, 14)),
-        SongStatus::FetchingLyrics => ("กำลังโหลดเนื้อเพลง".to_string(), ACCENT, alpha(ACCENT, 14)),
+        SongStatus::Downloading => {
+            let pct = item
+                .progress_pct
+                .map(|p| format!(" {p}%"))
+                .unwrap_or_default();
+            (
+                format!("กำลังโหลด{pct}{elapsed}"),
+                ACCENT,
+                alpha(ACCENT, 14),
+            )
+        }
+        SongStatus::Separating => (
+            format!("กำลังแยกเสียงร้อง{elapsed}"),
+            ACCENT,
+            alpha(ACCENT, 14),
+        ),
+        SongStatus::FetchingLyrics => (
+            format!("กำลังโหลดเนื้อเพลง{elapsed}"),
+            ACCENT,
+            alpha(ACCENT, 14),
+        ),
         SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED, alpha(RED, 20)),
     }
 }
