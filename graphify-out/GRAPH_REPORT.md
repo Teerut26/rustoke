@@ -1,16 +1,16 @@
 # Graph Report - rustoke  (2026-12-21)
 
 ## Corpus Check
-- 14 files · ~22,659 words
+- 14 files · ~22,694 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 430 nodes · 1107 edges · 33 communities (10 shown, 23 thin omitted)
+- 431 nodes · 1117 edges · 33 communities (10 shown, 23 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5e23abf7`
+- Built from commit: `973c6b9f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -54,11 +54,11 @@
 2. `EngineHandle` - 20 edges
 3. `EngineState` - 19 edges
 4. `SearchResult` - 19 edges
-5. `AudioHost` - 16 edges
-6. `Config` - 16 edges
-7. `install_cloudflared()` - 16 edges
-8. `RustokeApp` - 15 edges
-9. `sidebar()` - 15 edges
+5. `sidebar()` - 17 edges
+6. `AudioHost` - 16 edges
+7. `Config` - 16 edges
+8. `install_cloudflared()` - 16 edges
+9. `RustokeApp` - 15 edges
 10. `stage()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -88,11 +88,11 @@ Nodes (57): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+4
 
 ### Community 2 - "gui.rs"
 Cohesion: 0.11
-Nodes (44): App, Color32, Context, egui, FontFamily, FontId, Frame, HashSet (+36 more)
+Nodes (46): App, Color32, Context, egui, FontFamily, FontId, Frame, HashSet (+38 more)
 
 ### Community 3 - "media.rs"
-Cohesion: 0.12
-Nodes (32): command, Output, Config, Default, check_dependencies(), CmdError, Deps, download_audio() (+24 more)
+Cohesion: 0.13
+Nodes (31): command, Output, Config, Default, check_dependencies(), CmdError, Deps, download_audio() (+23 more)
 
 ### Community 4 - "lyrics.rs"
 Cohesion: 0.12
@@ -129,9 +129,9 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `Shared` connect `Shared` to `audio.rs`, `gui.rs`, `media.rs`, `server.rs`, `installer.rs`?**
   _High betweenness centrality (0.331) - this node is a cross-community bridge._
 - **Why does `EngineHandle` connect `audio.rs` to `Shared`?**
-  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Why does `Config` connect `media.rs` to `Shared`, `config.rs`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
 - **What connects `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `audio.rs` be split into smaller, more focused modules?**
@@ -139,4 +139,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Shared` be split into smaller, more focused modules?**
   _Cohesion score 0.06913367756741251 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.11250873515024458 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11168831168831168 - nodes in this community are weakly interconnected._

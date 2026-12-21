@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "src/gui.rs": {
-    "mtime": 1797869801.369684,
-    "seen": 1797869835.05043,
-    "ast_hash": "58431856c257b13f432b82e7e2fee2d0",
+    "mtime": 1797870217.5805197,
+    "seen": 1797870233.3749828,
+    "ast_hash": "76b6e58f1ecf53234b04127394d001f2",
     "semantic_hash": ""
   },
   "src/lyrics.rs": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "web/index.html": {
-    "mtime": 1797868298.1437602,
-    "seen": 1797868702.296232,
-    "ast_hash": "2db1fcd798e4383fd4b499aacb75ed4a",
+    "mtime": 1797870208.1130962,
+    "seen": 1797870233.375007,
+    "ast_hash": "165698208f36314c05d7cddb89c78cf5",
     "semantic_hash": ""
   },
   "push-tag.sh": {
