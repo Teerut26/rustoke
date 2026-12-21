@@ -26,9 +26,11 @@
 |---|---|---|
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
 | `yt-dlp` + `ffmpeg` | ค้นหา/ดาวน์โหลดเสียง YouTube | ต้องอยู่ใน `PATH` |
-| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี | ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` |
-| `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้) |
+| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี | ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
+| `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
+
+> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบ Demucs หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้งให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Demucs จะถูกติดตั้งใน virtual environment ของแอป (`~/.local/share/rustoke/demucs-venv` บน Linux, `~/Library/Application Support/rustoke/demucs-venv` บน macOS, `%LOCALAPPDATA%\rustoke\demucs-venv` บน Windows) และ cloudflared ไว้ที่โฟลเดอร์ `bin` ใต้โฟลเดอร์ข้อมูลเดียวกัน แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
 
 ### Ubuntu / Debian
 
@@ -126,6 +128,7 @@ cargo build --release
 | `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
 | `RUSTOKE_DEMUCS_MODEL` | `htdemucs` | ชื่อโมเดล Demucs |
 | `RUSTOKE_NO_TUNNEL` | – | `1` = ปิด tunnel เหมือน `--no-tunnel` |
+| `RUSTOKE_DATA_DIR` | ตามระบบปฏิบัติการ | ตำแหน่งโฟลเดอร์ข้อมูลแอป/เครื่องมือที่ติดตั้งอัตโนมัติ |
 | `RUSTOKE_NULL_AUDIO` | – | `1` = ใช้เสียงจำลอง (ไม่ต้องมีอุปกรณ์เสียง) สำหรับทดสอบ/เซิร์ฟเวอร์ |
 
 ---

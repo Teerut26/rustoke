@@ -343,6 +343,7 @@ fn find_file_recursive(dir: &Path, target_name: &str) -> Option<PathBuf> {
 /// `vocals.wav` and `instrumental.wav` at the root of `workdir`.
 pub async fn separate_vocals(
     cfg: &Config,
+    demucs_program: &str,
     input_wav: &Path,
     workdir: &Path,
     cancel: &CancellationToken,
@@ -358,7 +359,7 @@ pub async fn separate_vocals(
         sep_root.to_string_lossy().to_string(),
         input_wav.to_string_lossy().to_string(),
     ];
-    match run_command(&cfg.demucs, &args, Duration::from_secs(3600), cancel).await {
+    match run_command(demucs_program, &args, Duration::from_secs(3600), cancel).await {
         Ok(_) => {}
         Err(other) => return Err(other),
     }
@@ -394,14 +395,18 @@ pub fn wav_duration_secs(path: &Path) -> Option<f64> {
 }
 
 /// Check that external programs exist / respond. Never fails; returns availability flags.
-pub async fn check_dependencies(cfg: &Config) -> Deps {
+pub async fn check_dependencies(
+    cfg: &Config,
+    demucs_program: &str,
+    cloudflared_program: &str,
+) -> Deps {
     let never = CancellationToken::new();
     let yt_args = ["--version".to_string()];
     let dem_args = ["--help".to_string()];
     let cf_args = ["--version".to_string()];
     let yt = run_command(&cfg.yt_dlp, &yt_args, Duration::from_secs(8), &never);
-    let dem = run_command(&cfg.demucs, &dem_args, Duration::from_secs(25), &never);
-    let cf = run_command(&cfg.cloudflared, &cf_args, Duration::from_secs(8), &never);
+    let dem = run_command(demucs_program, &dem_args, Duration::from_secs(45), &never);
+    let cf = run_command(cloudflared_program, &cf_args, Duration::from_secs(8), &never);
     let (yt, dem, cf) = tokio::join!(yt, dem, cf);
 
     let mut deps = Deps {

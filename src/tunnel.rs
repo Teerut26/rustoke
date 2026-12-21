@@ -32,7 +32,8 @@ pub async fn tunnel_loop(shared: Arc<Shared>) {
             None,
         );
 
-        let mut cmd = Command::new(&shared.config.cloudflared);
+        let program = shared.cloudflared_program();
+        let mut cmd = Command::new(&program);
         cmd.args([
             "tunnel",
             "--url",
@@ -50,7 +51,7 @@ pub async fn tunnel_loop(shared: Arc<Shared>) {
                 let msg = if e.kind() == std::io::ErrorKind::NotFound {
                     format!(
                         "ไม่พบโปรแกรม cloudflared ({}). ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED",
-                        shared.config.cloudflared
+                        program
                     )
                 } else {
                     format!("เริ่ม cloudflared ไม่สำเร็จ: {e}")
@@ -64,6 +65,7 @@ pub async fn tunnel_loop(shared: Arc<Shared>) {
                 eprintln!("[tunnel] {msg}");
                 tokio::select! {
                     _ = shared.shutdown.cancelled() => break,
+                    _ = shared.tools_changed.notified() => {}
                     _ = tokio::time::sleep(Duration::from_secs(10)) => {}
                 }
                 continue;

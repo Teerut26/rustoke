@@ -4,6 +4,7 @@ use std::time::Duration;
 mod audio;
 mod config;
 mod gui;
+mod installer;
 mod lyrics;
 mod media;
 mod model;
@@ -69,24 +70,27 @@ fn main() {
     let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
 
     // Tokio runtime + server + tunnel + scheduler run on a dedicated thread so the
-    // egui event loop remains on the main thread.
+    // egui event loop remains on the main thread. Build the runtime early so the
+    // shared state always has a handle for background tasks (e.g. auto-install
+    // triggered from the desktop UI).
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("เริ่ม tokio runtime ไม่สำเร็จ: {e}");
+            exit(1);
+        }
+    };
+    shared.set_runtime_handle(runtime.handle().clone());
+
     let rt_shared = shared.clone();
     let runtime_thread = std::thread::Builder::new()
         .name("rustoke-runtime".to_string())
         .spawn(move || {
-            let rt = match tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-            {
-                Ok(rt) => rt,
-                Err(e) => {
-                    eprintln!("เริ่ม tokio runtime ไม่สำเร็จ: {e}");
-                    let _ = done_tx.send(());
-                    return;
-                }
-            };
-            rt.block_on(async move {
+            runtime.block_on(async move {
                 let listener = match tokio::net::TcpListener::from_std(std_listener) {
                     Ok(l) => l,
                     Err(e) => {

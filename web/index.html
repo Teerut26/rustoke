@@ -187,6 +187,31 @@
     background: rgba(246, 196, 83, 0.1); border: 1px solid rgba(246, 196, 83, 0.28); color: #ffe0a3;
   }
   .banner.error { background: rgba(255, 107, 107, 0.1); border-color: rgba(255, 107, 107, 0.3); color: #ffb3b3; }
+  .install-panel {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(246, 196, 83, 0.22);
+  }
+  .install-head { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #ffe0a3; }
+  .install-head .spinner { border-color: rgba(246, 196, 83, 0.25); border-top-color: var(--yellow); }
+  .install-pct { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .install-bar {
+    height: 6px; margin-top: 8px; border-radius: 999px; overflow: hidden;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .install-bar > div {
+    height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--yellow), var(--pink));
+    transition: width .25s ease;
+  }
+  .install-detail {
+    margin-top: 6px; font-size: 12px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .install-error {
+    margin-top: 6px; font-size: 12px; color: #ffb3b3;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .install-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .btn.mini { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 11px; }
   .foot { text-align: center; color: #6f6a8d; font-size: 12px; margin-top: 18px; }
   /* Modal */
   .modal {
@@ -242,7 +267,23 @@
   </header>
 
   <div id="offlineBanner" class="banner error hidden">🔌 การเชื่อมต่อขาดหาย กำลังลองเชื่อมต่อใหม่...</div>
-  <div id="depBanner" class="banner hidden"></div>
+  <div id="depBanner" class="banner hidden">
+    <div id="depWarn"></div>
+    <div id="installPanel" class="install-panel hidden">
+      <div class="install-head">
+        <span id="installSpinner" class="spinner"></span>
+        <span id="installMsg"></span>
+        <span id="installPct" class="install-pct"></span>
+      </div>
+      <div id="installBarWrap" class="install-bar"><div id="installBar"></div></div>
+      <div id="installDetail" class="install-detail hidden"></div>
+      <div id="installError" class="install-error hidden"></div>
+      <div class="install-actions">
+        <button id="installCancel" class="btn mini ghost" type="button">ยกเลิกการติดตั้ง</button>
+        <button id="installRetry" class="btn mini primary" type="button">ลองติดตั้งอีกครั้ง</button>
+      </div>
+    </div>
+  </div>
 
   <main>
     <section class="card add-card">
@@ -548,6 +589,7 @@
 
   function renderServer(server) {
     var deps = server.deps || {};
+    var install = server.install || { status: 'idle' };
     var msgs = [];
     if (deps.checked) {
       if (deps.yt_dlp === false) {
@@ -556,14 +598,39 @@
       if (deps.demucs === false) {
         msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ Demucs — จะแยกเสียงร้องไม่ได้');
       }
+      var tunnelDisabled = (server.tunnel_status || '').indexOf('ปิด') !== -1;
+      if (deps.cloudflared === false && !tunnelDisabled) {
+        msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ cloudflared — เปิด Cloudflare Quick Tunnel ไม่ได้');
+      }
     }
+    var installing = install.status === 'installing';
+    var failed = install.status === 'failed';
+    var showBanner = msgs.length > 0 || installing || failed;
     var banner = $('depBanner');
-    if (msgs.length) {
-      banner.textContent = '⚠ ' + msgs.join(' · ');
-      banner.classList.remove('hidden');
-    } else {
-      banner.classList.add('hidden');
-    }
+    banner.classList.toggle('hidden', !showBanner);
+    var warn = $('depWarn');
+    warn.textContent = msgs.length ? ('⚠ ' + msgs.join(' · ')) : '';
+    warn.classList.toggle('hidden', msgs.length === 0);
+
+    var panel = $('installPanel');
+    panel.classList.toggle('hidden', !(installing || failed));
+    if (!(installing || failed)) return;
+
+    $('installMsg').textContent = install.message || (installing ? 'กำลังติดตั้งอัตโนมัติ...' : 'ติดตั้งอัตโนมัติไม่สำเร็จ');
+    $('installSpinner').classList.toggle('hidden', !installing);
+    $('installPct').textContent = installing ? (Number(install.progress) || 0) + '%' : '';
+    $('installBarWrap').classList.toggle('hidden', !installing);
+    $('installBar').style.width = installing ? Math.max(0, Math.min(100, Number(install.progress) || 0)) + '%' : '0%';
+    var detail = install.detail || '';
+    $('installDetail').textContent = detail;
+    $('installDetail').classList.toggle('hidden', !installing || !detail);
+    var errText = failed ? (install.error || install.message || '') : '';
+    $('installError').textContent = errText;
+    $('installError').classList.toggle('hidden', !failed || !errText);
+    $('installCancel').classList.toggle('hidden', !installing);
+    $('installCancel').disabled = false;
+    $('installRetry').classList.toggle('hidden', !failed);
+    $('installRetry').disabled = false;
   }
 
   function updateSubmitLabel() {
@@ -758,6 +825,32 @@
       ev.preventDefault();
       saveName();
     }
+  });
+
+  $('installRetry').addEventListener('click', function () {
+    var btn = $('installRetry');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    post('/install/retry', {}).then(function () {
+      toast('เริ่มติดตั้งอีกครั้ง');
+      return refreshState();
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast(e.message, 'error');
+    });
+  });
+
+  $('installCancel').addEventListener('click', function () {
+    var btn = $('installCancel');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    post('/install/cancel', {}).then(function () {
+      toast('กำลังยกเลิกการติดตั้ง...');
+      return refreshState();
+    }).catch(function (e) {
+      btn.disabled = false;
+      toast(e.message, 'error');
+    });
   });
 
   document.addEventListener('visibilitychange', function () {

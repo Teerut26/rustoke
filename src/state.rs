@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::audio::EngineHandle;
 use crate::config::{Config, MAX_SONG_DURATION_SECS};
+use crate::installer::{self, InstallDto, InstallState};
 use crate::lyrics;
 use crate::media::{self, Deps};
 use crate::model::{Lyrics, SearchResult, Song, SongStatus};
@@ -73,7 +74,10 @@ pub struct Shared {
     pub http: reqwest::Client,
     pub notify: Notify,
     pub deps: Mutex<Deps>,
+    pub install: Mutex<InstallState>,
     pub tunnel: Mutex<TunnelState>,
+    pub tools_changed: Notify,
+    pub runtime: std::sync::OnceLock<tokio::runtime::Handle>,
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
     pub download_sem: Semaphore,
     pub demucs_sem: Semaphore,
@@ -110,7 +114,10 @@ impl Shared {
             http,
             notify: Notify::new(),
             deps: Mutex::new(Deps::default()),
+            install: Mutex::new(InstallState::default()),
             tunnel: Mutex::new(tunnel),
+            tools_changed: Notify::new(),
+            runtime: std::sync::OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
             // Demucs is the CPU-heavy stage; one at a time. Downloads can overlap.
             download_sem: Semaphore::new(2),
@@ -123,6 +130,38 @@ impl Shared {
 
     pub fn tunnel_target(&self) -> String {
         format!("http://127.0.0.1:{}", self.config.port)
+    }
+
+    pub fn set_runtime_handle(&self, handle: tokio::runtime::Handle) {
+        let _ = self.runtime.set(handle);
+    }
+
+    /// Spawn a background task even when called from the desktop UI thread.
+    pub fn spawn_bg<F>(&self, fut: F)
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        if let Some(handle) = self.runtime.get() {
+            handle.spawn(fut);
+        } else {
+            tokio::spawn(fut);
+        }
+    }
+
+    pub fn demucs_program(&self) -> String {
+        installer::resolve_demucs(&self.config.demucs)
+    }
+
+    pub fn cloudflared_program(&self) -> String {
+        installer::resolve_cloudflared(&self.config.cloudflared)
+    }
+
+    pub fn start_install(self: &Arc<Self>) -> Result<(), String> {
+        installer::start(self.clone())
+    }
+
+    pub fn cancel_install(&self) {
+        installer::cancel(self);
     }
 
     /// Cancel everything and stop playback. Safe to call multiple times.
@@ -493,6 +532,7 @@ impl Shared {
             })
             .collect();
         let deps = self.deps.lock().unwrap().clone();
+        let install = self.install.lock().unwrap().to_dto();
         let tunnel = self.tunnel.lock().unwrap().clone();
         StateDto {
             now_playing,
@@ -514,6 +554,7 @@ impl Shared {
                     demucs: deps.demucs,
                     cloudflared: deps.cloudflared,
                 },
+                install,
             },
         }
     }
@@ -721,7 +762,7 @@ async fn run_pipeline(
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.demucs_sem.acquire() => p.map_err(|_| "ระบบแยกเสียงหยุดทำงาน".to_string())?,
         };
-        let res = media::separate_vocals(cfg, &wav, &info.workdir, cancel)
+        let res = media::separate_vocals(cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
             .await
             .map_err(|e| e.message("Demucs"));
         drop(permit);
@@ -753,8 +794,27 @@ async fn run_pipeline(
     })
 }
 
+pub async fn refresh_dependencies(shared: &Arc<Shared>) {
+    let deps = media::check_dependencies(
+        &shared.config,
+        &shared.demucs_program(),
+        &shared.cloudflared_program(),
+    )
+    .await;
+    if shared.shutdown.is_cancelled() {
+        return;
+    }
+    *shared.deps.lock().unwrap() = deps;
+    shared.tools_changed.notify_one();
+}
+
 pub async fn dependency_check_task(shared: Arc<Shared>) {
-    let deps = media::check_dependencies(&shared.config).await;
+    let deps = media::check_dependencies(
+        &shared.config,
+        &shared.demucs_program(),
+        &shared.cloudflared_program(),
+    )
+    .await;
     if shared.shutdown.is_cancelled() {
         return;
     }
@@ -766,6 +826,15 @@ pub async fn dependency_check_task(shared: Arc<Shared>) {
         let mut t = shared.tunnel.lock().unwrap();
         t.status = "ไม่พบ cloudflared — ใช้ LAN/localhost แทน".to_string();
         t.error = Some("ไม่พบโปรแกรม cloudflared ใน PATH (ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED)".to_string());
+    }
+
+    // Auto-install missing Demucs / cloudflared (cloudflared only when the tunnel is enabled).
+    let need_demucs = !deps.demucs;
+    let need_cloudflared = !deps.cloudflared && !shared.config.no_tunnel;
+    if need_demucs || need_cloudflared {
+        if let Err(e) = installer::start(shared.clone()) {
+            eprintln!("[install] เริ่มติดตั้งอัตโนมัติไม่ได้: {e}");
+        }
     }
 }
 
@@ -857,6 +926,7 @@ pub struct ServerDto {
     pub local_url: String,
     pub queue_limit: usize,
     pub deps: DepsDto,
+    pub install: InstallDto,
 }
 
 #[derive(Serialize, Clone, Debug)]

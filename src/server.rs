@@ -17,6 +17,8 @@ pub fn router(shared: Arc<Shared>) -> Router {
         .route("/api/search", post(api_search))
         .route("/api/queue", post(api_queue))
         .route("/api/remove", post(api_remove))
+        .route("/api/install/retry", post(api_install_retry))
+        .route("/api/install/cancel", post(api_install_cancel))
         .with_state(shared)
 }
 
@@ -136,4 +138,14 @@ async fn api_remove(
         Ok(()) => Ok(Json(OkResp { ok: true })),
         Err(msg) => Err(bad_request(msg)),
     }
+}
+
+async fn api_install_retry(State(shared): State<Arc<Shared>>) -> Result<Json<OkResp>, ApiError> {
+    shared.start_install().map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+async fn api_install_cancel(State(shared): State<Arc<Shared>>) -> Json<OkResp> {
+    shared.cancel_install();
+    Json(OkResp { ok: true })
 }

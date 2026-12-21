@@ -532,7 +532,7 @@ fn stage(
                     },
                 );
             } else {
-                idle_view(ui, dto, queue, engine);
+                idle_view(ui, shared, dto, queue, engine);
             }
         },
     );
@@ -541,7 +541,13 @@ fn stage(
     controls(ui, shared, engine, current.is_some(), queue);
 }
 
-fn idle_view(ui: &mut egui::Ui, dto: &StateDto, queue: &[GuiQueueItem], engine: &EngineSnapshot) {
+fn idle_view(
+    ui: &mut egui::Ui,
+    shared: &Arc<Shared>,
+    dto: &StateDto,
+    queue: &[GuiQueueItem],
+    engine: &EngineSnapshot,
+) {
     ui.add_space(46.0);
     ui.label(RichText::new("🎤").font(bold(54.0)).color(PINK));
     ui.add_space(4.0);
@@ -628,6 +634,78 @@ fn idle_view(ui: &mut egui::Ui, dto: &StateDto, queue: &[GuiQueueItem], engine: 
                             egui::Label::new(RichText::new(format!("⚠ {m}")).size(12.5).color(YELLOW))
                                 .wrap(),
                         );
+                    }
+                });
+        }
+
+        // Auto-install progress / retry panel.
+        let install = &dto.server.install;
+        if install.status == "installing" {
+            ui.add_space(10.0);
+            egui::Frame::new()
+                .fill(alpha(CYAN, 14))
+                .corner_radius(egui::CornerRadius::same(12))
+                .inner_margin(Margin::same(12))
+                .stroke(Stroke::new(1.0, alpha(CYAN, 60)))
+                .show(ui, |ui| {
+                    ui.set_max_width(520.0);
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(16.0));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(&install.message).size(12.5).color(CYAN),
+                            )
+                            .wrap(),
+                        );
+                    });
+                    ui.add_space(6.0);
+                    ui.add(
+                        egui::ProgressBar::new(install.progress as f32 / 100.0)
+                            .desired_width(480.0),
+                    );
+                    if let Some(detail) = install.detail.as_deref().filter(|d| !d.is_empty()) {
+                        ui.add_space(4.0);
+                        ui.add(
+                            egui::Label::new(RichText::new(detail).size(11.0).color(MUTED))
+                                .truncate(),
+                        );
+                    }
+                    ui.add_space(6.0);
+                    let cancel_btn =
+                        egui::Button::new(RichText::new("ยกเลิกการติดตั้ง").size(12.0).color(TEXT));
+                    if ui.add(cancel_btn).clicked() {
+                        shared.cancel_install();
+                    }
+                });
+        } else if install.status == "failed" {
+            ui.add_space(10.0);
+            egui::Frame::new()
+                .fill(alpha(RED, 14))
+                .corner_radius(egui::CornerRadius::same(12))
+                .inner_margin(Margin::same(12))
+                .stroke(Stroke::new(1.0, alpha(RED, 60)))
+                .show(ui, |ui| {
+                    ui.set_max_width(520.0);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!("⚠ {}", install.message)).size(12.5).color(RED),
+                        )
+                        .wrap(),
+                    );
+                    if let Some(err) = install.error.as_deref().filter(|e| !e.is_empty()) {
+                        ui.add_space(4.0);
+                        ui.add(
+                            egui::Label::new(RichText::new(err).size(11.5).color(MUTED)).wrap(),
+                        );
+                    }
+                    ui.add_space(6.0);
+                    let retry_btn = egui::Button::new(
+                        RichText::new("ลองติดตั้งอีกครั้ง").size(12.0).color(WHITE),
+                    )
+                    .fill(PINK)
+                    .stroke(Stroke::NONE);
+                    if ui.add(retry_btn).clicked() {
+                        let _ = shared.start_install();
                     }
                 });
         }

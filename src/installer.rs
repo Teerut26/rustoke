@@ -1,0 +1,949 @@
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::process::Command;
+use tokio_util::sync::CancellationToken;
+
+use crate::state::Shared;
+
+pub const DEMUCS_DEFAULT: &str = "demucs";
+pub const CLOUDFLARED_DEFAULT: &str = "cloudflared";
+
+const PYTHON_MIN_MINOR: u32 = 9;
+const PYTHON_PREFERRED_MAX_MINOR: u32 = 13;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tool {
+    Demucs,
+    Cloudflared,
+}
+
+impl Tool {
+    fn key(self) -> &'static str {
+        match self {
+            Tool::Demucs => "demucs",
+            Tool::Cloudflared => "cloudflared",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Tool::Demucs => "Demucs",
+            Tool::Cloudflared => "cloudflared",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct InstallState {
+    pub status: String,
+    pub tool: Option<String>,
+    pub message: String,
+    pub detail: Option<String>,
+    pub progress: u8,
+    pub error: Option<String>,
+    pub cancel: Option<CancellationToken>,
+}
+
+impl Default for InstallState {
+    fn default() -> Self {
+        Self {
+            status: "idle".to_string(),
+            tool: None,
+            message: String::new(),
+            detail: None,
+            progress: 0,
+            error: None,
+            cancel: None,
+        }
+    }
+}
+
+impl InstallState {
+    pub fn to_dto(&self) -> InstallDto {
+        InstallDto {
+            status: self.status.clone(),
+            tool: self.tool.clone(),
+            message: self.message.clone(),
+            detail: self.detail.clone(),
+            progress: self.progress,
+            error: self.error.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct InstallDto {
+    pub status: String,
+    pub tool: Option<String>,
+    pub message: String,
+    pub detail: Option<String>,
+    pub progress: u8,
+    pub error: Option<String>,
+}
+
+#[derive(Debug)]
+enum InstallError {
+    Cancelled,
+    Failed(String),
+}
+
+// ---------------------------------------------------------------------
+// Locations + resolved tool paths
+// ---------------------------------------------------------------------
+
+pub fn app_data_dir() -> PathBuf {
+    if let Ok(v) = std::env::var("RUSTOKE_DATA_DIR") {
+        if !v.trim().is_empty() {
+            return PathBuf::from(v);
+        }
+    }
+    let os = std::env::consts::OS;
+    if os == "macos" {
+        if let Ok(home) = std::env::var("HOME") {
+            if !home.trim().is_empty() {
+                return PathBuf::from(home).join("Library/Application Support/rustoke");
+            }
+        }
+    } else if os == "windows" {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            if !local.trim().is_empty() {
+                return PathBuf::from(local).join("rustoke");
+            }
+        }
+    }
+    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+        if !xdg.trim().is_empty() {
+            return PathBuf::from(xdg).join("rustoke");
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.trim().is_empty() {
+            return PathBuf::from(home).join(".local").join("share").join("rustoke");
+        }
+    }
+    std::env::temp_dir().join("rustoke-data")
+}
+
+fn demucs_venv_dir() -> PathBuf {
+    app_data_dir().join("demucs-venv")
+}
+
+pub fn managed_demucs_path() -> PathBuf {
+    let venv = demucs_venv_dir();
+    if cfg!(windows) {
+        venv.join("Scripts").join("demucs.exe")
+    } else {
+        venv.join("bin").join("demucs")
+    }
+}
+
+pub fn managed_cloudflared_path() -> PathBuf {
+    app_data_dir()
+        .join("bin")
+        .join(if cfg!(windows) { "cloudflared.exe" } else { "cloudflared" })
+}
+
+fn program_available(program: &str) -> bool {
+    let p = Path::new(program);
+    if p.components().count() > 1 || p.is_absolute() {
+        return p.is_file();
+    }
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&paths) {
+        let candidate = dir.join(program);
+        if candidate.is_file() {
+            return true;
+        }
+        if cfg!(windows) && dir.join(format!("{program}.exe")).is_file() {
+            return true;
+        }
+    }
+    false
+}
+
+fn resolve_tool(configured: &str, default_name: &str, managed: &Path) -> String {
+    if configured != default_name && program_available(configured) {
+        return configured.to_string();
+    }
+    if managed.is_file() {
+        return managed.to_string_lossy().into_owned();
+    }
+    configured.to_string()
+}
+
+pub fn resolve_demucs(configured: &str) -> String {
+    resolve_tool(configured, DEMUCS_DEFAULT, &managed_demucs_path())
+}
+
+pub fn resolve_cloudflared(configured: &str) -> String {
+    resolve_tool(configured, CLOUDFLARED_DEFAULT, &managed_cloudflared_path())
+}
+
+// ---------------------------------------------------------------------
+// Control API (used by dependency check, web API and GUI)
+// ---------------------------------------------------------------------
+
+pub fn start(shared: Arc<Shared>) -> Result<(), String> {
+    let token = {
+        let mut st = shared.install.lock().unwrap();
+        if st.status == "installing" {
+            return Err("กำลังติดตั้งอัตโนมัติอยู่แล้ว".to_string());
+        }
+        let token = CancellationToken::new();
+        *st = InstallState {
+            status: "installing".to_string(),
+            tool: None,
+            message: "กำลังเตรียมการติดตั้ง...".to_string(),
+            detail: None,
+            progress: 1,
+            error: None,
+            cancel: Some(token.clone()),
+        };
+        token
+    };
+    shared.spawn_bg(run_install(shared.clone(), token));
+    Ok(())
+}
+
+pub fn cancel(shared: &Shared) {
+    let token = {
+        let mut st = shared.install.lock().unwrap();
+        if st.status != "installing" {
+            return;
+        }
+        st.message = "กำลังยกเลิกการติดตั้ง...".to_string();
+        st.cancel.clone()
+    };
+    if let Some(t) = token {
+        t.cancel();
+    }
+}
+
+fn set_progress(shared: &Shared, tool: Tool, message: &str, progress: u8) {
+    let mut st = shared.install.lock().unwrap();
+    if st.status != "installing" {
+        return;
+    }
+    st.tool = Some(tool.key().to_string());
+    st.message = message.to_string();
+    st.detail = None;
+    st.progress = progress.min(100);
+    st.error = None;
+}
+
+fn set_detail(shared: &Shared, line: &str) {
+    let mut st = shared.install.lock().unwrap();
+    if st.status != "installing" {
+        return;
+    }
+    let clean: String = line.chars().take(180).collect();
+    if !clean.is_empty() {
+        st.detail = Some(clean);
+    }
+}
+
+fn finish_success(shared: &Shared, message: &str) {
+    let mut st = shared.install.lock().unwrap();
+    st.status = "success".to_string();
+    st.message = message.to_string();
+    st.detail = None;
+    st.progress = 100;
+    st.error = None;
+    st.cancel = None;
+    st.tool = None;
+}
+
+fn finish_failed(shared: &Shared, error: &str) {
+    let mut st = shared.install.lock().unwrap();
+    st.status = "failed".to_string();
+    st.message = "ติดตั้งอัตโนมัติไม่สำเร็จ".to_string();
+    st.detail = None;
+    st.error = Some(error.to_string());
+    st.cancel = None;
+}
+
+// ---------------------------------------------------------------------
+// Install orchestrator
+// ---------------------------------------------------------------------
+
+async fn run_install(shared: Arc<Shared>, cancel: CancellationToken) {
+    if cancel.is_cancelled() {
+        finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว");
+        return;
+    }
+
+    let deps = shared.deps.lock().unwrap().clone();
+    let mut tools = Vec::new();
+    if !deps.cloudflared && !shared.config.no_tunnel {
+        tools.push(Tool::Cloudflared);
+    }
+    if !deps.demucs {
+        tools.push(Tool::Demucs);
+    }
+    if tools.is_empty() {
+        finish_success(&shared, "ทุกอย่างพร้อมใช้งานแล้ว");
+        return;
+    }
+
+    let mut failures: Vec<String> = Vec::new();
+    for tool in tools {
+        if cancel.is_cancelled() {
+            finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว");
+            return;
+        }
+        let result = match tool {
+            Tool::Cloudflared => install_cloudflared(&shared, &cancel).await,
+            Tool::Demucs => install_demucs(&shared, &cancel).await,
+        };
+        match result {
+            Ok(()) => {
+                eprintln!("[install] {} ติดตั้งเรียบร้อย", tool.label());
+                crate::state::refresh_dependencies(&shared).await;
+            }
+            Err(InstallError::Cancelled) => {
+                finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว — กดลองใหม่ได้");
+                return;
+            }
+            Err(InstallError::Failed(msg)) => {
+                eprintln!("[install] {} ล้มเหลว: {msg}", tool.label());
+                failures.push(format!("{}: {}", tool.label(), msg));
+            }
+        }
+    }
+
+    if cancel.is_cancelled() {
+        finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว — กดลองใหม่ได้");
+        return;
+    }
+
+    crate::state::refresh_dependencies(&shared).await;
+    let deps = shared.deps.lock().unwrap().clone();
+    let mut still_missing = Vec::new();
+    if !deps.demucs {
+        still_missing.push("Demucs");
+    }
+    if !deps.cloudflared && !shared.config.no_tunnel {
+        still_missing.push("cloudflared");
+    }
+
+    if failures.is_empty() && still_missing.is_empty() {
+        finish_success(&shared, "ติดตั้งสำเร็จ — พร้อมใช้งานได้ทันที");
+        eprintln!("[install] พร้อมใช้งานแล้ว");
+    } else {
+        let mut parts = failures;
+        if !still_missing.is_empty() {
+            parts.push(format!("ตรวจไม่พบ {} หลังติดตั้ง", still_missing.join(", ")));
+        }
+        finish_failed(&shared, &parts.join("\n"));
+        eprintln!("[install] {}", parts.join(" | "));
+    }
+}
+
+// ---------------------------------------------------------------------
+// cloudflared
+// ---------------------------------------------------------------------
+
+fn cloudflared_asset() -> Result<&'static str, InstallError> {
+    let os = std::env::consts::OS;
+    let arch = std::env::consts::ARCH;
+    match (os, arch) {
+        ("macos", "aarch64") => Ok("cloudflared-darwin-arm64.tgz"),
+        ("macos", "x86_64") => Ok("cloudflared-darwin-amd64.tgz"),
+        ("linux", "x86_64") => Ok("cloudflared-linux-amd64"),
+        ("linux", "aarch64") => Ok("cloudflared-linux-arm64"),
+        ("windows", "x86_64") => Ok("cloudflared-windows-amd64.exe"),
+        _ => Err(InstallError::Failed(format!(
+            "ยังไม่รองรับการติดตั้ง cloudflared อัตโนมัติบน {os}/{arch} — กรุณาติดตั้งเองจาก cloudflare.com/docs/cloudflared"
+        ))),
+    }
+}
+
+async fn install_cloudflared(
+    shared: &Arc<Shared>,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let asset = cloudflared_asset()?;
+    set_progress(shared, Tool::Cloudflared, "กำลังดาวน์โหลด cloudflared...", 15);
+    let url = format!(
+        "https://github.com/cloudflare/cloudflared/releases/latest/download/{asset}"
+    );
+    let resp = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = shared.http.get(&url).send() => res.map_err(|e| InstallError::Failed(format!("ดาวน์โหลด cloudflared ไม่สำเร็จ: {e}")))?,
+    };
+    let resp = resp
+        .error_for_status()
+        .map_err(|e| InstallError::Failed(format!("ดาวน์โหลด cloudflared ไม่สำเร็จ: {e}")))?;
+    let bytes = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = resp.bytes() => res.map_err(|e| InstallError::Failed(format!("อ่านไฟล์ cloudflared ไม่สำเร็จ: {e}")))?,
+    };
+    if cancel.is_cancelled() {
+        return Err(InstallError::Cancelled);
+    }
+
+    set_progress(shared, Tool::Cloudflared, "กำลังเตรียมไฟล์ cloudflared...", 70);
+    let target = managed_cloudflared_path();
+    let temp_dir = app_data_dir()
+        .join("tmp")
+        .join(format!("cloudflared-{}", uuid::Uuid::new_v4()));
+
+    let staging_result: Result<(), InstallError> = async {
+        if asset.ends_with(".tgz") {
+            tokio::fs::create_dir_all(&temp_dir)
+                .await
+                .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}")))?;
+            let archive = temp_dir.join("cloudflared.tgz");
+            tokio::fs::write(&archive, &bytes)
+                .await
+                .map_err(|e| InstallError::Failed(format!("บันทึกไฟล์ cloudflared ไม่สำเร็จ: {e}")))?;
+            extract_tgz(&archive, &temp_dir, cancel).await?;
+            let wanted = if cfg!(windows) { "cloudflared.exe" } else { "cloudflared" };
+            let extracted = find_file_named(&temp_dir, wanted).ok_or_else(|| {
+                InstallError::Failed("ไม่พบไฟล์ cloudflared ในแพ็กเกจที่ดาวน์โหลด".to_string())
+            })?;
+            place_binary(&extracted, &target).await?;
+        } else {
+            if let Some(dir) = target.parent() {
+                tokio::fs::create_dir_all(dir)
+                    .await
+                    .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์สำหรับ cloudflared ไม่สำเร็จ: {e}")))?;
+            }
+            let staged = target.with_file_name(format!(
+                ".cloudflared-download-{}",
+                uuid::Uuid::new_v4()
+            ));
+            tokio::fs::write(&staged, &bytes)
+                .await
+                .map_err(|e| InstallError::Failed(format!("บันทึกไฟล์ cloudflared ไม่สำเร็จ: {e}")))?;
+            set_executable(&staged)?;
+            if target.exists() {
+                let _ = tokio::fs::remove_file(&target).await;
+            }
+            tokio::fs::rename(&staged, &target)
+                .await
+                .map_err(|e| InstallError::Failed(format!("วางไฟล์ cloudflared ไม่สำเร็จ: {e}")))?;
+        }
+        Ok(())
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&temp_dir).await;
+    staging_result?;
+
+    set_progress(shared, Tool::Cloudflared, "กำลังตรวจสอบ cloudflared...", 90);
+    run_check(&target, &["--version"], Duration::from_secs(20), cancel).await
+}
+
+async fn extract_tgz(
+    archive: &Path,
+    dest: &Path,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let mut cmd = Command::new("tar");
+    cmd.arg("-xzf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let res = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = tokio::time::timeout(Duration::from_secs(60), cmd.output()) => res,
+    };
+    let out = match res {
+        Err(_) => return Err(InstallError::Failed("แตกไฟล์ cloudflared ใช้เวลานานเกินไป".to_string())),
+        Ok(Err(e)) => return Err(InstallError::Failed(format!("แตกไฟล์ cloudflared ไม่สำเร็จ: {e}"))),
+        Ok(Ok(out)) => out,
+    };
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(InstallError::Failed(format!(
+            "แตกไฟล์ cloudflared ไม่สำเร็จ: {}",
+            tail_output(&out.stderr, &out.stdout)
+        )))
+    }
+}
+
+fn find_file_named(dir: &Path, name: &str) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?.flatten().collect::<Vec<_>>();
+    for e in &entries {
+        let p = e.path();
+        if p.is_file() && p.file_name().and_then(|n| n.to_str()) == Some(name) {
+            return Some(p);
+        }
+    }
+    for e in entries {
+        let p = e.path();
+        if p.is_dir() {
+            if let Some(found) = find_file_named(&p, name) {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn set_executable(path: &Path) -> Result<(), InstallError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = std::fs::metadata(path)
+            .map_err(|e| InstallError::Failed(format!("อ่านสิทธิ์ไฟล์ไม่สำเร็จ: {e}")))?
+            .permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(path, perms)
+            .map_err(|e| InstallError::Failed(format!("ตั้งสิทธิ์ไฟล์ไม่สำเร็จ: {e}")))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+async fn place_binary(src: &Path, target: &Path) -> Result<(), InstallError> {
+    if let Some(dir) = target.parent() {
+        tokio::fs::create_dir_all(dir)
+            .await
+            .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์สำหรับติดตั้งไม่สำเร็จ: {e}")))?;
+    }
+    let staged = target.with_file_name(format!(
+        ".{}-download-{}",
+        target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("tool"),
+        uuid::Uuid::new_v4()
+    ));
+    tokio::fs::copy(src, &staged)
+        .await
+        .map_err(|e| InstallError::Failed(format!("คัดลอกไฟล์ไม่สำเร็จ: {e}")))?;
+    set_executable(&staged)?;
+    if target.exists() {
+        let _ = tokio::fs::remove_file(target).await;
+    }
+    tokio::fs::rename(&staged, target)
+        .await
+        .map_err(|e| InstallError::Failed(format!("วางไฟล์ไม่สำเร็จ: {e}")))?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------
+// Demucs
+// ---------------------------------------------------------------------
+
+struct PythonCmd {
+    program: String,
+    pre_args: Vec<String>,
+}
+
+impl PythonCmd {
+    fn with_args(&self, args: &[&str]) -> Vec<String> {
+        let mut out = self.pre_args.clone();
+        out.extend(args.iter().map(|s| s.to_string()));
+        out
+    }
+}
+
+fn python_candidates() -> Vec<PythonCmd> {
+    if cfg!(windows) {
+        vec![
+            PythonCmd { program: "py".into(), pre_args: vec!["-3".into()] },
+            PythonCmd { program: "python".into(), pre_args: vec![] },
+            PythonCmd { program: "python3".into(), pre_args: vec![] },
+        ]
+    } else {
+        vec![
+            PythonCmd { program: "python3".into(), pre_args: vec![] },
+            PythonCmd { program: "python".into(), pre_args: vec![] },
+            PythonCmd { program: "python3.13".into(), pre_args: vec![] },
+            PythonCmd { program: "python3.12".into(), pre_args: vec![] },
+            PythonCmd { program: "python3.11".into(), pre_args: vec![] },
+            PythonCmd { program: "python3.10".into(), pre_args: vec![] },
+            PythonCmd { program: "python3.9".into(), pre_args: vec![] },
+        ]
+    }
+}
+
+async fn find_python(cancel: &CancellationToken) -> Result<PythonCmd, InstallError> {
+    let mut fallback: Option<PythonCmd> = None;
+    for cand in python_candidates() {
+        let ver = probe_python(&cand, cancel).await?;
+        let Some((major, minor)) = ver else { continue };
+        if major == 3 && minor >= PYTHON_MIN_MINOR {
+            let preferred = minor <= PYTHON_PREFERRED_MAX_MINOR;
+            if preferred {
+                return Ok(cand);
+            }
+            if fallback.is_none() {
+                fallback = Some(cand);
+            }
+        }
+    }
+    fallback.ok_or_else(|| {
+        InstallError::Failed(
+            "ไม่พบ Python 3.9 ขึ้นไปในเครื่อง — กรุณาติดตั้ง Python 3.9–3.13 แล้วกดลองอีกครั้ง"
+                .to_string(),
+        )
+    })
+}
+
+async fn probe_python(
+    cand: &PythonCmd,
+    cancel: &CancellationToken,
+) -> Result<Option<(u32, u32)>, InstallError> {
+    let args = cand.with_args(&[
+        "-c",
+        "import sys; print('%d.%d' % sys.version_info[:2])",
+    ]);
+    let mut cmd = Command::new(&cand.program);
+    cmd.args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let res = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = tokio::time::timeout(Duration::from_secs(8), cmd.output()) => res,
+    };
+    let Ok(Ok(out)) = res else { return Ok(None) };
+    if !out.status.success() {
+        return Ok(None);
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().next().unwrap_or("").trim();
+    let mut parts = line.split('.');
+    let major: u32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let minor: u32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    if major == 0 {
+        Ok(None)
+    } else {
+        Ok(Some((major, minor)))
+    }
+}
+
+async fn install_demucs(
+    shared: &Arc<Shared>,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    set_progress(shared, Tool::Demucs, "กำลังค้นหา Python สำหรับติดตั้ง Demucs...", 4);
+    let python = find_python(cancel).await?;
+    let venv = demucs_venv_dir();
+    if let Some(parent) = venv.parent() {
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์ข้อมูลแอปไม่สำเร็จ: {e}")))?;
+    }
+
+    set_progress(
+        shared,
+        Tool::Demucs,
+        "กำลังสร้างสภาพแวดล้อม Python สำหรับ Demucs...",
+        10,
+    );
+    run_streaming(
+        shared,
+        &python.program,
+        &python.with_args(&["-m", "venv", &venv.to_string_lossy()]),
+        Duration::from_secs(300),
+        cancel,
+    )
+    .await?;
+
+    let venv_python = if cfg!(windows) {
+        venv.join("Scripts").join("python.exe")
+    } else {
+        venv.join("bin").join("python")
+    };
+    if !venv_python.is_file() {
+        return Err(InstallError::Failed(format!(
+            "สร้าง virtual environment ไม่สำเร็จ (ไม่พบ {})",
+            venv_python.display()
+        )));
+    }
+    let venv_python_str = venv_python.to_string_lossy().into_owned();
+
+    set_progress(shared, Tool::Demucs, "กำลังอัปเดต pip...", 15);
+    let pip_upgrade = run_streaming(
+        shared,
+        &venv_python_str,
+        &[
+            "-m".to_string(),
+            "pip".to_string(),
+            "install".to_string(),
+            "--upgrade".to_string(),
+            "--disable-pip-version-check".to_string(),
+            "pip".to_string(),
+        ],
+        Duration::from_secs(300),
+        cancel,
+    )
+    .await;
+    match pip_upgrade {
+        Err(InstallError::Cancelled) => return Err(InstallError::Cancelled),
+        _ => {}
+    }
+
+    set_progress(
+        shared,
+        Tool::Demucs,
+        "กำลังติดตั้ง PyTorch (CPU) — ดาวน์โหลดครั้งแรกอาจใช้เวลาสักครู่...",
+        25,
+    );
+    run_streaming(
+        shared,
+        &venv_python_str,
+        &[
+            "-m".to_string(),
+            "pip".to_string(),
+            "install".to_string(),
+            "--upgrade".to_string(),
+            "--disable-pip-version-check".to_string(),
+            "torch".to_string(),
+            "--index-url".to_string(),
+            "https://download.pytorch.org/whl/cpu".to_string(),
+        ],
+        Duration::from_secs(30 * 60),
+        cancel,
+    )
+    .await?;
+
+    set_progress(shared, Tool::Demucs, "กำลังติดตั้ง Demucs และ numpy...", 80);
+    run_streaming(
+        shared,
+        &venv_python_str,
+        &[
+            "-m".to_string(),
+            "pip".to_string(),
+            "install".to_string(),
+            "--upgrade".to_string(),
+            "--disable-pip-version-check".to_string(),
+            "demucs".to_string(),
+            "numpy".to_string(),
+        ],
+        Duration::from_secs(20 * 60),
+        cancel,
+    )
+    .await?;
+
+    set_progress(shared, Tool::Demucs, "กำลังตรวจสอบ Demucs...", 94);
+    let demucs = managed_demucs_path();
+    if !demucs.is_file() {
+        return Err(InstallError::Failed(format!(
+            "ติดตั้งแล้วแต่ไม่พบคำสั่ง demucs ({})",
+            demucs.display()
+        )));
+    }
+    run_check(&demucs, &["--help"], Duration::from_secs(90), cancel).await?;
+    set_progress(shared, Tool::Demucs, "Demucs พร้อมใช้งาน", 99);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------
+// Process helpers
+// ---------------------------------------------------------------------
+
+fn clean_line(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if matches!(chars.peek(), Some('[')) {
+                chars.next();
+                while let Some(&nc) = chars.peek() {
+                    chars.next();
+                    if ('@'..='~').contains(&nc) {
+                        break;
+                    }
+                }
+            }
+        } else if c == '\r' || c == '\n' {
+            // Drop line breaks inside streamed progress output.
+        } else {
+            out.push(c);
+        }
+    }
+    out.trim().chars().take(240).collect()
+}
+
+fn tail_output(stderr: &[u8], stdout: &[u8]) -> String {
+    let text = if stderr.is_empty() {
+        String::from_utf8_lossy(stdout)
+    } else {
+        String::from_utf8_lossy(stderr)
+    };
+    let lines: Vec<String> = text
+        .lines()
+        .map(clean_line)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let start = lines.len().saturating_sub(4);
+    let joined = lines[start..].join(" | ");
+    joined.chars().take(420).collect()
+}
+
+fn spawn_reader<R: AsyncRead + Unpin + Send + 'static>(
+    reader: R,
+    tx: tokio::sync::mpsc::UnboundedSender<String>,
+) {
+    tokio::spawn(async move {
+        let mut lines = BufReader::new(reader).lines();
+        loop {
+            match lines.next_line().await {
+                Ok(Some(line)) => {
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+    });
+}
+
+async fn run_streaming(
+    shared: &Arc<Shared>,
+    program: &str,
+    args: &[String],
+    timeout: Duration,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = cmd.spawn().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            InstallError::Failed(format!("ไม่พบคำสั่ง {program}"))
+        } else {
+            InstallError::Failed(format!("เริ่ม {program} ไม่สำเร็จ: {e}"))
+        }
+    })?;
+
+    let some_stdout = child.stdout.take();
+    let some_stderr = child.stderr.take();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let mut readers = 0usize;
+    if let Some(stdout) = some_stdout {
+        spawn_reader(stdout, tx.clone());
+        readers += 1;
+    }
+    if let Some(stderr) = some_stderr {
+        spawn_reader(stderr, tx.clone());
+        readers += 1;
+    }
+    drop(tx);
+
+    let recent: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
+    let pump_shared = shared.clone();
+    let pump_recent = recent.clone();
+    let pump = tokio::spawn(async move {
+        while let Some(line) = rx.recv().await {
+            let clean = clean_line(&line);
+            if clean.is_empty() {
+                continue;
+            }
+            set_detail(&pump_shared, &clean);
+            let mut guard = pump_recent.lock().unwrap();
+            guard.push_back(clean);
+            while guard.len() > 6 {
+                guard.pop_front();
+            }
+        }
+    });
+
+    let deadline = tokio::time::Instant::now() + timeout;
+    let status = tokio::select! {
+        _ = cancel.cancelled() => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            return Err(InstallError::Cancelled);
+        }
+        res = tokio::time::timeout_at(deadline, child.wait()) => {
+            match res {
+                Err(_) => {
+                    let _ = child.kill().await;
+                    let _ = child.wait().await;
+                    return Err(InstallError::Failed("ใช้เวลานานเกินไป".to_string()));
+                }
+                Ok(Err(e)) => return Err(InstallError::Failed(format!("รอคำสั่งไม่สำเร็จ: {e}"))),
+                Ok(Ok(status)) => status,
+            }
+        }
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(2), pump).await;
+    let _ = readers;
+
+    if status.success() {
+        Ok(())
+    } else {
+        let detail = {
+            let guard = recent.lock().unwrap();
+            guard.iter().cloned().collect::<Vec<_>>().join(" | ")
+        };
+        let detail = if detail.is_empty() {
+            format!("ออกด้วยสถานะ {:?}", status.code())
+        } else {
+            detail
+        };
+        Err(InstallError::Failed(detail))
+    }
+}
+
+async fn run_check(
+    program: &Path,
+    args: &[&str],
+    timeout: Duration,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let res = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = tokio::time::timeout(timeout, cmd.output()) => res,
+    };
+    let out = match res {
+        Err(_) => return Err(InstallError::Failed("ใช้เวลานานเกินไปตอนตรวจสอบ".to_string())),
+        Ok(Err(e)) => return Err(InstallError::Failed(format!("เริ่มคำสั่งไม่สำเร็จ: {e}"))),
+        Ok(Ok(out)) => out,
+    };
+    if out.status.success() {
+        Ok(())
+    } else {
+        let detail = tail_output(&out.stderr, &out.stdout);
+        Err(InstallError::Failed(if detail.is_empty() {
+            format!("ออกด้วยสถานะ {:?}", out.status.code())
+        } else {
+            detail
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cloudflared_asset_is_known() {
+        let asset = cloudflared_asset();
+        assert!(asset.is_ok(), "current platform should have an asset");
+    }
+
+    #[test]
+    fn clean_line_strips_ansi_and_control() {
+        assert_eq!(clean_line("\u{1b}[31mDownloading\u{1b}[0m torch\r"), "Downloading torch");
+    }
+}
