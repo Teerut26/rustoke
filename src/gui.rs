@@ -26,20 +26,7 @@ const ACCENT_INK: Color32 = Color32::from_rgb(16, 16, 17);
 const WHITE: Color32 = Color32::from_rgb(255, 255, 255);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 
-fn bold_family() -> FontFamily {
-    FontFamily::Name("bold".into())
-}
-
-fn bold(size: f32) -> FontId {
-    FontId::new(size, bold_family())
-}
-
-fn alpha(color: Color32, a: u8) -> Color32 {
-    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
-}
-
-pub fn setup(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
+fn configure_fonts(fonts: &mut egui::FontDefinitions) {
     fonts.font_data.insert(
         "noto_thai".to_owned(),
         Arc::new(egui::FontData::from_static(include_bytes!(
@@ -52,15 +39,25 @@ pub fn setup(ctx: &egui::Context) {
             "../assets/NotoSansThai-Bold.ttf"
         ))),
     );
+    egui_phosphor::add_to_fonts(fonts, egui_phosphor::Variant::Regular);
 
-    let prop = fonts
+    // The bundled Noto Sans Thai files only contain Thai glyphs (no Latin
+    // letters, digits or `_`). Latin text must fall back to Ubuntu-Light
+    // BEFORE the Phosphor icon font, whose ligature subset maps a-z to blank
+    // glyphs and would otherwise make English model names invisible.
+    let mut prop = fonts
         .families
-        .entry(FontFamily::Proportional)
-        .or_default();
+        .remove(&FontFamily::Proportional)
+        .unwrap_or_default();
+    prop.retain(|name| name != "noto_thai" && name != "phosphor");
     prop.insert(0, "noto_thai".to_owned());
+    prop.push("phosphor".to_owned());
+    fonts.families.insert(FontFamily::Proportional, prop);
+
     let mono = fonts.families.entry(FontFamily::Monospace).or_default();
-    mono.push("noto_thai".to_owned());
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+    if !mono.iter().any(|n| n == "noto_thai") {
+        mono.push("noto_thai".to_owned());
+    }
 
     let mut bold_list = fonts
         .families
@@ -69,6 +66,44 @@ pub fn setup(ctx: &egui::Context) {
         .unwrap_or_default();
     bold_list.insert(0, "noto_thai_bold".to_owned());
     fonts.families.insert(bold_family(), bold_list);
+}
+
+fn bold_family() -> FontFamily {
+    FontFamily::Name("bold".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latin_font_precedes_icon_font() {
+        let mut fonts = egui::FontDefinitions::default();
+        configure_fonts(&mut fonts);
+        let prop = &fonts.families[&FontFamily::Proportional];
+        let thai = prop.iter().position(|n| n == "noto_thai").unwrap();
+        let latin = prop.iter().position(|n| n == "Ubuntu-Light").unwrap();
+        let icon = prop.iter().position(|n| n == "phosphor").unwrap();
+        assert!(thai < latin && latin < icon, "proportional order: {prop:?}");
+
+        let bold = &fonts.families[&bold_family()];
+        let b_latin = bold.iter().position(|n| n == "Ubuntu-Light").unwrap();
+        let b_icon = bold.iter().position(|n| n == "phosphor").unwrap();
+        assert!(b_latin < b_icon, "bold order: {bold:?}");
+    }
+}
+
+fn bold(size: f32) -> FontId {
+    FontId::new(size, bold_family())
+}
+
+fn alpha(color: Color32, a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
+}
+
+pub fn setup(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    configure_fonts(&mut fonts);
     ctx.set_fonts(fonts);
 
     let mut visuals = egui::Visuals::dark();
@@ -823,16 +858,13 @@ fn side_panel(
     model_error: &mut Option<String>,
     panel: &mut Option<PanelTab>,
 ) {
+    let title = match tab {
+        PanelTab::Queue => "คิว",
+        PanelTab::Qr => "QR Code",
+        PanelTab::Settings => "ตั้งค่า",
+    };
     ui.horizontal(|ui| {
-        for (t, label) in [
-            (PanelTab::Queue, "คิว"),
-            (PanelTab::Qr, "QR"),
-            (PanelTab::Settings, "ตั้งค่า"),
-        ] {
-            if tab_btn(ui, label, tab == t).clicked() {
-                *panel = if tab == t { None } else { Some(t) };
-            }
-        }
+        ui.label(RichText::new(title).font(bold(15.0)).color(TEXT));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let close = egui::Button::new(RichText::new(icons::X).size(11.0).color(DIM))
                 .fill(Color32::TRANSPARENT)
@@ -922,16 +954,18 @@ fn queue_row(
         } else {
             ui.label(RichText::new(icons::WARNING).size(12.0).color(RED));
         }
-        ui.add(
-            egui::Label::new(
-                RichText::new(&item.title)
-                    .size(13.0)
-                    .color(if is_failed { RED } else { TEXT }),
-            )
-            .truncate(),
-        );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             badge(ui, &status_text, fg, bg);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(&item.title)
+                            .size(13.0)
+                            .color(if is_failed { RED } else { TEXT }),
+                    )
+                    .truncate(),
+                );
+            });
         });
     });
     ui.horizontal(|ui| {
@@ -943,7 +977,6 @@ fn queue_row(
         if let Some(d) = item.duration_secs {
             meta.push_str(&format!(" · {}", fmt_time(d)));
         }
-        ui.add(egui::Label::new(RichText::new(meta).size(11.0).color(MUTED)).truncate());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let btn = egui::Button::new(RichText::new(icons::X).size(11.0).color(DIM))
                 .fill(Color32::TRANSPARENT)
@@ -959,6 +992,12 @@ fn queue_row(
                 )
                 .on_hover_text(err);
             }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(meta).size(11.0).color(MUTED))
+                        .truncate(),
+                );
+            });
         });
     });
     ui.add_space(4.0);
@@ -1454,38 +1493,33 @@ fn stage(
     open_add: &mut bool,
 ) {
     if let Some(song) = current {
-        let bar_h = 92.0;
-        let top_h = (ui.available_height() - bar_h).max(180.0);
-        let avail_w = ui.available_width();
-
-        ui.allocate_ui_with_layout(
-            Vec2::new(avail_w, top_h),
-            Layout::top_down(Align::Center),
-            |ui| {
-                ui.add_space(4.0);
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(format!("{} · {}", song.title, song.artist))
-                            .size(12.5)
-                            .color(DIM),
-                    )
-                    .truncate(),
-                );
-                ui.add_space(8.0);
-
-                let lyric_h = ui.available_height().max(100.0);
-                ui.allocate_ui_with_layout(
-                    Vec2::new(ui.available_width(), lyric_h),
-                    Layout::top_down(Align::Center),
-                    |ui| {
-                        draw_lyrics(ui, &song.lyrics, engine.position_secs);
-                    },
-                );
-            },
-        );
+        // Pin the transport bar to the bottom of the stage; lyrics take the
+        // remaining space above it instead of leaving a large empty area.
+        egui::Panel::bottom("stage_transport")
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(
+                egui::Frame::new()
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(0, 4)),
+            )
+            .show(ui, |ui| {
+                transport(ui, shared, engine, true);
+            });
 
         ui.add_space(4.0);
-        transport(ui, shared, engine, true);
+        ui.add(
+            egui::Label::new(
+                RichText::new(format!("{} · {}", song.title, song.artist))
+                    .size(12.5)
+                    .color(DIM),
+            )
+            .truncate(),
+        );
+        ui.add_space(8.0);
+        ui.vertical_centered(|ui| {
+            draw_lyrics(ui, &song.lyrics, engine.position_secs);
+        });
     } else {
         idle_view(ui, shared, dto, queue, engine, open_add);
     }
