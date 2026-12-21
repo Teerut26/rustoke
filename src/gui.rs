@@ -9,6 +9,7 @@ use crate::audio::{AudioHost, EngineSnapshot};
 use crate::media::is_youtube_url;
 use crate::model::{Lyrics, SearchResult, Song, SongStatus};
 use crate::state::{self, Cmd, GuiQueueItem, Shared, StateDto, DESKTOP_OWNER_NAME};
+use egui_phosphor::regular as icons;
 
 // Neutral dark palette with a single accent colour.
 const BG: Color32 = Color32::from_rgb(10, 10, 11);
@@ -59,6 +60,7 @@ pub fn setup(ctx: &egui::Context) {
     prop.insert(0, "noto_thai".to_owned());
     let mono = fonts.families.entry(FontFamily::Monospace).or_default();
     mono.push("noto_thai".to_owned());
+    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
 
     let mut bold_list = fonts
         .families
@@ -219,7 +221,7 @@ impl RustokeApp {
                             self.add.added.insert(vid);
                         }
                         self.add.set_status(
-                            "เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง",
+                            format!("เพิ่มเข้าคิวแล้ว {} กำลังเตรียมเสียงร้อง", icons::CHECK),
                             AddStatusKind::Ok,
                         );
                     }
@@ -332,7 +334,7 @@ impl RustokeApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("เพิ่มเพลงเข้าคิว").font(bold(18.0)).color(TEXT));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let close = egui::Button::new(RichText::new("✕").size(12.0).color(MUTED))
+                        let close = egui::Button::new(RichText::new(icons::X).size(12.0).color(MUTED))
                             .fill(Color32::TRANSPARENT)
                             .stroke(Stroke::NONE)
                             .min_size(Vec2::new(28.0, 28.0));
@@ -458,11 +460,11 @@ impl RustokeApp {
                                                 Layout::right_to_left(Align::Center),
                                                 |ui| {
                                                     let label = if already {
-                                                        "เพิ่มแล้ว ✓"
+                                                        format!("เพิ่มแล้ว {}", icons::CHECK)
                                                     } else if *busy {
-                                                        "กำลังเพิ่ม..."
+                                                        "กำลังเพิ่ม...".to_string()
                                                     } else {
-                                                        "+ เข้าคิว"
+                                                        "+ เข้าคิว".to_string()
                                                     };
                                                     let (fg, fill) = if already {
                                                         (ACCENT, alpha(ACCENT, 22))
@@ -546,46 +548,54 @@ impl eframe::App for RustokeApp {
         let (queue, failed, current) = state::gui_queue_snapshot(&self.shared);
 
         let mut open_add = false;
+        let mut panel = self.panel;
         egui::Panel::top("top_bar")
             .frame(
                 egui::Frame::new()
-                    .fill(PANEL)
-                    .inner_margin(Margin::symmetric(20, 12))
-                    .stroke(Stroke::new(1.0, BORDER)),
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(20, 10)),
             )
             .resizable(false)
             .show(ui, |ui| {
-                if top_bar(ui, &dto) {
+                if top_bar(ui, queue.len(), &mut panel) {
                     open_add = true;
                 }
             });
 
-        egui::Panel::right("side_panel")
-            .resizable(false)
-            .exact_size(380.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(PANEL)
-                    .inner_margin(Margin::same(14))
-                    .stroke(Stroke::new(1.0, BORDER)),
-            )
-            .show(ui, |ui| {
-                sidebar(
-                    ui,
-                    &self.shared,
-                    &dto,
-                    &queue,
-                    &failed,
-                    &mut self.model_input,
-                    &mut self.model_error,
-                );
-            });
+        if let Some(tab) = panel {
+            let shared = self.shared.clone();
+            egui::Panel::right("side_panel")
+                .resizable(false)
+                .exact_size(360.0)
+                .frame(
+                    egui::Frame::new()
+                        .fill(PANEL)
+                        .inner_margin(Margin::same(16))
+                        .stroke(Stroke::new(1.0, BORDER)),
+                )
+                .show(ui, |ui| {
+                    side_panel(
+                        ui,
+                        tab,
+                        &shared,
+                        &dto,
+                        &queue,
+                        &failed,
+                        &engine,
+                        current.is_some(),
+                        &mut self.model_input,
+                        &mut self.model_error,
+                        &mut panel,
+                    );
+                });
+        }
+        self.panel = panel;
 
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
                     .fill(BG)
-                    .inner_margin(Margin::symmetric(28, 20)),
+                    .inner_margin(Margin::symmetric(28, 18)),
             )
             .show(ui, |ui| {
                 stage(
@@ -620,46 +630,73 @@ impl eframe::App for RustokeApp {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, dto: &StateDto) -> bool {
+fn tab_btn(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response {
+    ui.add(
+        egui::Button::new(
+            RichText::new(label)
+                .size(12.5)
+                .color(if active { ACCENT } else { MUTED }),
+        )
+        .fill(if active {
+            alpha(ACCENT, 16)
+        } else {
+            Color32::TRANSPARENT
+        })
+        .stroke(Stroke::new(
+            1.0,
+            if active {
+                alpha(ACCENT, 50)
+            } else {
+                Color32::TRANSPARENT
+            },
+        ))
+        .corner_radius(egui::CornerRadius::same(8))
+        .min_size(Vec2::new(0.0, 30.0)),
+    )
+}
+
+fn top_bar(ui: &mut egui::Ui, queue_len: usize, panel: &mut Option<PanelTab>) -> bool {
     let mut open_add = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new("●").size(10.0).color(ACCENT));
-        ui.label(RichText::new("RUSTOKE").font(bold(18.0)).color(TEXT));
-        ui.label(RichText::new("คาราโอเกะปาร์ตี้").size(12.0).color(DIM));
-        ui.add_space(14.0);
-        let add_btn = egui::Button::new(
-            RichText::new("＋ เพิ่มเพลง").font(bold(13.5)).color(ACCENT_INK),
-        )
-        .fill(ACCENT)
-        .stroke(Stroke::NONE)
-        .corner_radius(egui::CornerRadius::same(8))
-        .min_size(Vec2::new(120.0, 34.0));
-        if ui
-            .add(add_btn)
-            .on_hover_text("ค้นหาเพลงจาก YouTube หรือวางลิงก์เพื่อเพิ่มเข้าคิว")
-            .clicked()
-        {
-            open_add = true;
-        }
+        ui.label(RichText::new(icons::CIRCLE).size(9.0).color(ACCENT));
+        ui.label(RichText::new("RUSTOKE").font(bold(17.0)).color(TEXT));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(
-                RichText::new(format!("คิวต่อคน {} เพลง", dto.me.limit))
-                    .size(12.0)
-                    .color(DIM),
-            );
-            ui.add_space(6.0);
-            let (text, dot) = if dto.server.tunnel_url.is_some() {
-                ("Cloudflare Tunnel ออนไลน์".to_string(), ACCENT)
-            } else if dto.server.tunnel_error.is_some()
-                || dto.server.tunnel_status.contains("ปิด")
-                || dto.server.tunnel_status.contains("LAN")
+            let add_btn =
+                egui::Button::new(RichText::new(format!("{} เพิ่มเพลง", icons::PLUS)).font(bold(13.0)).color(ACCENT_INK))
+                    .fill(ACCENT)
+                    .stroke(Stroke::NONE)
+                    .corner_radius(egui::CornerRadius::same(8))
+                    .min_size(Vec2::new(116.0, 32.0));
+            if ui
+                .add(add_btn)
+                .on_hover_text("ค้นหาเพลงจาก YouTube หรือวางลิงก์เพื่อเพิ่มเข้าคิว")
+                .clicked()
             {
-                ("LAN / localhost".to_string(), MUTED)
-            } else {
-                (dto.server.tunnel_status.clone(), MUTED)
-            };
-            ui.label(RichText::new(text).size(12.0).color(MUTED));
-            ui.label(RichText::new("●").size(9.0).color(dot));
+                open_add = true;
+            }
+            ui.add_space(8.0);
+            if tab_btn(ui, "ตั้งค่า", *panel == Some(PanelTab::Settings)).clicked() {
+                *panel = if *panel == Some(PanelTab::Settings) {
+                    None
+                } else {
+                    Some(PanelTab::Settings)
+                };
+            }
+            if tab_btn(ui, "QR", *panel == Some(PanelTab::Qr)).clicked() {
+                *panel = if *panel == Some(PanelTab::Qr) {
+                    None
+                } else {
+                    Some(PanelTab::Qr)
+                };
+            }
+            if tab_btn(ui, &format!("คิว {queue_len}"), *panel == Some(PanelTab::Queue)).clicked()
+            {
+                *panel = if *panel == Some(PanelTab::Queue) {
+                    None
+                } else {
+                    Some(PanelTab::Queue)
+                };
+            }
         });
     });
     open_add
@@ -684,231 +721,187 @@ const DEMUCS_PRESETS: &[(&str, &str)] = &[
     ("hdemucs_mmi", "รุ่นก่อนหน้า — เร็วกว่าแต่คุณภาพต่ำกว่า htdemucs"),
 ];
 
-fn demucs_model_card(
+fn demucs_model_section(
     ui: &mut egui::Ui,
     shared: &Arc<Shared>,
     model_input: &mut String,
     error: &mut Option<String>,
 ) {
     let current = shared.demucs_model();
-    card_frame().show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("โมเดลแยกเสียง").font(bold(14.0)).color(TEXT));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                badge(ui, &current, ACCENT, alpha(ACCENT, 20));
-            });
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("โมเดลแยกเสียง").font(bold(13.5)).color(TEXT));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            badge(ui, &current, ACCENT, alpha(ACCENT, 18));
         });
-        ui.add_space(4.0);
+    });
+    ui.add_space(4.0);
 
-        let mut chosen: Option<String> = None;
-        egui::ComboBox::from_id_salt("demucs_model_preset")
-            .selected_text(RichText::new(&current).size(12.5).color(TEXT))
-            .width(ui.available_width())
-            .show_ui(ui, |ui| {
-                for (name, desc) in DEMUCS_PRESETS {
-                    let selected = current == *name;
-                    if ui
-                        .selectable_label(selected, *name)
-                        .on_hover_text(*desc)
-                        .clicked()
-                        && !selected
-                    {
-                        chosen = Some((*name).to_string());
-                    }
+    let mut chosen: Option<String> = None;
+    egui::ComboBox::from_id_salt("demucs_model_preset")
+        .selected_text(RichText::new(&current).size(12.5).color(TEXT))
+        .width(ui.available_width())
+        .show_ui(ui, |ui| {
+            for (name, desc) in DEMUCS_PRESETS {
+                let selected = current == *name;
+                if ui
+                    .selectable_label(selected, *name)
+                    .on_hover_text(*desc)
+                    .clicked()
+                    && !selected
+                {
+                    chosen = Some((*name).to_string());
                 }
-            });
-
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let edit_w = (ui.available_width() - 62.0).max(120.0);
-            let resp = ui.add(
-                egui::TextEdit::singleline(model_input)
-                    .hint_text("หรือพิมพ์ชื่อโมเดลเอง")
-                    .desired_width(edit_w)
-                    .margin(Margin::symmetric(10, 7)),
-            );
-            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let apply_btn = egui::Button::new(RichText::new("ใช้").font(bold(12.5)).color(ACCENT_INK))
-                .fill(ACCENT)
-                .stroke(Stroke::NONE)
-                .corner_radius(egui::CornerRadius::same(8))
-                .min_size(Vec2::new(52.0, 30.0));
-            if ui
-                .add(apply_btn)
-                .on_hover_text("ใช้โมเดลนี้กับเพลงถัดไป")
-                .clicked()
-                || enter
-            {
-                chosen = Some(model_input.trim().to_string());
             }
         });
 
-        let desc = DEMUCS_PRESETS
-            .iter()
-            .find(|(name, _)| *name == current)
-            .map(|(_, desc)| *desc)
-            .unwrap_or("โมเดลกำหนดเอง");
-        ui.label(RichText::new(desc).size(11.0).color(MUTED));
-        ui.add(
-            egui::Label::new(
-                RichText::new(
-                    "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
-                )
-                .size(10.5)
-                .color(DIM),
-            )
-            .wrap(),
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let edit_w = (ui.available_width() - 58.0).max(120.0);
+        let resp = ui.add(
+            egui::TextEdit::singleline(model_input)
+                .hint_text("หรือพิมพ์ชื่อโมเดลเอง")
+                .desired_width(edit_w)
+                .margin(Margin::symmetric(10, 7)),
         );
-        if let Some(err) = error.as_ref() {
-            ui.label(RichText::new(format!("⚠ {err}")).size(11.0).color(RED));
-        }
-
-        if let Some(name) = chosen {
-            match shared.set_demucs_model(&name) {
-                Ok(saved) => {
-                    *model_input = saved;
-                    *error = None;
-                }
-                Err(e) => *error = Some(e),
-            }
-        }
-    });
-}
-
-fn qr_card(ui: &mut egui::Ui, dto: &StateDto) {
-    let tunnel_url = dto.server.tunnel_url.clone();
-    let tunnel_failed = dto.server.tunnel_error.is_some()
-        || dto.server.tunnel_status.contains("ปิด")
-        || dto.server.tunnel_status.contains("LAN");
-    let qr_target: Option<(String, bool)> = match &tunnel_url {
-        Some(url) => Some((url.clone(), true)),
-        None if tunnel_failed => Some((dto.server.local_url.clone(), false)),
-        None => None,
-    };
-
-    card_frame().show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.label(RichText::new("เพิ่มเพลงจากมือถือ").font(bold(14.0)).color(TEXT));
-        ui.add_space(6.0);
-        match qr_target {
-            Some((url, is_tunnel)) => {
-                ui.horizontal(|ui| {
-                    draw_qr(ui, &url, 128.0);
-                    ui.add_space(4.0);
-                    ui.vertical(|ui| {
-                        ui.add_space(2.0);
-                        if is_tunnel {
-                            ui.label(RichText::new("Cloudflare Quick Tunnel").size(11.5).color(ACCENT));
-                        } else {
-                            ui.label(RichText::new("Wi-Fi / LAN (สำรอง)").size(11.5).color(MUTED));
-                            if let Some(err) = &dto.server.tunnel_error {
-                                let short: String = err.chars().take(90).collect();
-                                ui.add(
-                                    egui::Label::new(RichText::new(short).size(10.5).color(DIM))
-                                        .wrap(),
-                                );
-                            }
-                        }
-                        ui.add_space(4.0);
-                        ui.label(RichText::new("สแกนเพื่อเพิ่มเพลงเข้าคิว").size(11.5).color(MUTED));
-                        ui.add_space(2.0);
-                        ui.add(
-                            egui::Label::new(RichText::new(&url).size(10.5).color(MUTED)).wrap(),
-                        );
-                    });
-                });
-            }
-            None => {
-                ui.vertical_centered(|ui| {
-                    ui.add_space(14.0);
-                    ui.add(egui::Spinner::new().size(28.0));
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(&dto.server.tunnel_status)
-                            .size(12.5)
-                            .color(MUTED),
-                    );
-                    ui.label(
-                        RichText::new("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์")
-                            .size(11.0)
-                            .color(DIM),
-                    );
-                    ui.add_space(14.0);
-                });
-            }
+        let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let apply_btn = egui::Button::new(RichText::new("ใช้").font(bold(12.0)).color(ACCENT_INK))
+            .fill(ACCENT)
+            .stroke(Stroke::NONE)
+            .corner_radius(egui::CornerRadius::same(8))
+            .min_size(Vec2::new(48.0, 30.0));
+        if ui
+            .add(apply_btn)
+            .on_hover_text("ใช้โมเดลนี้กับเพลงถัดไป")
+            .clicked()
+            || enter
+        {
+            chosen = Some(model_input.trim().to_string());
         }
     });
+
+    let desc = DEMUCS_PRESETS
+        .iter()
+        .find(|(name, _)| *name == current)
+        .map(|(_, desc)| *desc)
+        .unwrap_or("โมเดลกำหนดเอง");
+    ui.label(RichText::new(desc).size(11.0).color(MUTED));
+    ui.add(
+        egui::Label::new(
+            RichText::new(
+                "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
+            )
+            .size(10.5)
+            .color(DIM),
+        )
+        .wrap(),
+    );
+    if let Some(err) = error.as_ref() {
+        ui.label(RichText::new(format!("{} {err}", icons::WARNING)).size(11.0).color(RED));
+    }
+
+    if let Some(name) = chosen {
+        match shared.set_demucs_model(&name) {
+            Ok(saved) => {
+                *model_input = saved;
+                *error = None;
+            }
+            Err(e) => *error = Some(e),
+        }
+    }
 }
 
-fn sidebar(
+fn side_panel(
     ui: &mut egui::Ui,
+    tab: PanelTab,
     shared: &Arc<Shared>,
     dto: &StateDto,
     queue: &[GuiQueueItem],
     failed: &[GuiQueueItem],
+    engine: &EngineSnapshot,
+    has_current: bool,
     model_input: &mut String,
     model_error: &mut Option<String>,
+    panel: &mut Option<PanelTab>,
 ) {
-    // Queue card takes the flexible top region; QR + model cards sit below it.
-    let queue_h = (ui.available_height() - 392.0).max(190.0);
-    card_frame().show(ui, |ui| {
-        ui.set_min_size(Vec2::new(ui.available_width(), (queue_h - 28.0).max(140.0)));
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("คิวถัดไป").font(bold(14.0)).color(TEXT));
-            badge(ui, &format!("{} เพลง", queue.len()), MUTED, alpha(MUTED, 18));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new("สลับรอบละ 1 เพลง/คน").size(10.5).color(DIM));
-            });
+    ui.horizontal(|ui| {
+        for (t, label) in [
+            (PanelTab::Queue, "คิว"),
+            (PanelTab::Qr, "QR"),
+            (PanelTab::Settings, "ตั้งค่า"),
+        ] {
+            if tab_btn(ui, label, tab == t).clicked() {
+                *panel = if tab == t { None } else { Some(t) };
+            }
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let close = egui::Button::new(RichText::new(icons::X).size(11.0).color(DIM))
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(26.0, 26.0));
+            if ui.add(close).on_hover_text("ปิดแผง").clicked() {
+                *panel = None;
+            }
         });
-        ui.add_space(4.0);
-
-        let scroll_h = (queue_h - 68.0).max(90.0);
-        egui::ScrollArea::vertical()
-            .id_salt("queue_scroll")
-            .auto_shrink([false, false])
-            .max_height(scroll_h)
-            .show(ui, |ui| {
-                if queue.is_empty() && failed.is_empty() {
-                    ui.add_space(22.0);
-                    ui.vertical_centered(|ui| {
-                        ui.label(
-                            RichText::new("ยังไม่มีเพลงในคิว")
-                                .size(13.5)
-                                .color(MUTED),
-                        );
-                        ui.label(
-                            RichText::new("กด “＋ เพิ่มเพลง” หรือสแกน QR")
-                                .size(11.5)
-                                .color(DIM),
-                        );
-                    });
-                }
-                let mut remove_id: Option<String> = None;
-                for (idx, item) in queue.iter().enumerate() {
-                    queue_row(ui, idx, item, false, &mut remove_id);
-                }
-                if !failed.is_empty() {
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new("เพิ่มเพลงไม่สำเร็จ")
-                            .font(bold(12.0))
-                            .color(RED),
-                    );
-                    for item in failed {
-                        queue_row(ui, 0, item, true, &mut remove_id);
-                    }
-                }
-                if let Some(id) = remove_id {
-                    let _ = shared.remove_song("", &id, true);
-                }
-            });
     });
+    ui.add_space(8.0);
+    ui.separator();
+    ui.add_space(10.0);
 
-    ui.add_space(10.0);
-    qr_card(ui, dto);
-    ui.add_space(10.0);
-    demucs_model_card(ui, shared, model_input, model_error);
+    match tab {
+        PanelTab::Queue => panel_queue(ui, shared, queue, failed),
+        PanelTab::Qr => panel_qr(ui, dto),
+        PanelTab::Settings => {
+            panel_settings(ui, shared, engine, has_current, model_input, model_error);
+        }
+    }
+}
+
+fn panel_queue(
+    ui: &mut egui::Ui,
+    shared: &Arc<Shared>,
+    queue: &[GuiQueueItem],
+    failed: &[GuiQueueItem],
+) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("คิวถัดไป").font(bold(14.0)).color(TEXT));
+        ui.label(
+            RichText::new(format!("· {} เพลง", queue.len()))
+                .size(12.0)
+                .color(DIM),
+        );
+    });
+    ui.label(RichText::new("สลับรอบละ 1 เพลง/คน").size(11.0).color(DIM));
+    ui.add_space(8.0);
+
+    let scroll_h = (ui.available_height() - 4.0).max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("queue_scroll")
+        .auto_shrink([false, false])
+        .max_height(scroll_h)
+        .show(ui, |ui| {
+            if queue.is_empty() && failed.is_empty() {
+                ui.add_space(18.0);
+                ui.label(RichText::new("ยังไม่มีเพลงในคิว").size(13.0).color(MUTED));
+            }
+            let mut remove_id: Option<String> = None;
+            for (idx, item) in queue.iter().enumerate() {
+                queue_row(ui, idx, item, false, &mut remove_id);
+            }
+            if !failed.is_empty() {
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new("เพิ่มเพลงไม่สำเร็จ")
+                        .font(bold(12.0))
+                        .color(RED),
+                );
+                for item in failed {
+                    queue_row(ui, 0, item, true, &mut remove_id);
+                }
+            }
+            if let Some(id) = remove_id {
+                let _ = shared.remove_song("", &id, true);
+            }
+        });
 }
 
 fn queue_row(
@@ -919,73 +912,466 @@ fn queue_row(
     remove_id: &mut Option<String>,
 ) {
     let (status_text, fg, bg) = status_visual(&item.status);
-    egui::Frame::new()
-        .fill(CARD2)
-        .corner_radius(egui::CornerRadius::same(10))
-        .inner_margin(Margin::same(10))
-        .stroke(Stroke::new(1.0, alpha(fg, 36)))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                if !is_failed {
-                    ui.label(
-                        RichText::new(format!("{:02}", idx + 1))
-                            .font(bold(11.0))
-                            .color(DIM),
-                    );
+    ui.horizontal(|ui| {
+        if !is_failed {
+            ui.label(
+                RichText::new(format!("{:02}", idx + 1))
+                    .font(bold(11.0))
+                    .color(DIM),
+            );
+        } else {
+            ui.label(RichText::new(icons::WARNING).size(12.0).color(RED));
+        }
+        ui.add(
+            egui::Label::new(
+                RichText::new(&item.title)
+                    .size(13.0)
+                    .color(if is_failed { RED } else { TEXT }),
+            )
+            .truncate(),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            badge(ui, &status_text, fg, bg);
+        });
+    });
+    ui.horizontal(|ui| {
+        let mut meta = format!(
+            "{} · เพิ่มโดย {}",
+            if item.artist.is_empty() { "YouTube" } else { &item.artist },
+            item.owner_name
+        );
+        if let Some(d) = item.duration_secs {
+            meta.push_str(&format!(" · {}", fmt_time(d)));
+        }
+        ui.add(egui::Label::new(RichText::new(meta).size(11.0).color(MUTED)).truncate());
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let btn = egui::Button::new(RichText::new(icons::X).size(11.0).color(DIM))
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(24.0, 20.0));
+            if ui.add(btn).on_hover_text("ลบเพลงนี้").clicked() {
+                *remove_id = Some(item.id.clone());
+            }
+            if let Some(err) = item.status.error() {
+                let short: String = err.chars().take(60).collect();
+                ui.add(egui::Label::new(RichText::new(short).size(10.5).color(RED)).truncate());
+            }
+        });
+    });
+    ui.add_space(4.0);
+    ui.separator();
+    ui.add_space(4.0);
+}
+
+fn panel_qr(ui: &mut egui::Ui, dto: &StateDto) {
+    let tunnel_url = dto.server.tunnel_url.clone();
+    let tunnel_failed = dto.server.tunnel_error.is_some()
+        || dto.server.tunnel_status.contains("ปิด")
+        || dto.server.tunnel_status.contains("LAN");
+    let qr_target: Option<(String, bool)> = match &tunnel_url {
+        Some(url) => Some((url.clone(), true)),
+        None if tunnel_failed => Some((dto.server.local_url.clone(), false)),
+        None => None,
+    };
+
+    ui.label(RichText::new("เพิ่มเพลงจากมือถือ").font(bold(14.0)).color(TEXT));
+    ui.add_space(10.0);
+    match qr_target {
+        Some((url, is_tunnel)) => {
+            ui.vertical_centered(|ui| {
+                draw_qr(ui, &url, 184.0);
+                ui.add_space(10.0);
+                if is_tunnel {
+                    ui.label(RichText::new("Cloudflare Quick Tunnel").size(12.0).color(ACCENT));
                 } else {
-                    ui.label(RichText::new("⚠").size(13.0).color(RED));
-                }
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(&item.title)
-                            .size(13.0)
-                            .color(if is_failed { RED } else { TEXT }),
-                    )
-                    .truncate(),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    badge(ui, &status_text, fg, bg);
-                });
-            });
-            ui.horizontal(|ui| {
-                let mut meta = format!(
-                    "{} · เพิ่มโดย {}",
-                    if item.artist.is_empty() { "YouTube" } else { &item.artist },
-                    item.owner_name
-                );
-                if let Some(d) = item.duration_secs {
-                    meta.push_str(&format!(" · {}", fmt_time(d)));
-                }
-                ui.add(
-                    egui::Label::new(RichText::new(meta).size(11.0).color(MUTED)).truncate(),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let btn = egui::Button::new(RichText::new("✕").size(11.0).color(DIM))
-                        .fill(Color32::TRANSPARENT)
-                        .stroke(Stroke::NONE)
-                        .min_size(Vec2::new(24.0, 20.0));
-                    if ui.add(btn).on_hover_text("ลบเพลงนี้").clicked() {
-                        *remove_id = Some(item.id.clone());
-                    }
-                    if let Some(err) = item.status.error() {
-                        let short: String = err.chars().take(60).collect();
+                    ui.label(RichText::new("Wi-Fi / LAN (สำรอง)").size(12.0).color(MUTED));
+                    if let Some(err) = &dto.server.tunnel_error {
+                        let short: String = err.chars().take(110).collect();
                         ui.add(
-                            egui::Label::new(RichText::new(short).size(10.5).color(RED))
-                                .truncate(),
+                            egui::Label::new(RichText::new(short).size(10.5).color(DIM)).wrap(),
                         );
                     }
+                }
+                ui.add_space(4.0);
+                ui.label(RichText::new("สแกนเพื่อเพิ่มเพลงเข้าคิว").size(11.5).color(MUTED));
+                ui.add_space(2.0);
+                ui.add(egui::Label::new(RichText::new(&url).size(10.5).color(DIM)).wrap());
+            });
+        }
+        None => {
+            ui.vertical_centered(|ui| {
+                ui.add_space(24.0);
+                ui.add(egui::Spinner::new().size(26.0));
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(&dto.server.tunnel_status)
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                ui.label(
+                    RichText::new("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์")
+                        .size(11.0)
+                        .color(DIM),
+                );
+                ui.add_space(24.0);
+            });
+        }
+    }
+
+    ui.add_space(12.0);
+    ui.separator();
+    ui.add_space(10.0);
+    let (status_text, dot) = if dto.server.tunnel_url.is_some() {
+        ("Cloudflare Tunnel ออนไลน์".to_string(), ACCENT)
+    } else if tunnel_failed {
+        ("LAN / localhost".to_string(), MUTED)
+    } else {
+        (dto.server.tunnel_status.clone(), MUTED)
+    };
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(icons::CIRCLE).size(8.0).color(dot));
+        ui.label(RichText::new(status_text).size(11.5).color(MUTED));
+    });
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(format!("คิวต่อคน {} เพลง", dto.me.limit))
+            .size(11.5)
+            .color(DIM),
+    );
+}
+
+fn panel_settings(
+    ui: &mut egui::Ui,
+    shared: &Arc<Shared>,
+    engine: &EngineSnapshot,
+    has_current: bool,
+    model_input: &mut String,
+    model_error: &mut Option<String>,
+) {
+    let scroll_h = ui.available_height().max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("settings_scroll")
+        .auto_shrink([false, false])
+        .max_height(scroll_h)
+        .show(ui, |ui| {
+            demucs_model_section(ui, shared, model_input, model_error);
+            ui.add_space(12.0);
+            ui.separator();
+            ui.add_space(12.0);
+            youtube_login_section(ui, shared);
+            ui.add_space(12.0);
+            ui.separator();
+            ui.add_space(12.0);
+            ui.label(RichText::new("เสียงและเอฟเฟกต์").font(bold(13.5)).color(TEXT));
+            ui.add_space(6.0);
+            effects_panel(ui, shared, engine, engine.has_track && has_current);
+        });
+}
+
+fn youtube_login_section(ui: &mut egui::Ui, shared: &Arc<Shared>) {
+    let st = shared.youtube_auth_dto();
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("ล็อกอิน YouTube (แบบ Smart TV)")
+                .font(bold(13.5))
+                .color(TEXT),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let (label, fg, bg) = match st.phase.as_str() {
+                "logged_in" => ("ล็อกอินแล้ว", ACCENT, alpha(ACCENT, 18)),
+                "error" => ("ผิดพลาด", RED, alpha(RED, 20)),
+                "starting" | "waiting_code" | "finishing" => {
+                    ("กำลังล็อกอิน", ACCENT, alpha(ACCENT, 14))
+                }
+                _ => ("ยังไม่ล็อกอิน", MUTED, alpha(MUTED, 16)),
+            };
+            badge(ui, label, fg, bg);
+        });
+    });
+    ui.add_space(4.0);
+    ui.add(
+        egui::Label::new(
+            RichText::new(
+                "ใช้แก้ปัญหา yt-dlp ที่ขอให้ล็อกอินหรือยืนยันว่าไม่ใช่บอท โดยไม่ต้องส่งรหัสผ่านให้แอป — ล็อกอินครั้งเดียวแล้วจำไว้จนกว่าจะออกจากระบบ",
+            )
+            .size(10.5)
+            .color(DIM),
+        )
+        .wrap(),
+    );
+    ui.add_space(6.0);
+
+    match st.phase.as_str() {
+        "starting" => {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(13.0));
+                ui.label(
+                    RichText::new("กำลังขอรหัสล็อกอินจาก Google...")
+                        .size(12.0)
+                        .color(MUTED),
+                );
+            });
+        }
+        "waiting_code" => {
+            let code = st.user_code.unwrap_or_default();
+            let url = st
+                .verification_url
+                .unwrap_or_else(|| "https://www.google.com/device".to_string());
+            card_frame().show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("1) เปิดลิงก์นี้บนมือถือหรือคอม แล้วกรอกโค้ดด้านล่าง")
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(&url)
+                            .size(12.0)
+                            .color(ACCENT)
+                            .monospace(),
+                    );
+                    if ui.add(small_btn("เปิด")).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(url.clone()));
+                    }
+                    if ui.add(small_btn("คัดลอกลิงก์")).clicked() {
+                        ui.ctx().copy_text(url.clone());
+                    }
+                });
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(
+                        "2) กรอกโค้ดนี้ (หน้าจอ Google จะบอกว่าเป็นคำขอสำหรับ YouTube on TV)",
+                    )
+                    .size(11.0)
+                    .color(MUTED),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(&code)
+                                .font(FontId::monospace(22.0))
+                                .color(TEXT)
+                                .strong(),
+                        )
+                        .selectable(true),
+                    );
+                    if ui.add(small_btn("คัดลอกโค้ด")).clicked() {
+                        ui.ctx().copy_text(code.clone());
+                    }
                 });
             });
-        });
-    ui.add_space(6.0);
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(12.0));
+                ui.label(
+                    RichText::new("รอการยืนยันจากบัญชี Google...")
+                        .size(11.5)
+                        .color(MUTED),
+                );
+            });
+            ui.add_space(6.0);
+            if ui.add(small_btn("ยกเลิก")).clicked() {
+                shared.cancel_youtube_login();
+            }
+        }
+        "finishing" => {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(13.0));
+                ui.label(
+                    RichText::new("กำลังรับคุกกี้ YouTube และบันทึกเซสชัน...")
+                        .size(12.0)
+                        .color(MUTED),
+                );
+            });
+        }
+        "logged_in" => {
+            ui.label(
+                RichText::new("ค้นหาและดาวน์โหลดจะใช้บัญชี YouTube นี้จนกว่าจะออกจากระบบ")
+                    .size(11.0)
+                    .color(MUTED),
+            );
+            ui.add_space(6.0);
+            if ui.add(small_btn("ออกจากระบบ")).clicked() {
+                shared.logout_youtube();
+            }
+        }
+        "error" => {
+            if let Some(err) = st.error.as_ref() {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(format!("{} {err}", icons::WARNING))
+                            .size(11.0)
+                            .color(RED),
+                    )
+                    .wrap(),
+                );
+            }
+            ui.add_space(6.0);
+            if ui.add(small_btn("ลองอีกครั้ง")).clicked() {
+                shared.start_youtube_login();
+            }
+        }
+        _ => {
+            if ui.add(small_btn("ล็อกอินด้วยโค้ดจาก TV")).clicked() {
+                shared.start_youtube_login();
+            }
+        }
+    }
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new("ข้อมูลล็อกอินเก็บไว้ในเครื่องเท่านั้น (อ่านได้เฉพาะผู้ใช้ของคุณ)")
+            .size(10.0)
+            .color(DIM),
+    );
+}
+
+fn small_btn(text: &str) -> egui::Button<'static> {
+    egui::Button::new(RichText::new(text.to_string()).size(12.5).color(TEXT))
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(egui::CornerRadius::same(7))
+        .min_size(Vec2::new(28.0, 26.0))
+}
+
+fn effects_panel(
+    ui: &mut egui::Ui,
+    shared: &Arc<Shared>,
+    engine: &EngineSnapshot,
+    enabled: bool,
+) {
+
+    // Key shift
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("คีย์").size(12.0).color(MUTED));
+        let pitch = engine.pitch_semitones.round() as i32;
+        if ui.add_enabled(enabled, small_btn(icons::MINUS)).clicked() {
+            shared.engine.set_pitch((pitch - 1).clamp(-6, 6) as f32);
+        }
+        ui.add_sized(
+            Vec2::new(36.0, 26.0),
+            egui::Label::new(
+                RichText::new(format!("{:+.0}", pitch))
+                    .font(bold(13.0))
+                    .color(if pitch == 0 { TEXT } else { ACCENT }),
+            ),
+        );
+        if ui.add_enabled(enabled, small_btn("+")).clicked() {
+            shared.engine.set_pitch((pitch + 1).clamp(-6, 6) as f32);
+        }
+        if pitch != 0 && ui.add_enabled(enabled, small_btn("0")).clicked() {
+            shared.engine.set_pitch(0.0);
+        }
+    });
+
+    ui.add_space(4.0);
+    // Speed
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("ความเร็ว").size(12.0).color(MUTED));
+        let speed = (engine.speed * 100.0).round() / 100.0;
+        if ui.add_enabled(enabled, small_btn(icons::MINUS)).clicked() {
+            shared.engine.set_speed((speed - 0.05).clamp(0.5, 1.5));
+        }
+        ui.add_sized(
+            Vec2::new(48.0, 26.0),
+            egui::Label::new(
+                RichText::new(format!("x{:.2}", speed))
+                    .font(bold(13.0))
+                    .color(if (speed - 1.0).abs() < 0.001 { TEXT } else { ACCENT }),
+            ),
+        );
+        if ui.add_enabled(enabled, small_btn("+")).clicked() {
+            shared.engine.set_speed((speed + 0.05).clamp(0.5, 1.5));
+        }
+        if (speed - 1.0).abs() > 0.001 && ui.add_enabled(enabled, small_btn("1x")).clicked()
+        {
+            shared.engine.set_speed(1.0);
+        }
+    });
+
+    ui.add_space(8.0);
+    // Vocal / karaoke
+    let karaoke = engine.vocal_gain < 0.01;
+    ui.horizontal(|ui| {
+        let karaoke_btn = egui::Button::new(
+            RichText::new(format!("{} คาราโอเกะ", icons::MICROPHONE))
+                .size(12.0)
+                .color(if karaoke { ACCENT_INK } else { MUTED }),
+        )
+        .fill(if karaoke { ACCENT } else { Color32::TRANSPARENT })
+        .stroke(Stroke::new(
+            1.0,
+            if karaoke { Color32::TRANSPARENT } else { BORDER },
+        ))
+        .corner_radius(egui::CornerRadius::same(7));
+        if ui
+            .add_enabled(enabled, karaoke_btn)
+            .on_hover_text("ตัดเสียงร้องออก")
+            .clicked()
+        {
+            shared.engine.set_vocal_gain(0.0);
+        }
+        let original_btn = egui::Button::new(
+            RichText::new(format!("{} เสียงต้นฉบับ", icons::MICROPHONE_STAGE))
+                .size(12.0)
+                .color(if !karaoke { ACCENT_INK } else { MUTED }),
+        )
+        .fill(if !karaoke { ACCENT } else { Color32::TRANSPARENT })
+        .stroke(Stroke::new(
+            1.0,
+            if !karaoke { Color32::TRANSPARENT } else { BORDER },
+        ))
+        .corner_radius(egui::CornerRadius::same(7));
+        if ui
+            .add_enabled(enabled, original_btn)
+            .on_hover_text("เปิดเสียงร้องต้นฉบับ")
+            .clicked()
+        {
+            shared.engine.set_vocal_gain(1.0);
+        }
+    });
+
+    ui.add_space(8.0);
+    // Vocal level
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("เสียงร้อง").size(12.0).color(MUTED));
+        let mut vocal_pct = (engine.vocal_gain * 100.0).clamp(0.0, 150.0);
+        ui.spacing_mut().slider_width = (ui.available_width() - 44.0).max(80.0);
+        if ui
+            .add_enabled(
+                enabled,
+                egui::Slider::new(&mut vocal_pct, 0.0..=100.0).show_value(false),
+            )
+            .changed()
+        {
+            shared.engine.set_vocal_gain(vocal_pct / 100.0);
+        }
+        ui.label(RichText::new(format!("{:.0}%", vocal_pct)).size(11.0).color(MUTED));
+    });
+
+    ui.add_space(4.0);
+    // Master volume
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("เสียง").size(12.0).color(MUTED));
+        let mut vol_pct = (engine.volume * 100.0).clamp(0.0, 100.0);
+        ui.spacing_mut().slider_width = (ui.available_width() - 44.0).max(80.0);
+        if ui
+            .add(egui::Slider::new(&mut vol_pct, 0.0..=100.0).show_value(false))
+            .changed()
+        {
+            shared.engine.set_volume(vol_pct / 100.0);
+        }
+        ui.label(RichText::new(format!("{:.0}%", vol_pct)).size(11.0).color(MUTED));
+    });
 }
 
 fn badge(ui: &mut egui::Ui, text: &str, fg: Color32, bg: Color32) {
     egui::Frame::new()
         .fill(bg)
         .corner_radius(egui::CornerRadius::same(20))
-        .inner_margin(Margin::symmetric(8, 2))
+        .inner_margin(Margin::symmetric(7, 2))
         .show(ui, |ui| {
             ui.label(RichText::new(text).size(10.5).color(fg).strong());
         });
@@ -993,12 +1379,12 @@ fn badge(ui: &mut egui::Ui, text: &str, fg: Color32, bg: Color32) {
 
 fn status_visual(status: &SongStatus) -> (String, Color32, Color32) {
     match status {
-        SongStatus::Ready => ("พร้อมเล่น".to_string(), ACCENT, alpha(ACCENT, 22)),
-        SongStatus::Queued => ("รอคิว".to_string(), MUTED, alpha(MUTED, 18)),
-        SongStatus::Downloading => ("กำลังโหลด".to_string(), ACCENT, alpha(ACCENT, 18)),
-        SongStatus::Separating => ("กำลังแยกเสียงร้อง".to_string(), ACCENT, alpha(ACCENT, 18)),
-        SongStatus::FetchingLyrics => ("กำลังโหลดเนื้อเพลง".to_string(), ACCENT, alpha(ACCENT, 18)),
-        SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED, alpha(RED, 22)),
+        SongStatus::Ready => ("พร้อมเล่น".to_string(), ACCENT, alpha(ACCENT, 18)),
+        SongStatus::Queued => ("รอคิว".to_string(), MUTED, alpha(MUTED, 16)),
+        SongStatus::Downloading => ("กำลังโหลด".to_string(), ACCENT, alpha(ACCENT, 14)),
+        SongStatus::Separating => ("กำลังแยกเสียงร้อง".to_string(), ACCENT, alpha(ACCENT, 14)),
+        SongStatus::FetchingLyrics => ("กำลังโหลดเนื้อเพลง".to_string(), ACCENT, alpha(ACCENT, 14)),
+        SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED, alpha(RED, 20)),
     }
 }
 
@@ -1042,44 +1428,27 @@ fn stage(
     dto: &StateDto,
     open_add: &mut bool,
 ) {
-    let controls_h = 196.0;
-    let top_h = (ui.available_height() - controls_h).max(240.0);
-    let avail_w = ui.available_width();
+    if let Some(song) = current {
+        let bar_h = 92.0;
+        let top_h = (ui.available_height() - bar_h).max(180.0);
+        let avail_w = ui.available_width();
 
-    ui.allocate_ui_with_layout(
-        Vec2::new(avail_w, top_h),
-        Layout::top_down(Align::Center),
-        |ui| {
-            if let Some(song) = current {
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new("กำลังเล่น")
-                        .size(11.0)
-                        .color(ACCENT)
-                        .strong(),
-                );
+        ui.allocate_ui_with_layout(
+            Vec2::new(avail_w, top_h),
+            Layout::top_down(Align::Center),
+            |ui| {
                 ui.add_space(4.0);
                 ui.add(
-                    egui::Label::new(RichText::new(&song.title).font(bold(27.0)).color(TEXT))
-                        .wrap(),
+                    egui::Label::new(
+                        RichText::new(format!("{} · {}", song.title, song.artist))
+                            .size(12.5)
+                            .color(DIM),
+                    )
+                    .truncate(),
                 );
-                ui.add_space(4.0);
-                let mut meta = format!("{}  ·  เพิ่มโดย {}", song.artist, song.owner_name);
-                if let Some(d) = song.duration_secs {
-                    meta.push_str(&format!("  ·  {}", fmt_time(d)));
-                }
-                ui.label(RichText::new(meta).size(13.0).color(MUTED));
-                let next_text = match queue.first() {
-                    Some(next) => format!("ถัดไป: {}  ·  {}", next.title, next.owner_name),
-                    None => "ยังไม่มีเพลงถัดไปในคิว".to_string(),
-                };
-                ui.add_space(2.0);
-                ui.add(
-                    egui::Label::new(RichText::new(next_text).size(12.0).color(DIM)).truncate(),
-                );
-                ui.add_space(10.0);
+                ui.add_space(8.0);
 
-                let lyric_h = ui.available_height().max(120.0);
+                let lyric_h = ui.available_height().max(100.0);
                 ui.allocate_ui_with_layout(
                     Vec2::new(ui.available_width(), lyric_h),
                     Layout::top_down(Align::Center),
@@ -1087,14 +1456,14 @@ fn stage(
                         draw_lyrics(ui, &song.lyrics, engine.position_secs);
                     },
                 );
-            } else {
-                idle_view(ui, shared, dto, queue, engine, open_add);
-            }
-        },
-    );
+            },
+        );
 
-    ui.add_space(6.0);
-    controls(ui, shared, engine, current.is_some(), queue);
+        ui.add_space(4.0);
+        transport(ui, shared, engine, true);
+    } else {
+        idle_view(ui, shared, dto, queue, engine, open_add);
+    }
 }
 
 fn idle_view(
@@ -1105,41 +1474,38 @@ fn idle_view(
     engine: &EngineSnapshot,
     open_add: &mut bool,
 ) {
-    ui.add_space(56.0);
-    ui.label(RichText::new("●").size(12.0).color(ACCENT));
+    ui.add_space(84.0);
+    ui.label(RichText::new(icons::CIRCLE).size(9.0).color(ACCENT));
+    ui.add_space(10.0);
+    ui.label(RichText::new("พร้อมร้องเพลง").font(bold(30.0)).color(TEXT));
     ui.add_space(8.0);
-    ui.label(RichText::new("พร้อมร้องเพลง").font(bold(32.0)).color(TEXT));
-    ui.add_space(6.0);
     if dto.server.tunnel_url.is_some() {
         ui.label(
             RichText::new("ค้นหา YouTube ในโปรแกรม หรือสแกน QR Code เพื่อเพิ่มเพลงจากมือถือ")
-                .size(14.5)
+                .size(13.5)
                 .color(MUTED),
-        );
-        ui.label(
-            RichText::new("เลือกเพลงจาก YouTube แล้วระบบจะดาวน์โหลด + แยกเสียงร้องให้อัตโนมัติ")
-                .size(12.0)
-                .color(DIM),
         );
     } else {
         ui.label(
             RichText::new("ค้นหา YouTube ในโปรแกรม หรือสแกน QR Code เพื่อเพิ่มเพลงจากมือถือ")
-                .size(14.5)
+                .size(13.5)
                 .color(MUTED),
         );
     }
-    ui.add_space(18.0);
+    ui.add_space(20.0);
     let add_btn = egui::Button::new(
-        RichText::new("＋ เพิ่มเพลงในโปรแกรม").font(bold(14.5)).color(ACCENT_INK),
+        RichText::new(format!("{} เพิ่มเพลงในโปรแกรม", icons::PLUS))
+            .font(bold(14.0))
+            .color(ACCENT_INK),
     )
     .fill(ACCENT)
     .stroke(Stroke::NONE)
     .corner_radius(egui::CornerRadius::same(10))
-    .min_size(Vec2::new(220.0, 44.0));
+    .min_size(Vec2::new(210.0, 42.0));
     if ui.add(add_btn).clicked() {
         *open_add = true;
     }
-    ui.add_space(16.0);
+
     if !queue.is_empty() {
         let ready = queue
             .iter()
@@ -1154,24 +1520,24 @@ fn idle_view(
                 )
             })
             .count();
-        badge(
-            ui,
-            &format!(
+        ui.add_space(16.0);
+        ui.label(
+            RichText::new(format!(
                 "ในคิว {} เพลง · พร้อมเล่น {} · กำลังเตรียม {}",
                 queue.len(),
                 ready,
                 working
-            ),
-            MUTED,
-            alpha(MUTED, 16),
+            ))
+            .size(11.5)
+            .color(DIM),
         );
         if working > 0 {
-            ui.add_space(10.0);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(14.0));
+                ui.add(egui::Spinner::new().size(12.0));
                 ui.label(
                     RichText::new("กำลังเตรียมเสียงร้อง เพลงแรกจะเริ่มอัตโนมัติเมื่อพร้อม")
-                        .size(12.0)
+                        .size(11.5)
                         .color(MUTED),
                 );
             });
@@ -1193,76 +1559,64 @@ fn idle_view(
         }
         if !missing.is_empty() {
             ui.add_space(18.0);
-            egui::Frame::new()
-                .fill(CARD)
-                .corner_radius(egui::CornerRadius::same(12))
-                .inner_margin(Margin::same(12))
-                .stroke(Stroke::new(1.0, alpha(ACCENT, 60)))
-                .show(ui, |ui| {
-                    ui.set_max_width(520.0);
-                    for m in missing {
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(format!("⚠ {m}")).size(12.0).color(MUTED),
-                            )
-                            .wrap(),
-                        );
-                    }
-                });
+            card_frame().show(ui, |ui| {
+                ui.set_max_width(520.0);
+                for m in missing {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!("{} {m}", icons::WARNING)).size(12.0).color(MUTED),
+                        )
+                        .wrap(),
+                    );
+                }
+            });
         }
 
         // Auto-install progress / retry panel.
         let install = &dto.server.install;
         if install.status == "installing" {
             ui.add_space(10.0);
-            egui::Frame::new()
-                .fill(CARD)
-                .corner_radius(egui::CornerRadius::same(12))
-                .inner_margin(Margin::same(12))
-                .stroke(Stroke::new(1.0, BORDER))
-                .show(ui, |ui| {
-                    ui.set_max_width(520.0);
-                    ui.horizontal(|ui| {
-                        ui.add(egui::Spinner::new().size(14.0));
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(&install.message).size(12.0).color(TEXT),
-                            )
-                            .wrap(),
-                        );
-                    });
-                    ui.add_space(6.0);
+            card_frame().show(ui, |ui| {
+                ui.set_max_width(520.0);
+                ui.horizontal(|ui| {
+                    ui.add(egui::Spinner::new().size(14.0));
                     ui.add(
-                        egui::ProgressBar::new(install.progress as f32 / 100.0)
-                            .fill(ACCENT)
-                            .desired_width(480.0),
+                        egui::Label::new(RichText::new(&install.message).size(12.0).color(TEXT))
+                            .wrap(),
                     );
-                    if let Some(detail) = install.detail.as_deref().filter(|d| !d.is_empty()) {
-                        ui.add_space(4.0);
-                        ui.add(
-                            egui::Label::new(RichText::new(detail).size(10.5).color(MUTED))
-                                .truncate(),
-                        );
-                    }
-                    ui.add_space(6.0);
-                    let cancel_btn =
-                        egui::Button::new(RichText::new("ยกเลิกการติดตั้ง").size(12.0).color(MUTED));
-                    if ui.add(cancel_btn).clicked() {
-                        shared.cancel_install();
-                    }
                 });
+                ui.add_space(6.0);
+                ui.add(
+                    egui::ProgressBar::new(install.progress as f32 / 100.0)
+                        .fill(ACCENT)
+                        .desired_width(480.0),
+                );
+                if let Some(detail) = install.detail.as_deref().filter(|d| !d.is_empty()) {
+                    ui.add_space(4.0);
+                    ui.add(
+                        egui::Label::new(RichText::new(detail).size(10.5).color(MUTED))
+                            .truncate(),
+                    );
+                }
+                ui.add_space(6.0);
+                let cancel_btn =
+                    egui::Button::new(RichText::new("ยกเลิกการติดตั้ง").size(12.0).color(MUTED));
+                if ui.add(cancel_btn).clicked() {
+                    shared.cancel_install();
+                }
+            });
         } else if install.status == "failed" {
             ui.add_space(10.0);
             egui::Frame::new()
                 .fill(CARD)
                 .corner_radius(egui::CornerRadius::same(12))
-                .inner_margin(Margin::same(12))
+                .inner_margin(Margin::same(14))
                 .stroke(Stroke::new(1.0, alpha(RED, 70)))
                 .show(ui, |ui| {
                     ui.set_max_width(520.0);
                     ui.add(
                         egui::Label::new(
-                            RichText::new(format!("⚠ {}", install.message)).size(12.0).color(RED),
+                            RichText::new(format!("{} {}", icons::WARNING, install.message)).size(12.0).color(RED),
                         )
                         .wrap(),
                     );
@@ -1288,14 +1642,13 @@ fn idle_view(
             ui.add_space(8.0);
             ui.label(
                 RichText::new("โหมดทดสอบเสียง (ไม่พบอุปกรณ์เสียงออก) — คิวจะเล่นต่อแบบไม่มีเสียง")
-                    .size(11.0)
-                    .color(DIM),
+                    .size(11.0).color(DIM),
             );
         }
         if let Some(err) = &engine.device_error {
             ui.add_space(8.0);
             let short: String = err.chars().take(140).collect();
-            ui.label(RichText::new(format!("⚠ อุปกรณ์เสียงมีปัญหา: {short}")).size(11.0).color(RED));
+            ui.label(RichText::new(format!("{} อุปกรณ์เสียงมีปัญหา: {short}", icons::WARNING)).size(11.0).color(RED));
         }
     }
 }
@@ -1315,27 +1668,23 @@ fn draw_lyrics(ui: &mut egui::Ui, lyrics: &Lyrics, position_secs: f64) {
             let line = &lyrics.synced[i];
             let is_active = active == Some(i);
             if is_active {
-                ui.add_space(8.0);
+                ui.add_space(10.0);
                 ui.add(
-                    egui::Label::new(
-                        RichText::new(&line.text).font(bold(30.0)).color(ACCENT),
-                    )
-                    .wrap(),
+                    egui::Label::new(RichText::new(&line.text).font(bold(32.0)).color(ACCENT))
+                        .wrap(),
                 );
-                ui.add_space(8.0);
+                ui.add_space(10.0);
             } else {
                 let is_next = active.map(|a| i == a + 1).unwrap_or(i == 0);
                 let color = if is_next { TEXT } else { DIM };
-                let size = if is_next { 18.0 } else { 15.0 };
+                let size = if is_next { 19.0 } else { 16.0 };
                 ui.add(
                     egui::Label::new(RichText::new(&line.text).size(size).color(color)).wrap(),
                 );
             }
-            ui.add_space(5.0);
+            ui.add_space(6.0);
         }
     } else if let Some(plain) = lyrics.plain.as_deref().filter(|p| !p.trim().is_empty()) {
-        ui.label(RichText::new("เนื้อเพลง").size(12.0).color(MUTED));
-        ui.add_space(4.0);
         let h = (ui.available_height() - 10.0).max(80.0);
         egui::ScrollArea::vertical()
             .id_salt("plain_lyrics")
@@ -1354,7 +1703,7 @@ fn draw_lyrics(ui: &mut egui::Ui, lyrics: &Lyrics, position_secs: f64) {
         ui.add_space(40.0);
         ui.label(
             RichText::new("ไม่พบเนื้อเพลงสำหรับเพลงนี้")
-                .size(18.0)
+                .size(17.0)
                 .color(MUTED),
         );
         ui.add_space(4.0);
@@ -1366,224 +1715,81 @@ fn draw_lyrics(ui: &mut egui::Ui, lyrics: &Lyrics, position_secs: f64) {
     }
 }
 
-fn controls(
+fn transport(
     ui: &mut egui::Ui,
     shared: &Arc<Shared>,
     engine: &EngineSnapshot,
     has_current: bool,
-    _queue: &[GuiQueueItem],
 ) {
     let enabled = engine.has_track && has_current;
     let dur = engine.duration_secs.max(0.01);
     let mut pos = engine.position_secs.clamp(0.0, dur);
 
-    egui::Frame::new()
-        .fill(CARD)
-        .corner_radius(egui::CornerRadius::same(12))
-        .inner_margin(Margin::symmetric(16, 12))
-        .stroke(Stroke::new(1.0, BORDER))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(fmt_time(pos)).size(11.5).color(DIM));
+        let remaining = (ui.available_width() - 86.0).max(80.0);
+        ui.spacing_mut().slider_width = remaining;
+        let resp = ui.add_enabled(
+            enabled,
+            egui::Slider::new(&mut pos, 0.0..=dur).show_value(false),
+        );
+        if resp.changed() {
+            shared.engine.seek(pos);
+        }
+        ui.label(
+            RichText::new(fmt_time(engine.duration_secs))
+                .size(11.5)
+                .color(DIM),
+        );
+    });
 
-            // Progress / seek row.
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(fmt_time(pos))
-                        .font(bold(12.0))
-                        .color(MUTED),
-                );
-                let remaining = (ui.available_width() - 92.0).max(100.0);
-                ui.spacing_mut().slider_width = remaining;
-                let resp = ui.add_enabled(
-                    enabled,
-                    egui::Slider::new(&mut pos, 0.0..=dur).show_value(false),
-                );
-                if resp.changed() {
-                    shared.engine.seek(pos);
+    ui.add_space(2.0);
+    ui.vertical_centered(|ui| {
+        ui.horizontal(|ui| {
+            let restart = egui::Button::new(RichText::new(icons::ARROW_COUNTER_CLOCKWISE).size(14.0).color(MUTED))
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(38.0, 38.0));
+            if ui
+                .add_enabled(enabled, restart)
+                .on_hover_text("เริ่มใหม่")
+                .clicked()
+            {
+                shared.engine.seek(0.0);
+                if engine.paused && engine.has_track && !engine.ended {
+                    shared.engine.play();
                 }
-                ui.label(
-                    RichText::new(fmt_time(engine.duration_secs))
-                        .font(bold(12.0))
-                        .color(MUTED),
-                );
-            });
+            }
 
-            ui.add_space(6.0);
+            let label = if engine.playing {
+                format!("{} หยุดชั่วคราว", icons::PAUSE)
+            } else {
+                format!("{} เล่น", icons::PLAY)
+            };
+            let play_btn = egui::Button::new(
+                RichText::new(label).font(bold(14.5)).color(ACCENT_INK),
+            )
+            .fill(ACCENT)
+            .stroke(Stroke::NONE)
+            .corner_radius(egui::CornerRadius::same(10))
+            .min_size(Vec2::new(150.0, 40.0));
+            if ui.add_enabled(enabled, play_btn).clicked() {
+                shared.engine.toggle_play();
+            }
 
-            // Transport buttons row.
-            ui.vertical_centered(|ui| {
-                ui.horizontal(|ui| {
-                    let restart =
-                        egui::Button::new(RichText::new("↺ เริ่มใหม่").size(13.0).color(MUTED))
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::new(1.0, BORDER))
-                            .corner_radius(egui::CornerRadius::same(10))
-                            .min_size(Vec2::new(108.0, 42.0));
-                    if ui.add_enabled(enabled, restart).clicked() {
-                        shared.engine.seek(0.0);
-                        if engine.paused && engine.has_track && !engine.ended {
-                            shared.engine.play();
-                        }
-                    }
-
-                    let label = if engine.playing {
-                        "⏸ หยุดชั่วคราว"
-                    } else {
-                        "▶ เล่น"
-                    };
-                    let play_btn =
-                        egui::Button::new(RichText::new(label).font(bold(16.0)).color(ACCENT_INK))
-                            .fill(ACCENT)
-                            .stroke(Stroke::NONE)
-                            .corner_radius(egui::CornerRadius::same(10))
-                            .min_size(Vec2::new(172.0, 44.0));
-                    if ui.add_enabled(enabled, play_btn).clicked() {
-                        shared.engine.toggle_play();
-                    }
-
-                    let skip_btn =
-                        egui::Button::new(RichText::new("⏭ ข้ามเพลง").size(13.0).color(MUTED))
-                            .fill(Color32::TRANSPARENT)
-                            .stroke(Stroke::new(1.0, BORDER))
-                            .corner_radius(egui::CornerRadius::same(10))
-                            .min_size(Vec2::new(108.0, 42.0));
-                    if ui
-                        .add_enabled(has_current, skip_btn)
-                        .on_hover_text("ข้ามไปเพลงถัดไปในคิว")
-                        .clicked()
-                    {
-                        let _ = shared.cmd_tx.send(Cmd::Skip);
-                    }
-                });
-            });
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(6.0);
-
-            // Effects / key / speed / vocal / volume row(s).
-            ui.horizontal_wrapped(|ui| {
-                // Key shift
-                ui.label(RichText::new("คีย์").size(12.0).color(MUTED));
-                let pitch = engine.pitch_semitones.round() as i32;
-                if ui.add_enabled(enabled, egui::Button::new("−")).clicked() {
-                    shared.engine.set_pitch((pitch - 1).clamp(-6, 6) as f32);
-                }
-                ui.add_sized(
-                    Vec2::new(38.0, 26.0),
-                    egui::Label::new(
-                        RichText::new(format!("{:+.0}", pitch))
-                            .font(bold(13.5))
-                            .color(if pitch == 0 { TEXT } else { ACCENT }),
-                    ),
-                );
-                if ui.add_enabled(enabled, egui::Button::new("+")).clicked() {
-                    shared.engine.set_pitch((pitch + 1).clamp(-6, 6) as f32);
-                }
-                if pitch != 0
-                    && ui
-                        .add_enabled(enabled, egui::Button::new("0").small())
-                        .clicked()
-                {
-                    shared.engine.set_pitch(0.0);
-                }
-
-                ui.add_space(8.0);
-                // Speed
-                ui.label(RichText::new("ความเร็ว").size(12.0).color(MUTED));
-                let speed = (engine.speed * 100.0).round() / 100.0;
-                if ui.add_enabled(enabled, egui::Button::new("−")).clicked() {
-                    shared.engine.set_speed((speed - 0.05).clamp(0.5, 1.5));
-                }
-                ui.add_sized(
-                    Vec2::new(54.0, 26.0),
-                    egui::Label::new(
-                        RichText::new(format!("x{:.2}", speed))
-                            .font(bold(13.5))
-                            .color(if (speed - 1.0).abs() < 0.001 { TEXT } else { ACCENT }),
-                    ),
-                );
-                if ui.add_enabled(enabled, egui::Button::new("+")).clicked() {
-                    shared.engine.set_speed((speed + 0.05).clamp(0.5, 1.5));
-                }
-                if (speed - 1.0).abs() > 0.001
-                    && ui
-                        .add_enabled(enabled, egui::Button::new("1x").small())
-                        .clicked()
-                {
-                    shared.engine.set_speed(1.0);
-                }
-
-                ui.add_space(8.0);
-                // Vocal / karaoke
-                let karaoke = engine.vocal_gain < 0.01;
-                let karaoke_btn = egui::Button::new(
-                    RichText::new("🎤 คาราโอเกะ")
-                        .size(12.0)
-                        .color(if karaoke { ACCENT_INK } else { MUTED }),
-                )
-                .fill(if karaoke { ACCENT } else { CARD2 })
-                .stroke(Stroke::new(
-                    1.0,
-                    if karaoke { Color32::TRANSPARENT } else { BORDER },
-                ))
-                .corner_radius(egui::CornerRadius::same(8));
-                if ui
-                    .add_enabled(enabled, karaoke_btn)
-                    .on_hover_text("ตัดเสียงร้องออก")
-                    .clicked()
-                {
-                    shared.engine.set_vocal_gain(0.0);
-                }
-                let original_btn = egui::Button::new(
-                    RichText::new("🎙 เสียงต้นฉบับ")
-                        .size(12.0)
-                        .color(if !karaoke { ACCENT_INK } else { MUTED }),
-                )
-                .fill(if !karaoke { ACCENT } else { CARD2 })
-                .stroke(Stroke::new(
-                    1.0,
-                    if !karaoke { Color32::TRANSPARENT } else { BORDER },
-                ))
-                .corner_radius(egui::CornerRadius::same(8));
-                if ui
-                    .add_enabled(enabled, original_btn)
-                    .on_hover_text("เปิดเสียงร้องต้นฉบับ")
-                    .clicked()
-                {
-                    shared.engine.set_vocal_gain(1.0);
-                }
-
-                ui.add_space(8.0);
-                // Vocal level
-                ui.label(RichText::new("เสียงร้อง").size(12.0).color(MUTED));
-                let mut vocal_pct = (engine.vocal_gain * 100.0).clamp(0.0, 150.0);
-                ui.spacing_mut().slider_width = 80.0;
-                if ui
-                    .add_enabled(
-                        enabled,
-                        egui::Slider::new(&mut vocal_pct, 0.0..=100.0).show_value(false),
-                    )
-                    .changed()
-                {
-                    shared.engine.set_vocal_gain(vocal_pct / 100.0);
-                }
-                ui.label(RichText::new(format!("{:.0}%", vocal_pct)).size(11.0).color(MUTED));
-
-                ui.add_space(8.0);
-                // Master volume
-                ui.label(RichText::new("เสียง").size(12.0).color(MUTED));
-                let mut vol_pct = (engine.volume * 100.0).clamp(0.0, 100.0);
-                ui.spacing_mut().slider_width = 80.0;
-                if ui
-                    .add(egui::Slider::new(&mut vol_pct, 0.0..=100.0).show_value(false))
-                    .changed()
-                {
-                    shared.engine.set_volume(vol_pct / 100.0);
-                }
-                ui.label(RichText::new(format!("{:.0}%", vol_pct)).size(11.0).color(MUTED));
-            });
+            let skip = egui::Button::new(RichText::new(icons::SKIP_FORWARD).size(14.0).color(MUTED))
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(38.0, 38.0));
+            if ui
+                .add_enabled(has_current, skip)
+                .on_hover_text("ข้ามไปเพลงถัดไปในคิว")
+                .clicked()
+            {
+                let _ = shared.cmd_tx.send(Cmd::Skip);
+            }
         });
+    });
 }
 
 fn fmt_time(secs: f64) -> String {

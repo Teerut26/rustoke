@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -10,8 +10,11 @@ use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use rubberband::{Options, Stretcher};
 
 const STEREO: usize = 2;
-const TARGET_FIFO_FRAMES: usize = 2048;
-const INPUT_BLOCK_MAX: usize = 8192;
+const TARGET_FIFO_FRAMES: usize = 4096;
+const INPUT_BLOCK_MAX: usize = 2048;
+const PREFERRED_BUFFER_FRAMES: u32 = 1024;
+const PUMP_ITERS_PREFILL: usize = 16;
+const PUMP_ITERS_CALLBACK: usize = 3;
 const MIN_PITCH: f32 = -12.0;
 const MAX_PITCH: f32 = 12.0;
 const MIN_SPEED: f32 = 0.5;
@@ -68,7 +71,6 @@ pub struct EngineState {
     out_l: Vec<f32>,
     out_r: Vec<f32>,
     scratch: Vec<f32>,
-    device_error: Option<String>,
     null_output: bool,
 }
 
@@ -100,7 +102,6 @@ impl EngineState {
             out_l: Vec::with_capacity(INPUT_BLOCK_MAX),
             out_r: Vec::with_capacity(INPUT_BLOCK_MAX),
             scratch: Vec::with_capacity(4096),
-            device_error: None,
             null_output,
         }
     }
@@ -127,6 +128,11 @@ impl EngineState {
         } else {
             self.pad_remaining = 0;
             self.skip_output = 0;
+        }
+        // Pre-fill the playback FIFO on the controlling thread so the audio
+        // callback does not have to do heavy rubberband work on its first call.
+        if self.track.is_some() {
+            self.pump_with_budget(PUMP_ITERS_PREFILL);
         }
     }
 
@@ -161,11 +167,12 @@ impl EngineState {
     }
 
     /// Generate more output into `fifo` by feeding input blocks to the stretcher.
-    fn pump(&mut self) {
+    /// Bounded by `max_iters` so the audio callback can never stall for too long.
+    fn pump_with_budget(&mut self, max_iters: usize) {
         if self.final_done || self.fifo.len() >= TARGET_FIFO_FRAMES {
             return;
         }
-        for _ in 0..12 {
+        for _ in 0..max_iters {
             if self.fifo.len() >= TARGET_FIFO_FRAMES || self.final_done {
                 return;
             }
@@ -282,12 +289,20 @@ impl EngineState {
         let volume = self.volume.clamp(0.0, 2.0);
         let speed = self.speed.clamp(MIN_SPEED, MAX_SPEED) as f64;
 
+        // Top up the FIFO a little at the start of each callback, with a hard
+        // work budget so the real-time thread always returns on time.
+        self.pump_with_budget(PUMP_ITERS_CALLBACK);
+
         for f in 0..frames {
-            while self.fifo.is_empty() && !self.final_done {
-                self.pump();
+            if self.fifo.is_empty() && !self.final_done {
+                self.pump_with_budget(PUMP_ITERS_CALLBACK);
             }
             let Some(sample) = self.fifo.pop_front() else {
-                self.ended = true;
+                if self.final_done {
+                    self.ended = true;
+                }
+                // Starved under heavy CPU load: output silence for the rest of
+                // this buffer instead of blocking the audio callback.
                 break;
             };
             let l = (sample[0] * volume).clamp(-1.0, 1.0);
@@ -323,25 +338,6 @@ impl EngineState {
         self.scratch = scratch;
     }
 
-    fn snapshot(&self) -> EngineSnapshot {
-        let rate = self.output_rate.max(1) as f64;
-        let active = self.track.is_some() && !self.paused && !self.ended;
-        EngineSnapshot {
-            has_track: self.track.is_some(),
-            playing: active,
-            paused: self.paused,
-            ended: self.ended,
-            position_secs: (self.pos_out_frames / rate).clamp(0.0, self.duration_secs()),
-            duration_secs: self.duration_secs(),
-            pitch_semitones: self.pitch_semitones,
-            speed: self.speed,
-            vocal_gain: self.vocal_gain,
-            volume: self.volume,
-            device_error: self.device_error.clone(),
-            null_output: self.null_output,
-        }
-    }
-
     fn duration_secs(&self) -> f64 {
         self.total_frames as f64 / self.output_rate.max(1) as f64
     }
@@ -363,19 +359,120 @@ pub struct EngineSnapshot {
     pub null_output: bool,
 }
 
+/// Lock-free snapshot shared with the UI/web threads so polling state never
+/// contends with the real-time audio callback.
+struct SnapshotShared {
+    has_track: AtomicBool,
+    playing: AtomicBool,
+    paused: AtomicBool,
+    ended: AtomicBool,
+    position_bits: AtomicU64,
+    duration_bits: AtomicU64,
+    pitch_bits: AtomicU32,
+    speed_bits: AtomicU32,
+    vocal_bits: AtomicU32,
+    volume_bits: AtomicU32,
+    null_output: bool,
+    device_error: Mutex<Option<String>>,
+}
+
+impl SnapshotShared {
+    fn from_state(st: &EngineState) -> Self {
+        let snap = Self {
+            has_track: AtomicBool::new(false),
+            playing: AtomicBool::new(false),
+            paused: AtomicBool::new(false),
+            ended: AtomicBool::new(false),
+            position_bits: AtomicU64::new(0),
+            duration_bits: AtomicU64::new(0),
+            pitch_bits: AtomicU32::new(0),
+            speed_bits: AtomicU32::new(1.0f32.to_bits()),
+            vocal_bits: AtomicU32::new(0),
+            volume_bits: AtomicU32::new(0),
+            null_output: st.null_output,
+            device_error: Mutex::new(None),
+        };
+        snap.store(st);
+        snap
+    }
+
+    fn store(&self, st: &EngineState) {
+        let rate = st.output_rate.max(1) as f64;
+        let duration = st.duration_secs();
+        let position = (st.pos_out_frames / rate).clamp(0.0, duration);
+        let active = st.track.is_some() && !st.paused && !st.ended;
+        self.has_track.store(st.track.is_some(), Ordering::Relaxed);
+        self.playing.store(active, Ordering::Relaxed);
+        self.paused.store(st.paused, Ordering::Relaxed);
+        self.ended.store(st.ended, Ordering::Relaxed);
+        self.position_bits
+            .store(position.to_bits(), Ordering::Relaxed);
+        self.duration_bits
+            .store(duration.to_bits(), Ordering::Relaxed);
+        self.pitch_bits
+            .store(st.pitch_semitones.to_bits(), Ordering::Relaxed);
+        self.speed_bits.store(st.speed.to_bits(), Ordering::Relaxed);
+        self.vocal_bits
+            .store(st.vocal_gain.to_bits(), Ordering::Relaxed);
+        self.volume_bits
+            .store(st.volume.to_bits(), Ordering::Relaxed);
+    }
+
+    fn to_snapshot(&self) -> EngineSnapshot {
+        let position = f64::from_bits(self.position_bits.load(Ordering::Relaxed));
+        let duration = f64::from_bits(self.duration_bits.load(Ordering::Relaxed));
+        let pitch = f32::from_bits(self.pitch_bits.load(Ordering::Relaxed));
+        let speed = f32::from_bits(self.speed_bits.load(Ordering::Relaxed));
+        let vocal = f32::from_bits(self.vocal_bits.load(Ordering::Relaxed));
+        let volume = f32::from_bits(self.volume_bits.load(Ordering::Relaxed));
+        EngineSnapshot {
+            has_track: self.has_track.load(Ordering::Relaxed),
+            playing: self.playing.load(Ordering::Relaxed),
+            paused: self.paused.load(Ordering::Relaxed),
+            ended: self.ended.load(Ordering::Relaxed),
+            position_secs: position,
+            duration_secs: duration,
+            pitch_semitones: pitch,
+            speed,
+            vocal_gain: vocal,
+            volume,
+            device_error: self
+                .device_error
+                .lock()
+                .ok()
+                .and_then(|guard| guard.clone()),
+            null_output: self.null_output,
+        }
+    }
+
+    fn set_device_error(&self, message: String) {
+        if let Ok(mut slot) = self.device_error.lock() {
+            *slot = Some(message);
+        }
+    }
+}
+
 #[derive(Clone)]
-pub struct EngineHandle(Arc<Mutex<EngineState>>);
+pub struct EngineHandle {
+    state: Arc<Mutex<EngineState>>,
+    snap: Arc<SnapshotShared>,
+}
 
 impl EngineHandle {
+    fn new(state: Arc<Mutex<EngineState>>) -> Self {
+        let snap = Arc::new(SnapshotShared::from_state(&state.lock().unwrap()));
+        Self { state, snap }
+    }
+
     pub fn snapshot(&self) -> EngineSnapshot {
-        self.0.lock().unwrap().snapshot()
+        self.snap.to_snapshot()
     }
 
     /// Decode both stems (blocking) and make the track ready to play (paused until `play`).
     /// Returns the track duration in seconds.
     pub fn load_wavs(&self, instrumental: &Path, vocals: &Path) -> Result<f64, String> {
         let (rate, _channels) = {
-            let st = self.0.lock().unwrap();
+            let st = self.state.lock().unwrap();
             (st.output_rate, st.output_channels)
         };
         let ins = decode_wav_stereo(instrumental, rate)?;
@@ -384,7 +481,7 @@ impl EngineHandle {
         if total == 0 {
             return Err("ไฟล์เสียงที่แยกได้ว่างเปล่า".to_string());
         }
-        let mut st = self.0.lock().unwrap();
+        let mut st = self.state.lock().unwrap();
         st.stop_locked();
         st.track = Some(LoadedTrack {
             instrumental: ins,
@@ -397,52 +494,66 @@ impl EngineHandle {
         st.stretcher = Some(make_stretcher(st.output_rate, st.speed, st.pitch_semitones));
         st.paused = false;
         st.reset_stream_state(0);
+        self.snap.store(&st);
         Ok(total as f64 / st.output_rate.max(1) as f64)
     }
 
     pub fn play(&self) {
-        let mut st = self.0.lock().unwrap();
+        let mut st = self.state.lock().unwrap();
         if st.track.is_some() && !st.ended {
             st.paused = false;
         }
+        self.snap.store(&st);
     }
 
     pub fn toggle_play(&self) {
-        let mut st = self.0.lock().unwrap();
+        let mut st = self.state.lock().unwrap();
         if st.track.is_some() && !st.ended {
             st.paused = !st.paused;
         }
+        self.snap.store(&st);
     }
 
     /// Stop playback and drop decoded audio from memory.
     pub fn stop(&self) {
-        self.0.lock().unwrap().stop_locked();
+        let mut st = self.state.lock().unwrap();
+        st.stop_locked();
+        self.snap.store(&st);
     }
 
     pub fn seek(&self, secs: f64) {
-        let mut st = self.0.lock().unwrap();
+        let mut st = self.state.lock().unwrap();
         if st.track.is_none() {
             return;
         }
         let rate = st.output_rate.max(1) as f64;
         let frame = ((secs.max(0.0) * rate).round() as usize).min(st.total_frames);
         st.reset_stream_state(frame);
+        self.snap.store(&st);
     }
 
     pub fn set_pitch(&self, semitones: f32) {
-        self.0.lock().unwrap().pitch_semitones = semitones.clamp(MIN_PITCH, MAX_PITCH);
+        let mut st = self.state.lock().unwrap();
+        st.pitch_semitones = semitones.clamp(MIN_PITCH, MAX_PITCH);
+        self.snap.store(&st);
     }
 
     pub fn set_speed(&self, speed: f32) {
-        self.0.lock().unwrap().speed = speed.clamp(MIN_SPEED, MAX_SPEED);
+        let mut st = self.state.lock().unwrap();
+        st.speed = speed.clamp(MIN_SPEED, MAX_SPEED);
+        self.snap.store(&st);
     }
 
     pub fn set_vocal_gain(&self, gain: f32) {
-        self.0.lock().unwrap().vocal_gain = gain.clamp(0.0, 1.5);
+        let mut st = self.state.lock().unwrap();
+        st.vocal_gain = gain.clamp(0.0, 1.5);
+        self.snap.store(&st);
     }
 
     pub fn set_volume(&self, volume: f32) {
-        self.0.lock().unwrap().volume = volume.clamp(0.0, 1.5);
+        let mut st = self.state.lock().unwrap();
+        st.volume = volume.clamp(0.0, 1.5);
+        self.snap.store(&st);
     }
 }
 
@@ -494,18 +605,24 @@ fn build_stream<T>(
     device: &cpal::Device,
     config: StreamConfig,
     state: Arc<Mutex<EngineState>>,
+    snap: Arc<SnapshotShared>,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample + FromSample<f32>,
 {
     let channels = config.channels as usize;
-    let err_state = state.clone();
+    let cb_snap = snap.clone();
+    let err_snap = snap;
+    let last_xrun_log = Arc::new(Mutex::new(None::<Instant>));
     device
         .build_output_stream(
             config,
             move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
                 match state.try_lock() {
-                    Ok(mut guard) => guard.render_to_typed(data, channels),
+                    Ok(mut guard) => {
+                        guard.render_to_typed(data, channels);
+                        cb_snap.store(&guard);
+                    }
                     Err(_) => {
                         for s in data.iter_mut() {
                             *s = T::EQUILIBRIUM;
@@ -514,9 +631,24 @@ where
                 }
             },
             move |err| {
-                eprintln!("[audio] stream error: {err}");
-                if let Ok(mut guard) = err_state.try_lock() {
-                    guard.device_error = Some(err.to_string());
+                if matches!(err.kind(), cpal::ErrorKind::Xrun) {
+                    // Buffer underrun/overrun is usually a transient CPU spike
+                    // (e.g. while Demucs separates stems). Log at most every 2s
+                    // and never surface it as a device failure.
+                    let mut last = last_xrun_log
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    let now = Instant::now();
+                    let should_log = last
+                        .map(|t| now.duration_since(t) >= Duration::from_secs(2))
+                        .unwrap_or(true);
+                    if should_log {
+                        eprintln!("[audio] stream warning (buffer overload, continuing): {err}");
+                        *last = Some(now);
+                    }
+                } else {
+                    eprintln!("[audio] stream error: {err}");
+                    err_snap.set_device_error(err.to_string());
                 }
             },
             None,
@@ -525,17 +657,20 @@ where
 }
 
 fn start_null_audio(engine: &EngineHandle, reason: Option<String>) -> AudioHost {
-    let state = engine.0.clone();
+    let state = engine.state.clone();
+    let snap = engine.snap.clone();
     let rate = 44100u32;
     {
         let mut st = state.lock().unwrap();
         st.output_rate = rate;
         st.output_channels = 1;
         st.null_output = true;
+        snap.store(&st);
     }
     let stop = Arc::new(AtomicBool::new(false));
     let stop_thread = stop.clone();
     let thread_state = state.clone();
+    let thread_snap = snap.clone();
     let frames = 882usize; // 20ms at 44.1kHz
     let handle = thread::Builder::new()
         .name("rustoke-null-audio".to_string())
@@ -548,6 +683,7 @@ fn start_null_audio(engine: &EngineHandle, reason: Option<String>) -> AudioHost 
                     // Mono null output: challenge is render_to_f32 expects interleaved;
                     // the engine has output_channels = 1, so pass 1 channel.
                     st.render_to_f32(&mut buf, 1);
+                    thread_snap.store(&st);
                 }
                 next += frame_dur;
                 let now = Instant::now();
@@ -579,7 +715,7 @@ pub fn init_audio() -> (EngineHandle, AudioHost) {
             Err(reason) => {
                 eprintln!("[audio] {reason}");
                 let state = Arc::new(Mutex::new(EngineState::new(44100, 1, true)));
-                let engine = EngineHandle(state);
+                let engine = EngineHandle::new(state);
                 let host = start_null_audio(&engine, Some(reason));
                 return (engine, host);
             }
@@ -587,7 +723,7 @@ pub fn init_audio() -> (EngineHandle, AudioHost) {
     }
 
     let state = Arc::new(Mutex::new(EngineState::new(44100, 1, true)));
-    let engine = EngineHandle(state);
+    let engine = EngineHandle::new(state);
     let host = start_null_audio(&engine, None);
     (engine, host)
 }
@@ -601,23 +737,40 @@ fn try_init_cpal() -> Result<(EngineHandle, AudioHost), String> {
         .default_output_config()
         .map_err(|e| format!("อ่านค่าอุปกรณ์เสียงไม่สำเร็จ: {e}"))?;
     let sample_format = supported.sample_format();
-    let config: StreamConfig = supported.into();
+    let mut config: StreamConfig = supported.config();
+    // Request a moderately larger device buffer when the backend exposes a
+    // range; this gives the audio callback more slack during CPU-heavy work.
+    if let cpal::SupportedBufferSize::Range { min, max } = *supported.buffer_size() {
+        let target = PREFERRED_BUFFER_FRAMES.clamp(min, max);
+        config.buffer_size = cpal::BufferSize::Fixed(target);
+    }
     let rate = config.sample_rate;
     let channels = config.channels;
     let state = Arc::new(Mutex::new(EngineState::new(rate, channels, false)));
-    let engine = EngineHandle(state.clone());
+    let engine = EngineHandle::new(state.clone());
+    let snap = engine.snap.clone();
 
-    let stream = match sample_format {
-        SampleFormat::F32 => build_stream::<f32>(&device, config, state.clone())?,
-        SampleFormat::I16 => build_stream::<i16>(&device, config, state.clone())?,
-        SampleFormat::U16 => build_stream::<u16>(&device, config, state.clone())?,
-        SampleFormat::I32 => build_stream::<i32>(&device, config, state.clone())?,
-        SampleFormat::F64 => build_stream::<f64>(&device, config, state.clone())?,
-        SampleFormat::I8 => build_stream::<i8>(&device, config, state.clone())?,
-        SampleFormat::U8 => build_stream::<u8>(&device, config, state.clone())?,
-        other => {
-            return Err(format!("ไม่รองรับรูปแบบเสียงอุปกรณ์: {other:?}"));
+    let build = |cfg: StreamConfig| -> Result<cpal::Stream, String> {
+        match sample_format {
+            SampleFormat::F32 => build_stream::<f32>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::I16 => build_stream::<i16>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::U16 => build_stream::<u16>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::I32 => build_stream::<i32>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::F64 => build_stream::<f64>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::I8 => build_stream::<i8>(&device, cfg, state.clone(), snap.clone()),
+            SampleFormat::U8 => build_stream::<u8>(&device, cfg, state.clone(), snap.clone()),
+            other => Err(format!("ไม่รองรับรูปแบบเสียงอุปกรณ์: {other:?}")),
         }
+    };
+    let stream = match build(config.clone()) {
+        Ok(stream) => stream,
+        Err(err) if matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) => {
+            eprintln!("[audio] ใช้ขนาดบัฟเฟอร์ที่กำหนดไม่ได้ ลองค่าเริ่มต้น: {err}");
+            let mut fallback = config.clone();
+            fallback.buffer_size = cpal::BufferSize::Default;
+            build(fallback)?
+        }
+        Err(err) => return Err(err),
     };
     stream
         .play()
@@ -831,8 +984,7 @@ mod tests {
             "output length should be close to half a second, got {produced} frames"
         );
         // Position should have reached the end of the song.
-        let snap = st.snapshot();
-        assert!((snap.duration_secs - 0.5).abs() < 0.01);
-        assert!(snap.position_secs > 0.35);
+        assert!((st.duration_secs() - 0.5).abs() < 0.01);
+        assert!(st.pos_out_frames / st.output_rate as f64 > 0.35);
     }
 }

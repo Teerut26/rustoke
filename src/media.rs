@@ -86,6 +86,42 @@ fn strip_ansi(s: &str) -> String {
     out
 }
 
+/// True when yt-dlp's error looks like YouTube is asking for a signed-in session
+/// (bot gate, age/private/members-only gate, etc.).
+pub fn is_youtube_login_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    const NEEDLES: &[&str] = &[
+        "sign in to confirm",
+        "not a bot",
+        "login required",
+        "login details are needed",
+        "log in to",
+        "sign in to",
+        "requires login",
+        "use --cookies",
+        "--cookies-from-browser",
+        "account cookies",
+        "cookies for the authentication",
+        "confirm your age",
+        "age-restricted",
+        "age restricted",
+        "this video is private",
+        "private video",
+        "members-only",
+        "members only",
+        "join this channel",
+    ];
+    NEEDLES.iter().any(|needle| t.contains(needle))
+}
+
+/// Append `--cookies <file>` when a YouTube login is active.
+fn push_cookie_args(args: &mut Vec<String>, cookies: Option<&Path>) {
+    if let Some(path) = cookies {
+        args.push("--cookies".to_string());
+        args.push(path.to_string_lossy().to_string());
+    }
+}
+
 fn tail_text(bytes: &[u8], max_lines: usize, max_chars: usize) -> String {
     let text = String::from_utf8_lossy(bytes);
     let text = strip_ansi(&text);
@@ -144,6 +180,7 @@ async fn run_command(
 pub async fn search_youtube(
     cfg: &Config,
     query: &str,
+    cookies: Option<&Path>,
 ) -> Result<Vec<SearchResult>, String> {
     let query = query.trim();
     if query.is_empty() {
@@ -151,16 +188,17 @@ pub async fn search_youtube(
     }
     let n = cfg.search_limit.max(1);
     let expr = format!("ytsearch{n}:{query}");
-    let args: Vec<String> = vec![
+    let mut args: Vec<String> = vec![
         "--dump-single-json".into(),
         "--flat-playlist".into(),
         "--skip-download".into(),
         "--no-warnings".into(),
         "--playlist-end".into(),
         n.to_string(),
-        "--".into(),
-        expr,
     ];
+    push_cookie_args(&mut args, cookies);
+    args.push("--".into());
+    args.push(expr);
     let cancel = CancellationToken::new();
     let out = run_command(&cfg.yt_dlp, &args, Duration::from_secs(30), &cancel)
         .await
@@ -207,19 +245,24 @@ pub async fn search_youtube(
 }
 
 /// Resolve a pasted YouTube URL into metadata using yt-dlp.
-pub async fn resolve_url(cfg: &Config, url: &str) -> Result<SearchResult, String> {
+pub async fn resolve_url(
+    cfg: &Config,
+    url: &str,
+    cookies: Option<&Path>,
+) -> Result<SearchResult, String> {
     let url = url.trim();
     if !is_youtube_url(url) {
         return Err("รองรับเฉพาะลิงก์ YouTube (youtube.com / youtu.be) เท่านั้น".to_string());
     }
-    let args: Vec<String> = vec![
+    let mut args: Vec<String> = vec![
         "--dump-single-json".into(),
         "--no-playlist".into(),
         "--skip-download".into(),
         "--no-warnings".into(),
-        "--".into(),
-        url.to_string(),
     ];
+    push_cookie_args(&mut args, cookies);
+    args.push("--".into());
+    args.push(url.to_string());
     let cancel = CancellationToken::new();
     let out = run_command(&cfg.yt_dlp, &args, Duration::from_secs(45), &cancel)
         .await
@@ -273,10 +316,11 @@ pub async fn download_audio(
     cfg: &Config,
     url: &str,
     workdir: &Path,
+    cookies: Option<&Path>,
     cancel: &CancellationToken,
 ) -> Result<PathBuf, CmdError> {
     let template = workdir.join("input.%(ext)s");
-    let args: Vec<String> = vec![
+    let mut args: Vec<String> = vec![
         "--no-playlist".into(),
         "--no-warnings".into(),
         "--no-progress".into(),
@@ -289,9 +333,10 @@ pub async fn download_audio(
         "0".into(),
         "-o".into(),
         template.to_string_lossy().to_string(),
-        "--".into(),
-        url.to_string(),
     ];
+    push_cookie_args(&mut args, cookies);
+    args.push("--".into());
+    args.push(url.to_string());
     match run_command(&cfg.yt_dlp, &args, Duration::from_secs(300), cancel).await {
         Ok(_) => {}
         Err(other) => return Err(other),
@@ -467,5 +512,34 @@ mod tests {
     fn ansi_is_stripped() {
         let s = "\u{1b}[31merror\u{1b}[0m happened";
         assert_eq!(strip_ansi(s), "error happened");
+    }
+
+    #[test]
+    fn detects_youtube_login_errors() {
+        assert!(is_youtube_login_error(
+            "yt-dlp ทำงานไม่สำเร็จ: ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication."
+        ));
+        assert!(is_youtube_login_error(
+            "ERROR: [youtube] xyz: Sign in to confirm your age. This video may be inappropriate for some users."
+        ));
+        assert!(is_youtube_login_error(
+            "ERROR: [youtube] xyz: Private video. Sign in if you've been granted access"
+        ));
+        assert!(!is_youtube_login_error(
+            "yt-dlp ทำงานไม่สำเร็จ: ERROR: Unable to download webpage: network timeout"
+        ));
+        assert!(!is_youtube_login_error("yt-dlp ทำงานไม่สำเร็จ"));
+    }
+
+    #[test]
+    fn cookie_args_are_optional() {
+        let mut args = vec!["--no-warnings".to_string()];
+        push_cookie_args(&mut args, None);
+        assert_eq!(args.len(), 1);
+        push_cookie_args(&mut args, Some(Path::new("/tmp/cookies.txt")));
+        assert_eq!(
+            args,
+            vec!["--no-warnings", "--cookies", "/tmp/cookies.txt"]
+        );
     }
 }

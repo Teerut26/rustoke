@@ -10,6 +10,7 @@ axum = "0.8"
 cpal = "0.18"
 eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
 egui = "0.38"
+egui-phosphor = "0.15"
 hound = "3.5"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

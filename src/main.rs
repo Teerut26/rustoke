@@ -11,6 +11,7 @@ mod model;
 mod server;
 mod state;
 mod tunnel;
+mod youtube_auth;
 
 use config::Config;
 use state::{Cmd, Shared};

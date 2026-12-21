@@ -14,6 +14,7 @@
 - **QR Code + Cloudflare Quick Tunnel**: เปิด `cloudflared tunnel --url http://127.0.0.1:<port>` อัตโนมัติ แล้วโชว์ QR ของลิงก์ `https://*.trycloudflare.com`
 - **เว็บรีโมตบนมือถือ (ภาษาไทย)**: ตั้งชื่อเล่น, ค้นหา YouTube หรือวางลิงก์, ดูคิว/เพลงกำลังเล่น, ลบเพลงของตัวเอง; เป็นไฟล์ HTML เดียวฝังในไบนารี
 - **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
+- **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบจำเซสชันไว้ใช้กับ yt-dlp (`--cookies`) จนกว่าจะออกจากระบบ ใช้แก้ปัญหา “Sign in to confirm you’re not a bot” / คลิปจำกัดอายุ
 - **Demucs 2 stems**: `vocals.wav` + `no_vocals.wav` (instrumental) แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดล Demucs ได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที)
 - **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
@@ -190,7 +191,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 - Quick Tunnel เป็นลิงก์สาธารณะแบบสุ่มใหม่ทุกครั้งที่เปิดแอป และปิดเมื่อปิดแอป — ใครมีลิงก์ก็เพิ่มเพลงได้ (ไม่มีรหัสผ่าน) เหมาะกับงานปาร์ตี้ในบ้าน/วงแคบ
 - ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
-- วิดีโอ YouTube บางคลิปอาจดาวน์โหลดไม่ได้ผ่าน yt-dlp (ต้องล็อกอิน/จำกัดอายุ/DRM/ผู้ให้บริการบล็อก IP) ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" ให้ลบออกได้
+- วิดีโอ YouTube บางคลิปอาจดาวน์โหลดไม่ได้ผ่าน yt-dlp (ต้องล็อกอิน/จำกัดอายุ/DRM/ผู้ให้บริการบล็อก IP) ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่งคุกกี้เซสชันให้ yt-dlp อัตโนมัติ (yt-dlp เวอร์ชันใหม่ไม่รองรับ `--username oauth` โดยตรง จึงแลกโทเค็นเป็นคุกกี้ผ่าน `OAuthLogin` → `MergeSession` แล้วเขียนเป็นไฟล์ `youtube_cookies.txt`)
+- ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json` และ `youtube_cookies.txt`, สิทธิ์ 600 บน Unix) — ไฟล์คุกกี้ให้สิทธิ์เข้าถึงบัญชี Google ห้ามแชร์ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
 - ครั้งแรกของ Demucs ต้องอินเทอร์เน็ตสำหรับดาวน์โหลดโมเดล; ถ้าใช้ CPU ล้วนจะใช้เวลาประมาณความยาวเพลงหรือมากกว่า
 
 ---
@@ -204,6 +206,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
 | `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
 | `src/media.rs` | เรียก yt-dlp (search/resolve/download), Demucs (2 stems), ตรวจ dependency |
+| `src/youtube_auth.rs` | ล็อกอิน YouTube แบบ Smart TV (device code), แลกโทเค็นเป็นคุกกี้, เก็บ/ต่ออายุเซสชัน |
 | `src/state.rs` | `Shared`, คิว round-robin, pipeline เตรียมเพลง, director ควบคุมการเล่น, DTO ของ API |
 | `src/audio.rs` | `EngineState`/`EngineHandle`, cpal output, decode/resample WAV, Rubber Band realtime, null audio |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove` |

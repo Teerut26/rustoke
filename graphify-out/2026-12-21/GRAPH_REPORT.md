@@ -1,16 +1,16 @@
 # Graph Report - rustoke  (2026-12-21)
 
 ## Corpus Check
-- 14 files · ~22,659 words
+- 14 files · ~23,326 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 430 nodes · 1107 edges · 33 communities (10 shown, 23 thin omitted)
+- 446 nodes · 1187 edges · 33 communities (10 shown, 23 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5e23abf7`
+- Built from commit: `13abb1e1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -50,16 +50,16 @@
 - vec2
 
 ## God Nodes (most connected - your core abstractions)
-1. `Shared` - 79 edges
-2. `EngineHandle` - 20 edges
-3. `EngineState` - 19 edges
+1. `Shared` - 82 edges
+2. `EngineHandle` - 22 edges
+3. `EngineState` - 20 edges
 4. `SearchResult` - 19 edges
 5. `AudioHost` - 16 edges
 6. `Config` - 16 edges
-7. `install_cloudflared()` - 16 edges
-8. `RustokeApp` - 15 edges
-9. `sidebar()` - 15 edges
-10. `stage()` - 15 edges
+7. `RustokeApp` - 16 edges
+8. `side_panel()` - 16 edges
+9. `install_cloudflared()` - 16 edges
+10. `bold()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Shared` --references--> `EngineHandle`  [EXTRACTED]
@@ -80,23 +80,23 @@
 
 ### Community 0 - "audio.rs"
 Cohesion: 0.08
-Nodes (36): AtomicBool, Device, Drop, JoinHandle, AudioHost, build_stream(), decode_wav_stereo(), EngineHandle (+28 more)
+Nodes (39): AtomicBool, AtomicU32, AtomicU64, Device, Drop, JoinHandle, AudioHost, build_stream() (+31 more)
 
 ### Community 1 - "Shared"
-Cohesion: 0.07
-Nodes (57): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+49 more)
+Cohesion: 0.06
+Nodes (61): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+53 more)
 
 ### Community 2 - "gui.rs"
-Cohesion: 0.11
-Nodes (44): App, Color32, Context, egui, FontFamily, FontId, Frame, HashSet (+36 more)
+Cohesion: 0.10
+Nodes (54): App, Button, Color32, Context, egui, FontFamily, FontId, Frame (+46 more)
 
 ### Community 3 - "media.rs"
-Cohesion: 0.12
-Nodes (32): command, Output, Config, Default, check_dependencies(), CmdError, Deps, download_audio() (+24 more)
+Cohesion: 0.13
+Nodes (31): command, Output, Config, Default, check_dependencies(), CmdError, Deps, download_audio() (+23 more)
 
 ### Community 4 - "lyrics.rs"
-Cohesion: 0.12
-Nodes (27): deserialize, best_from_items(), choose_best_prefers_synced_and_duration(), clean_artist(), clean_lyric_text(), clean_titles(), clean_youtube_title(), fetch_lyrics() (+19 more)
+Cohesion: 0.17
+Nodes (23): deserialize, best_from_items(), choose_best_prefers_synced_and_duration(), clean_artist(), clean_lyric_text(), clean_titles(), clean_youtube_title(), fetch_lyrics() (+15 more)
 
 ### Community 5 - "server.rs"
 Cohesion: 0.17
@@ -127,16 +127,16 @@ Nodes (48): R, app_data_dir(), clean_line(), cloudflared_asset(), cloudflared_as
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Shared` connect `Shared` to `audio.rs`, `gui.rs`, `media.rs`, `server.rs`, `installer.rs`?**
-  _High betweenness centrality (0.331) - this node is a cross-community bridge._
+  _High betweenness centrality (0.336) - this node is a cross-community bridge._
 - **Why does `EngineHandle` connect `audio.rs` to `Shared`?**
-  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **Why does `Config` connect `media.rs` to `Shared`, `config.rs`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
 - **What connects `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `audio.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.07796610169491526 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07869742198100407 - nodes in this community are weakly interconnected._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.06913367756741251 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.060542309490416085 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.11250873515024458 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10069444444444445 - nodes in this community are weakly interconnected._

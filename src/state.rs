@@ -80,6 +80,10 @@ pub struct Shared {
     pub notify: Notify,
     pub deps: Mutex<Deps>,
     pub install: Mutex<InstallState>,
+    /// YouTube Smart TV login state (desktop only).
+    pub youtube_auth: Mutex<crate::youtube_auth::State>,
+    /// Serializes token refresh / cookie minting.
+    pub youtube_refresh_lock: tokio::sync::Mutex<()>,
     pub tunnel: Mutex<TunnelState>,
     pub tools_changed: Notify,
     pub runtime: std::sync::OnceLock<tokio::runtime::Handle>,
@@ -122,6 +126,8 @@ impl Shared {
             notify: Notify::new(),
             deps: Mutex::new(Deps::default()),
             install: Mutex::new(InstallState::default()),
+            youtube_auth: Mutex::new(crate::youtube_auth::load_initial_state()),
+            youtube_refresh_lock: tokio::sync::Mutex::new(()),
             tunnel: Mutex::new(tunnel),
             tools_changed: Notify::new(),
             runtime: std::sync::OnceLock::new(),
@@ -221,7 +227,10 @@ impl Shared {
         if deps.checked && !deps.yt_dlp {
             return Err("เซิร์ฟเวอร์ไม่พบ yt-dlp — ติดตั้ง yt-dlp หรือกำหนด RUSTOKE_YTDLP ก่อนนะ".to_string());
         }
-        let results = media::search_youtube(&self.config, q).await?;
+        let cookies = self.youtube_cookie_file().await;
+        let results = media::search_youtube(&self.config, q, cookies.as_deref())
+            .await
+            .map_err(|e| self.decorate_youtube_error(e))?;
         let mut cache = self.search_cache.lock().unwrap();
         cache.insert(
             key,
@@ -250,7 +259,22 @@ impl Shared {
 
     /// Resolve a pasted YouTube link into metadata.
     pub async fn resolve_link(self: &Arc<Self>, url: &str) -> Result<SearchResult, String> {
-        media::resolve_url(&self.config, url).await
+        let cookies = self.youtube_cookie_file().await;
+        media::resolve_url(&self.config, url, cookies.as_deref())
+            .await
+            .map_err(|e| self.decorate_youtube_error(e))
+    }
+
+    /// When not logged in, login-related yt-dlp failures point the user to the
+    /// TV login in Settings.
+    fn decorate_youtube_error(&self, message: String) -> String {
+        if !self.youtube_is_logged_in() && media::is_youtube_login_error(&message) {
+            format!(
+                "{message} · ต้องล็อกอิน YouTube: เปิด ตั้งค่า → ล็อกอิน YouTube (แบบ Smart TV)"
+            )
+        } else {
+            message
+        }
     }
 
     /// Validate user + metadata, enforce per-user limit & duplicates, and schedule preparation.
@@ -780,9 +804,10 @@ async fn run_pipeline(
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.download_sem.acquire() => p.map_err(|_| "ระบบดาวน์โหลดหยุดทำงาน".to_string())?,
         };
-        let res = media::download_audio(cfg, &info.url, &info.workdir, cancel)
+        let cookies = shared.youtube_cookie_file().await;
+        let res = media::download_audio(cfg, &info.url, &info.workdir, cookies.as_deref(), cancel)
             .await
-            .map_err(|e| e.message("yt-dlp"));
+            .map_err(|e| shared.decorate_youtube_error(e.message("yt-dlp")));
         drop(permit);
         res?
     };
