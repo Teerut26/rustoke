@@ -1092,7 +1092,7 @@ fn youtube_login_section(ui: &mut egui::Ui, shared: &Arc<Shared>) {
     ui.add(
         egui::Label::new(
             RichText::new(
-                "ใช้บัญชี YouTube กับ InnerTube โดยตรง (ไม่ใช้ yt-dlp) — สำหรับคลิปที่ต้องล็อกอินหรือยืนยันว่าไม่ใช่บอท ไม่ต้องส่งรหัสผ่านให้แอป ล็อกอินครั้งเดียวแล้วจำไว้จนกว่าจะออกจากระบบ",
+                "ใช้บัญชี YouTube ผ่าน InnerTube โดยตรง (ไม่ใช้ yt-dlp) — ล็อกอินด้วยโค้ดจาก Smart TV ไม่ต้องส่งรหัสผ่านให้แอป และจำไว้จนกว่าจะออกจากระบบ",
             )
             .size(10.5)
             .color(DIM),

@@ -84,10 +84,10 @@ pub struct Shared {
     pub youtube_auth: Mutex<crate::youtube_auth::State>,
     /// Serializes token refresh.
     pub youtube_refresh_lock: tokio::sync::Mutex<()>,
-    /// Cached innertube-rs client (signed in with the TV login when available).
+    /// Cached anonymous innertube-rs client (default client, used first).
     pub yt_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
-    /// Cached anonymous innertube-rs client used as fallback.
-    pub yt_anon_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
+    /// Cached signed-in `TVHTML5` innertube-rs client (account fallback).
+    pub yt_account_client: tokio::sync::Mutex<Option<Arc<innertube_rs::Innertube>>>,
     pub tunnel: Mutex<TunnelState>,
     pub tools_changed: Notify,
     pub runtime: std::sync::OnceLock<tokio::runtime::Handle>,
@@ -133,7 +133,7 @@ impl Shared {
             youtube_auth: Mutex::new(crate::youtube_auth::load_initial_state()),
             youtube_refresh_lock: tokio::sync::Mutex::new(()),
             yt_client: tokio::sync::Mutex::new(None),
-            yt_anon_client: tokio::sync::Mutex::new(None),
+            yt_account_client: tokio::sync::Mutex::new(None),
             tunnel: Mutex::new(tunnel),
             tools_changed: Notify::new(),
             runtime: std::sync::OnceLock::new(),
@@ -229,22 +229,30 @@ impl Shared {
         if let Some(cached) = self.cached_search(&key) {
             return Ok(cached);
         }
-        let client = self
-            .youtube_client()
-            .await
-            .map_err(|e| self.decorate_youtube_error(e))?;
-        let results = match crate::youtube::search(&client, q, self.config.search_limit).await {
-            Ok(results) => results,
-            Err(primary_err) if self.youtube_is_logged_in() => {
-                eprintln!("[youtube] ค้นหาด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
-                match self.youtube_anon_client().await {
-                    Ok(anon) => crate::youtube::search(&anon, q, self.config.search_limit)
-                        .await
-                        .map_err(|e| self.decorate_youtube_error(e))?,
-                    Err(_) => return Err(self.decorate_youtube_error(primary_err)),
+        // Search uses the signed-in TV client when available (it accepts the
+        // OAuth token); otherwise — or if the account request fails — the
+        // anonymous InnerTube client.
+        let mut results: Option<Vec<SearchResult>> = None;
+        if self.youtube_is_logged_in() {
+            if let Ok(acct) = self.youtube_account_client().await {
+                if let Ok(found) =
+                    crate::youtube::search(&acct, q, self.config.search_limit).await
+                {
+                    results = Some(found);
                 }
             }
-            Err(e) => return Err(self.decorate_youtube_error(e)),
+        }
+        let results = match results {
+            Some(found) => found,
+            None => {
+                let client = self
+                    .youtube_client()
+                    .await
+                    .map_err(|e| self.decorate_youtube_error(e))?;
+                crate::youtube::search(&client, q, self.config.search_limit)
+                    .await
+                    .map_err(|e| self.decorate_youtube_error(e))?
+            }
         };
         let mut cache = self.search_cache.lock().unwrap();
         cache.insert(
@@ -283,16 +291,26 @@ impl Shared {
             .map_err(|e| self.decorate_youtube_error(e))?;
         match crate::youtube::resolve_url(&client, url).await {
             Ok(meta) => Ok(meta),
-            Err(primary_err) if self.youtube_is_logged_in() => {
-                eprintln!("[youtube] อ่านลิงก์ด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
-                match self.youtube_anon_client().await {
-                    Ok(anon) => crate::youtube::resolve_url(&anon, url)
-                        .await
-                        .map_err(|e| self.decorate_youtube_error(e)),
-                    Err(_) => Err(self.decorate_youtube_error(primary_err)),
+            Err(primary_err) => {
+                if self.youtube_is_logged_in() && crate::youtube::is_login_error(&primary_err) {
+                    // TVHTML5 player responses omit title/author, so look the
+                    // video up through the signed-in TV search instead.
+                    if let Some(video_id) = crate::youtube::video_id_from_url(url) {
+                        if let Ok(acct) = self.youtube_account_client().await {
+                            if let Ok(mut found) =
+                                crate::youtube::search(&acct, &video_id, 5).await
+                            {
+                                if let Some(pos) =
+                                    found.iter().position(|r| r.video_id == video_id)
+                                {
+                                    return Ok(found.remove(pos));
+                                }
+                            }
+                        }
+                    }
                 }
+                Err(self.decorate_youtube_error(primary_err))
             }
-            Err(e) => Err(self.decorate_youtube_error(e)),
         }
     }
 
@@ -308,9 +326,10 @@ impl Shared {
         }
     }
 
-    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`),
-    /// falling back to an anonymous session when the signed-in session cannot play
-    /// a public video.
+    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`).
+    /// The anonymous InnerTube client is used first (it works for public videos);
+    /// when YouTube rejects the video as login-required, the signed-in TV client
+    /// is tried as a fallback.
     pub(crate) async fn youtube_download_audio(
         self: &Arc<Self>,
         url: &str,
@@ -323,24 +342,31 @@ impl Shared {
             .map_err(|e| self.decorate_youtube_error(e))?;
         match crate::youtube::download_audio(&self.config, &client, url, workdir, cancel).await {
             Ok(path) => Ok(path),
-            Err(primary_err) if self.youtube_is_logged_in() && !cancel.is_cancelled() => {
-                eprintln!("[youtube] ดาวน์โหลดด้วยบัญชีที่ล็อกอินไม่สำเร็จ: {primary_err}");
-                let _ = std::fs::remove_dir_all(workdir);
-                let _ = std::fs::create_dir_all(workdir);
-                match self.youtube_anon_client().await {
-                    Ok(anon) => crate::youtube::download_audio(
-                        &self.config,
-                        &anon,
-                        url,
-                        workdir,
-                        cancel,
-                    )
-                    .await
-                    .map_err(|e| self.decorate_youtube_error(e)),
-                    Err(_) => Err(self.decorate_youtube_error(primary_err)),
+            Err(primary_err) => {
+                if self.youtube_is_logged_in()
+                    && !cancel.is_cancelled()
+                    && crate::youtube::is_login_error(&primary_err)
+                {
+                    let _ = std::fs::remove_dir_all(workdir);
+                    let _ = std::fs::create_dir_all(workdir);
+                    if let Ok(acct) = self.youtube_account_client().await {
+                        if let Ok(path) = crate::youtube::download_audio(
+                            &self.config,
+                            &acct,
+                            url,
+                            workdir,
+                            cancel,
+                        )
+                        .await
+                        {
+                            return Ok(path);
+                        }
+                    }
+                    let _ = std::fs::remove_dir_all(workdir);
+                    let _ = std::fs::create_dir_all(workdir);
                 }
+                Err(self.decorate_youtube_error(primary_err))
             }
-            Err(e) => Err(self.decorate_youtube_error(e)),
         }
     }
 

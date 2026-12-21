@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use innertube_rs::{Innertube, OAuth2, OAuth2ClientID, OAuth2Tokens};
+use innertube_rs::constants::clients;
+use innertube_rs::{Innertube, OAuth2, OAuth2ClientID, OAuth2Tokens, SessionOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -415,6 +416,22 @@ impl State {
     }
 }
 
+/// Session options matching the YouTube on TV (`TVHTML5`) InnerTube client.
+/// OAuth tokens from the Smart TV device flow are only accepted by this client;
+/// other clients (WEB, TVHTML5_SIMPLY, ...) answer `400 INVALID_ARGUMENT`.
+fn tv_session_options() -> SessionOptions {
+    SessionOptions {
+        client_name: Some(clients::TV_NAME.to_string()),
+        client_version: Some(clients::TV_VERSION.to_string()),
+        user_agent: Some(
+            "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
+                .to_string(),
+        ),
+        device_category: Some("TV".to_string()),
+        ..Default::default()
+    }
+}
+
 /// Load the persisted login (if any) at startup.
 pub fn load_initial_state() -> State {
     // Clean up the obsolete cookie-exchange file from older builds.
@@ -559,7 +576,7 @@ impl Shared {
         remove_auth_files();
         let shared = self.clone();
         self.spawn_bg(async move {
-            *shared.yt_client.lock().await = None;
+            *shared.yt_account_client.lock().await = None;
         });
     }
 
@@ -579,18 +596,10 @@ impl Shared {
         remove_auth_files();
     }
 
-    /// Apply freshly obtained tokens to the cached innertube client, if any.
-    pub(crate) async fn apply_tokens_to_cached_client(&self, tokens: &Tokens) {
-        let Some(oa) = tokens.to_oauth_tokens() else {
-            return;
-        };
-        let cached = self.yt_client.lock().await.clone();
-        if let Some(client) = cached {
-            if client.session.sign_in_with_tokens(oa).await.is_err() {
-                // Drop the session; the next request rebuilds it with the new tokens.
-                *self.yt_client.lock().await = None;
-            }
-        }
+    /// Apply freshly obtained tokens: drop the cached account session so the
+    /// next account request rebuilds it with the new tokens.
+    pub(crate) async fn apply_tokens_to_cached_client(&self, _tokens: &Tokens) {
+        *self.yt_account_client.lock().await = None;
     }
 
     /// Saved tokens that are currently valid, refreshing them with the TV OAuth
@@ -700,13 +709,13 @@ impl Shared {
         }
     }
 
-    /// The signed-in YouTube client (or an anonymous one when logged out).
-    /// Created lazily and cached; `innertube-rs` handles search, player and
-    /// stream deciphering internally.
+    /// Anonymous default InnerTube client. Works without an account and is tried
+    /// first for public videos (search, metadata, playback/download); OAuth TV
+    /// tokens cannot be used with the default clients — only `TVHTML5` accepts
+    /// them, and that client serves SABR-only streams.
     pub async fn youtube_client(self: &Arc<Self>) -> Result<Arc<Innertube>, String> {
         let mut guard = self.yt_client.lock().await;
         if let Some(client) = guard.as_ref() {
-            self.sync_tokens_from_session(client);
             return Ok(client.clone());
         }
         let client = Arc::new(
@@ -714,30 +723,34 @@ impl Shared {
                 .await
                 .map_err(crate::youtube::map_innertube_error)?,
         );
-        if let Some(tokens) = self.fresh_saved_tokens().await {
-            if let Some(oa) = tokens.to_oauth_tokens() {
-                if let Err(e) = client.session.sign_in_with_tokens(oa).await {
-                    eprintln!("[youtube-auth] ใช้บัญชีที่ล็อกอินกับ YouTube ไม่สำเร็จ: {e}");
-                }
-            }
-        }
-        self.sync_tokens_from_session(&client);
         *guard = Some(client.clone());
         Ok(client)
     }
 
-    /// Plain anonymous client used as a fallback when the signed-in session
-    /// cannot play a public video.
-    pub async fn youtube_anon_client(self: &Arc<Self>) -> Result<Arc<Innertube>, String> {
-        let mut guard = self.yt_anon_client.lock().await;
+    /// Signed-in `TVHTML5` InnerTube client (the only client family that accepts
+    /// the Smart TV OAuth token). Used only as a fallback for requests
+    /// that need an account.
+    pub async fn youtube_account_client(self: &Arc<Self>) -> Result<Arc<Innertube>, String> {
+        let mut guard = self.yt_account_client.lock().await;
         if let Some(client) = guard.as_ref() {
+            self.sync_tokens_from_session(client);
             return Ok(client.clone());
         }
-        let client = Arc::new(
-            Innertube::new()
-                .await
-                .map_err(crate::youtube::map_innertube_error)?,
-        );
+        let oauth = self
+            .fresh_saved_tokens()
+            .await
+            .and_then(|tokens| tokens.to_oauth_tokens())
+            .ok_or_else(|| "ยังไม่ได้ล็อกอิน YouTube".to_string())?;
+        let client = Innertube::with_options(tv_session_options())
+            .await
+            .map_err(crate::youtube::map_innertube_error)?;
+        client
+            .session
+            .sign_in_with_tokens(oauth)
+            .await
+            .map_err(crate::youtube::map_innertube_error)?;
+        self.sync_tokens_from_session(&client);
+        let client = Arc::new(client);
         *guard = Some(client.clone());
         Ok(client)
     }
@@ -792,6 +805,17 @@ mod tests {
         assert_eq!(loaded.refresh_token, "r");
         assert!(loaded.client_id.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tv_session_uses_tvhtml5_client() {
+        let opts = tv_session_options();
+        assert_eq!(opts.client_name.as_deref(), Some("TVHTML5"));
+        assert_eq!(opts.client_version.as_deref(), Some(clients::TV_VERSION));
+        assert_eq!(opts.device_category.as_deref(), Some("TV"));
+        let ctx = innertube_rs::Session::build_default_context(&opts);
+        assert_eq!(ctx.client.client_name, "TVHTML5");
+        assert_eq!(ctx.client.client_version, clients::TV_VERSION);
     }
 
     #[test]

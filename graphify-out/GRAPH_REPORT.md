@@ -1,16 +1,16 @@
 # Graph Report - rustoke  (2026-12-22)
 
 ## Corpus Check
-- 16 files · ~27,460 words
+- 16 files · ~27,646 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 541 nodes · 1435 edges · 34 communities (12 shown, 22 thin omitted)
+- 544 nodes · 1441 edges · 34 communities (12 shown, 22 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 9 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9b27f679`
+- Built from commit: `bcf18d83`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -109,7 +109,7 @@ Nodes (18): HTTP API (ใช้โดยเว็บรีโมต), Rustoke �
 
 ### Community 7 - "config.rs"
 Cohesion: 0.13
-Nodes (24): exit, I, mpsc, Config, defaults_are_sane(), help_text(), load_demucs_model_from(), load_saved_demucs_model() (+16 more)
+Nodes (25): exit, I, mpsc, Config, defaults_are_sane(), help_text(), load_demucs_model_from(), load_saved_demucs_model() (+17 more)
 
 ### Community 8 - "push-tag.sh"
 Cohesion: 0.70
@@ -120,12 +120,12 @@ Cohesion: 0.11
 Nodes (50): R, app_data_dir(), cancel(), clean_line(), cloudflared_asset(), cloudflared_asset_is_known(), demucs_venv_dir(), extract_tgz() (+42 more)
 
 ### Community 25 - "youtube.rs"
-Cohesion: 0.15
-Nodes (20): InnertubeError, PlayerResponse, audio_ext_for_mime(), download_audio(), fetch_video(), live_search_resolve_and_download_audio(), map_innertube_error(), parse_duration_text() (+12 more)
+Cohesion: 0.16
+Nodes (19): InnertubeError, PlayerResponse, audio_ext_for_mime(), download_audio(), fetch_video(), live_search_resolve_and_download_audio(), map_innertube_error(), parse_duration_text() (+11 more)
 
 ### Community 33 - "youtube_auth.rs"
 Cohesion: 0.08
-Nodes (48): AtomicUsize, AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, describe_oauth_error(), device_poll_and_refresh_against_mock() (+40 more)
+Nodes (51): AtomicUsize, AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, SessionOptions, describe_oauth_error() (+43 more)
 
 ## Knowledge Gaps
 - **14 isolated node(s):** `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian`, `Windows (PowerShell)`, `ตัวเลือก CLI` (+9 more)
@@ -138,14 +138,14 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `Shared` connect `Shared` to `audio.rs`, `media.rs`, `server.rs`, `config.rs`, `installer.rs`?**
   _High betweenness centrality (0.167) - this node is a cross-community bridge._
 - **Why does `State` connect `server.rs` to `Shared`, `youtube_auth.rs`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
+  _High betweenness centrality (0.096) - this node is a cross-community bridge._
 - **Why does `EngineHandle` connect `audio.rs` to `Shared`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **What connects `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `audio.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.08065268065268065 - nodes in this community are weakly interconnected._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.0585446299732014 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05875077303648732 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.10442890442890443 - nodes in this community are weakly interconnected._

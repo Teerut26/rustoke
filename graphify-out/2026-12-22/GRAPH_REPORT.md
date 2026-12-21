@@ -1,16 +1,16 @@
-# Graph Report - rustoke  (2026-12-21)
+# Graph Report - rustoke  (2026-12-22)
 
 ## Corpus Check
-- 15 files · ~28,272 words
+- 16 files · ~27,617 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 544 nodes · 1493 edges · 34 communities (11 shown, 23 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 7 edges (avg confidence: 0.85)
+- 544 nodes · 1440 edges · 34 communities (12 shown, 22 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 9 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `13abb1e1`
+- Built from commit: `bcf18d83`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -40,7 +40,7 @@
 - ordering
 - path
 - pathbuf
-- post
+- youtube.rs
 - richtext
 - router
 - sampleformat
@@ -51,49 +51,49 @@
 - youtube_auth.rs
 
 ## God Nodes (most connected - your core abstractions)
-1. `Shared` - 52 edges
+1. `Shared` - 56 edges
 2. `EngineHandle` - 22 edges
 3. `EngineState` - 20 edges
-4. `State` - 20 edges
-5. `SearchResult` - 19 edges
-6. `run_login()` - 17 edges
-7. `AudioHost` - 16 edges
-8. `Config` - 16 edges
-9. `bold()` - 16 edges
-10. `RustokeApp` - 16 edges
+4. `SearchResult` - 20 edges
+5. `State` - 17 edges
+6. `AudioHost` - 16 edges
+7. `bold()` - 16 edges
+8. `RustokeApp` - 16 edges
+9. `side_panel()` - 16 edges
+10. `install_cloudflared()` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `cookies_path()` --calls--> `app_data_dir()`  [INFERRED]
+- `legacy_cookies_path()` --calls--> `app_data_dir()`  [INFERRED]
   src/youtube_auth.rs → src/installer.rs
 - `tokens_path()` --calls--> `app_data_dir()`  [INFERRED]
   src/youtube_auth.rs → src/installer.rs
+- `download_audio()` --calls--> `run_command()`  [INFERRED]
+  src/youtube.rs → src/media.rs
 - `Shared` --references--> `EngineHandle`  [EXTRACTED]
   src/state.rs → src/audio.rs
 - `RustokeApp` --references--> `AudioHost`  [EXTRACTED]
   src/gui.rs → src/audio.rs
-- `run_pipeline()` --references--> `Config`  [EXTRACTED]
-  src/state.rs → src/config.rs
 
 ## Import Cycles
 - None detected.
 
-## Communities (34 total, 23 thin omitted)
+## Communities (34 total, 22 thin omitted)
 
 ### Community 0 - "audio.rs"
 Cohesion: 0.08
-Nodes (39): AtomicBool, AtomicU32, AtomicU64, Device, Drop, JoinHandle, AudioHost, build_stream() (+31 more)
+Nodes (38): AtomicBool, AtomicU32, AtomicU64, Device, Drop, JoinHandle, AudioHost, build_stream() (+30 more)
 
 ### Community 1 - "Shared"
 Cohesion: 0.06
-Nodes (62): F, FnOnce, Handle, Instant, Notify, OnceLock, Semaphore, serialize (+54 more)
+Nodes (63): F, FnOnce, Handle, HashMap, Instant, Notify, OnceLock, Semaphore (+55 more)
 
 ### Community 2 - "gui.rs"
-Cohesion: 0.11
-Nodes (54): App, Button, Color32, Context, egui, FontFamily, FontId, Frame (+46 more)
+Cohesion: 0.10
+Nodes (56): App, Button, Color32, Context, egui, FontFamily, FontId, Frame (+48 more)
 
 ### Community 3 - "media.rs"
-Cohesion: 0.12
-Nodes (34): command, Output, Config, Default, check_dependencies(), CmdError, cookie_args_are_optional(), Deps (+26 more)
+Cohesion: 0.13
+Nodes (25): command, Output, check_dependencies(), CmdError, Deps, find_file_recursive(), CancellationToken, Duration (+17 more)
 
 ### Community 4 - "lyrics.rs"
 Cohesion: 0.20
@@ -101,47 +101,51 @@ Nodes (21): deserialize, best_from_items(), choose_best_prefers_synced_and_durat
 
 ### Community 5 - "server.rs"
 Cohesion: 0.17
-Nodes (30): ApiError, Html, api_install_cancel(), api_install_retry(), api_queue(), api_remove(), api_search(), api_state() (+22 more)
+Nodes (31): ApiError, Html, Query, api_install_cancel(), api_install_retry(), api_queue(), api_remove(), api_search() (+23 more)
 
 ### Community 6 - "Rustoke 🎤"
 Cohesion: 0.11
 Nodes (18): HTTP API (ใช้โดยเว็บรีโมต), Rustoke 🎤, Ubuntu / Debian, Windows (PowerShell), การทำงานโดยสรุป, การทดสอบ, คิวและความเป็นธรรม, ช่องโหว่/ข้อควรระวัง (+10 more)
 
 ### Community 7 - "config.rs"
-Cohesion: 0.14
-Nodes (22): exit, I, mpsc, defaults_are_sane(), help_text(), load_demucs_model_from(), load_saved_demucs_model(), parse_headless_no_tunnel() (+14 more)
+Cohesion: 0.13
+Nodes (25): exit, I, mpsc, Config, defaults_are_sane(), help_text(), load_demucs_model_from(), load_saved_demucs_model() (+17 more)
 
 ### Community 8 - "push-tag.sh"
 Cohesion: 0.70
 Nodes (4): fail(), semver_sort(), push-tag.sh script, ver_gt()
 
 ### Community 9 - "installer.rs"
-Cohesion: 0.11
-Nodes (50): R, app_data_dir(), cancel(), clean_line(), cloudflared_asset(), cloudflared_asset_is_known(), demucs_venv_dir(), extract_tgz() (+42 more)
+Cohesion: 0.10
+Nodes (51): R, serialize, app_data_dir(), cancel(), clean_line(), cloudflared_asset(), cloudflared_asset_is_known(), demucs_venv_dir() (+43 more)
+
+### Community 25 - "youtube.rs"
+Cohesion: 0.16
+Nodes (19): InnertubeError, PlayerResponse, audio_ext_for_mime(), download_audio(), fetch_video(), live_search_resolve_and_download_audio(), map_innertube_error(), parse_duration_text() (+11 more)
 
 ### Community 33 - "youtube_auth.rs"
-Cohesion: 0.06
-Nodes (75): AtomicUsize, AxumHeaderMap, Form, HeaderMap, IntoResponse, Response, absorb_cookies(), clean_field() (+67 more)
+Cohesion: 0.08
+Nodes (52): AtomicUsize, AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, SessionOptions, describe_oauth_error() (+44 more)
 
 ## Knowledge Gaps
 - **14 isolated node(s):** `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian`, `Windows (PowerShell)`, `ตัวเลือก CLI` (+9 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Shared` connect `Shared` to `audio.rs`, `installer.rs`, `media.rs`, `server.rs`?**
-  _High betweenness centrality (0.157) - this node is a cross-community bridge._
+- **Why does `Shared` connect `Shared` to `audio.rs`, `media.rs`, `server.rs`, `config.rs`, `installer.rs`?**
+  _High betweenness centrality (0.167) - this node is a cross-community bridge._
 - **Why does `State` connect `server.rs` to `Shared`, `youtube_auth.rs`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
+  _High betweenness centrality (0.096) - this node is a cross-community bridge._
 - **Why does `EngineHandle` connect `audio.rs` to `Shared`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **What connects `rustoke`, `ฟีเจอร์`, `Ubuntu / Debian` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `audio.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.07869742198100407 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08065268065268065 - nodes in this community are weakly interconnected._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.05964912280701754 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05954134231011993 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.10962301587301587 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10442890442890443 - nodes in this community are weakly interconnected._
