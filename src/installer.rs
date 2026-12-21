@@ -5,10 +5,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
+use crate::config::{self, SherpaModel};
 use crate::state::Shared;
 
 pub const DEMUCS_DEFAULT: &str = "demucs";
@@ -21,6 +22,8 @@ const PYTHON_PREFERRED_MAX_MINOR: u32 = 13;
 enum Tool {
     Demucs,
     Cloudflared,
+    Sherpa,
+    SherpaModel,
 }
 
 impl Tool {
@@ -28,6 +31,8 @@ impl Tool {
         match self {
             Tool::Demucs => "demucs",
             Tool::Cloudflared => "cloudflared",
+            Tool::Sherpa => "sherpa-onnx",
+            Tool::SherpaModel => "sherpa-model",
         }
     }
 
@@ -35,6 +40,27 @@ impl Tool {
         match self {
             Tool::Demucs => "Demucs",
             Tool::Cloudflared => "cloudflared",
+            Tool::Sherpa => "Sherpa-ONNX",
+            Tool::SherpaModel => "โมเดลแยกเสียง Sherpa-ONNX",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum InstallTask {
+    Cloudflared,
+    Demucs,
+    SherpaRuntime,
+    SherpaModel(SherpaModel),
+}
+
+impl InstallTask {
+    fn label(self) -> &'static str {
+        match self {
+            InstallTask::Cloudflared => Tool::Cloudflared.label(),
+            InstallTask::Demucs => Tool::Demucs.label(),
+            InstallTask::SherpaRuntime => Tool::Sherpa.label(),
+            InstallTask::SherpaModel(_) => Tool::SherpaModel.label(),
         }
     }
 }
@@ -246,6 +272,102 @@ pub fn managed_cloudflared_path() -> PathBuf {
         .join(if cfg!(windows) { "cloudflared.exe" } else { "cloudflared" })
 }
 
+// ---------------------------------------------------------------------
+// Sherpa-ONNX source separation runtime + models
+// ---------------------------------------------------------------------
+
+const SHERPA_ONNX_VERSION: &str = "v2.0.4";
+const SHERPA_RELEASE_BASE: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
+const SHERPA_MODEL_BASE: &str =
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models";
+const SPLEETER_2STEMS_ARCHIVE: &str = "sherpa-onnx-spleeter-2stems-fp16.tar.bz2";
+const UVR_MDXNET_9482_FILE: &str = "UVR_MDXNET_9482.onnx";
+
+fn sherpa_dir() -> PathBuf {
+    app_data_dir().join("sherpa-onnx")
+}
+
+fn sherpa_bin_dir() -> PathBuf {
+    sherpa_dir().join("bin")
+}
+
+pub fn managed_sherpa_program() -> PathBuf {
+    sherpa_bin_dir().join(if cfg!(windows) {
+        "sherpa-onnx-offline-source-separation.exe"
+    } else {
+        "sherpa-onnx-offline-source-separation"
+    })
+}
+
+pub fn managed_sherpa_version_program() -> PathBuf {
+    sherpa_bin_dir().join(if cfg!(windows) {
+        "sherpa-onnx-version.exe"
+    } else {
+        "sherpa-onnx-version"
+    })
+}
+
+fn sherpa_models_dir() -> PathBuf {
+    app_data_dir().join("sherpa-onnx-models")
+}
+
+fn spleeter_model_dir() -> PathBuf {
+    sherpa_models_dir().join("spleeter-2stems-fp16")
+}
+
+pub fn spleeter_vocals_path() -> PathBuf {
+    spleeter_model_dir().join("vocals.fp16.onnx")
+}
+
+pub fn spleeter_accompaniment_path() -> PathBuf {
+    spleeter_model_dir().join("accompaniment.fp16.onnx")
+}
+
+pub fn uvr_model_path() -> PathBuf {
+    sherpa_models_dir().join(UVR_MDXNET_9482_FILE)
+}
+
+fn file_ready(path: &Path) -> bool {
+    path.metadata()
+        .map(|m| m.is_file() && m.len() > 0)
+        .unwrap_or(false)
+}
+
+pub fn sherpa_available() -> bool {
+    file_ready(&managed_sherpa_program())
+}
+
+pub fn sherpa_model_ready(model: SherpaModel) -> bool {
+    match model {
+        SherpaModel::Spleeter2Stems => {
+            file_ready(&spleeter_vocals_path()) && file_ready(&spleeter_accompaniment_path())
+        }
+        SherpaModel::UvrMdxnet9482 => file_ready(&uvr_model_path()),
+    }
+}
+
+pub fn sherpa_ready_for(model: SherpaModel) -> bool {
+    sherpa_available() && sherpa_model_ready(model)
+}
+
+fn sherpa_asset() -> Result<String, InstallError> {
+    let os = std::env::consts::OS;
+    let arch = std::env::consts::ARCH;
+    let suffix = match (os, arch) {
+        ("macos", "aarch64") => "osx-arm64-shared",
+        ("macos", "x86_64") => "osx-x64-shared",
+        ("linux", "x86_64") => "linux-x64-shared",
+        ("linux", "aarch64") => "linux-aarch64-shared-cpu",
+        ("windows", "x86_64") => "win-x64-shared-MD-Release-no-tts",
+        _ => {
+            return Err(InstallError::Failed(format!(
+                "ยังไม่รองรับการติดตั้ง Sherpa-ONNX อัตโนมัติบน {os}/{arch}"
+            )));
+        }
+    };
+    Ok(format!("sherpa-onnx-{SHERPA_ONNX_VERSION}-{suffix}.tar.bz2"))
+}
+
 fn program_available(program: &str) -> bool {
     let p = Path::new(program);
     if p.components().count() > 1 || p.is_absolute() {
@@ -374,33 +496,50 @@ async fn run_install(shared: Arc<Shared>, cancel: CancellationToken) {
         finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว");
         return;
     }
+    let _install_guard = tokio::select! {
+        _ = cancel.cancelled() => {
+            finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว");
+            return;
+        }
+        guard = shared.install_lock.lock() => guard,
+    };
 
     let deps = shared.deps.lock().unwrap().clone();
-    let mut tools = Vec::new();
+    let mut tasks = Vec::new();
     if !deps.cloudflared && !shared.config.no_tunnel {
-        tools.push(Tool::Cloudflared);
+        tasks.push(InstallTask::Cloudflared);
     }
-    if !deps.demucs {
-        tools.push(Tool::Demucs);
+    let selected_model = shared.demucs_model();
+    if let Some(model) = config::sherpa_model(&selected_model) {
+        if !sherpa_available() {
+            tasks.push(InstallTask::SherpaRuntime);
+        }
+        if !sherpa_model_ready(model) {
+            tasks.push(InstallTask::SherpaModel(model));
+        }
+    } else if !deps.demucs {
+        tasks.push(InstallTask::Demucs);
     }
-    if tools.is_empty() {
+    if tasks.is_empty() {
         finish_success(&shared, "ทุกอย่างพร้อมใช้งานแล้ว");
         return;
     }
 
     let mut failures: Vec<String> = Vec::new();
-    for tool in tools {
+    for task in tasks {
         if cancel.is_cancelled() {
             finish_failed(&shared, "ยกเลิกการติดตั้งแล้ว");
             return;
         }
-        let result = match tool {
-            Tool::Cloudflared => install_cloudflared(&shared, &cancel).await,
-            Tool::Demucs => install_demucs(&shared, &cancel).await,
+        let result = match task {
+            InstallTask::Cloudflared => install_cloudflared(&shared, &cancel).await,
+            InstallTask::Demucs => install_demucs(&shared, &cancel).await,
+            InstallTask::SherpaRuntime => install_sherpa_runtime(&shared, &cancel).await,
+            InstallTask::SherpaModel(model) => install_sherpa_model(&shared, model, &cancel).await,
         };
         match result {
             Ok(()) => {
-                eprintln!("[install] {} ติดตั้งเรียบร้อย", tool.label());
+                eprintln!("[install] {} ติดตั้งเรียบร้อย", task.label());
                 crate::state::refresh_dependencies(&shared).await;
             }
             Err(InstallError::Cancelled) => {
@@ -408,8 +547,8 @@ async fn run_install(shared: Arc<Shared>, cancel: CancellationToken) {
                 return;
             }
             Err(InstallError::Failed(msg)) => {
-                eprintln!("[install] {} ล้มเหลว: {msg}", tool.label());
-                failures.push(format!("{}: {}", tool.label(), msg));
+                eprintln!("[install] {} ล้มเหลว: {msg}", task.label());
+                failures.push(format!("{}: {}", task.label(), msg));
             }
         }
     }
@@ -422,11 +561,19 @@ async fn run_install(shared: Arc<Shared>, cancel: CancellationToken) {
     crate::state::refresh_dependencies(&shared).await;
     let deps = shared.deps.lock().unwrap().clone();
     let mut still_missing = Vec::new();
-    if !deps.demucs {
-        still_missing.push("Demucs");
+    let selected_model = shared.demucs_model();
+    if let Some(model) = config::sherpa_model(&selected_model) {
+        if !sherpa_available() {
+            still_missing.push("Sherpa-ONNX".to_string());
+        }
+        if !sherpa_model_ready(model) {
+            still_missing.push(format!("โมเดล {}", model.label()));
+        }
+    } else if !deps.demucs {
+        still_missing.push("Demucs".to_string());
     }
     if !deps.cloudflared && !shared.config.no_tunnel {
-        still_missing.push("cloudflared");
+        still_missing.push("cloudflared".to_string());
     }
 
     if failures.is_empty() && still_missing.is_empty() {
@@ -845,6 +992,363 @@ async fn install_demucs(
 }
 
 // ---------------------------------------------------------------------
+// Sherpa-ONNX runtime + model downloads
+// ---------------------------------------------------------------------
+
+fn format_mb(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_048_576.0)
+}
+
+async fn download_file(
+    shared: &Arc<Shared>,
+    tool: Tool,
+    label: &str,
+    url: &str,
+    dest: &Path,
+    pct_start: u8,
+    pct_end: u8,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let mut resp = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = shared.http.get(url).send() => res
+            .map_err(|e| InstallError::Failed(format!("ดาวน์โหลด{label}ไม่สำเร็จ: {e}")))?,
+    };
+    if !resp.status().is_success() {
+        return Err(InstallError::Failed(format!(
+            "ดาวน์โหลด{label}ไม่สำเร็จ: เซิร์ฟเวอร์ตอบ {}",
+            resp.status()
+        )));
+    }
+    let total = resp.content_length().unwrap_or(0);
+    if let Some(dir) = dest.parent() {
+        tokio::fs::create_dir_all(dir)
+            .await
+            .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์สำหรับ{label}ไม่สำเร็จ: {e}")))?;
+    }
+    let mut file = tokio::fs::File::create(dest)
+        .await
+        .map_err(|e| InstallError::Failed(format!("สร้างไฟล์{label}ไม่สำเร็จ: {e}")))?;
+    let span = pct_end.saturating_sub(pct_start) as f64;
+    let mut downloaded: u64 = 0;
+    let mut last_pct = 0u8;
+    loop {
+        let chunk = tokio::select! {
+            _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+            res = resp.chunk() => res
+                .map_err(|e| InstallError::Failed(format!("อ่านข้อมูล{label}ไม่สำเร็จ: {e}")))?,
+        };
+        let Some(bytes) = chunk else { break };
+        if bytes.is_empty() {
+            continue;
+        }
+        file.write_all(&bytes)
+            .await
+            .map_err(|e| InstallError::Failed(format!("บันทึกไฟล์{label}ไม่สำเร็จ: {e}")))?;
+        downloaded += bytes.len() as u64;
+        if total > 0 {
+            let frac = (downloaded as f64 / total as f64).clamp(0.0, 1.0);
+            let pct = pct_start + (span * frac).round() as u8;
+            if pct != last_pct {
+                last_pct = pct;
+                set_progress(
+                    shared,
+                    tool,
+                    &format!("กำลังดาวน์โหลด{label}... {} / {}", format_mb(downloaded), format_mb(total)),
+                    pct,
+                );
+            }
+        }
+    }
+    file.flush()
+        .await
+        .map_err(|e| InstallError::Failed(format!("บันทึกไฟล์{label}ไม่สำเร็จ: {e}")))?;
+    if total > 0 && downloaded != total {
+        return Err(InstallError::Failed(format!(
+            "ดาวน์โหลด{label}ไม่ครบ ({}/{} bytes)",
+            downloaded, total
+        )));
+    }
+    Ok(())
+}
+
+async fn extract_bz2(
+    archive: &Path,
+    dest: &Path,
+    label: &str,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let mut cmd = Command::new("tar");
+    cmd.arg("-xjf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let res = tokio::select! {
+        _ = cancel.cancelled() => return Err(InstallError::Cancelled),
+        res = tokio::time::timeout(Duration::from_secs(180), cmd.output()) => res,
+    };
+    let out = match res {
+        Err(_) => return Err(InstallError::Failed(format!("แตกไฟล์{label}ใช้เวลานานเกินไป"))),
+        Ok(Err(e)) => return Err(InstallError::Failed(format!("แตกไฟล์{label}ไม่สำเร็จ: {e}"))),
+        Ok(Ok(out)) => out,
+    };
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(InstallError::Failed(format!(
+            "แตกไฟล์{label}ไม่สำเร็จ: {}",
+            tail_output(&out.stderr, &out.stdout)
+        )))
+    }
+}
+
+fn err_text(e: InstallError) -> Result<(), String> {
+    match e {
+        InstallError::Cancelled => Err("ยกเลิกแล้ว".to_string()),
+        InstallError::Failed(msg) => Err(msg),
+    }
+}
+
+/// Download and install the managed Sherpa-ONNX runtime if missing.
+async fn install_sherpa_runtime(
+    shared: &Arc<Shared>,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let asset = sherpa_asset()?;
+    let url = format!("{SHERPA_RELEASE_BASE}/{SHERPA_ONNX_VERSION}/{asset}");
+    let temp_dir = app_data_dir()
+        .join("tmp")
+        .join(format!("sherpa-{}", uuid::Uuid::new_v4()));
+    tokio::fs::create_dir_all(&temp_dir)
+        .await
+        .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}")))?;
+    let archive = temp_dir.join(&asset);
+
+    let staging: Result<(), InstallError> = async {
+        set_progress(shared, Tool::Sherpa, "กำลังดาวน์โหลด Sherpa-ONNX...", 5);
+        download_file(
+            shared,
+            Tool::Sherpa,
+            " Sherpa-ONNX ",
+            &url,
+            &archive,
+            5,
+            55,
+            cancel,
+        )
+        .await?;
+
+        set_progress(shared, Tool::Sherpa, "กำลังแตกไฟล์ Sherpa-ONNX...", 60);
+        let extract_dir = temp_dir.join("extract");
+        tokio::fs::create_dir_all(&extract_dir)
+            .await
+            .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์แตกไฟล์ไม่สำเร็จ: {e}")))?;
+        extract_bz2(&archive, &extract_dir, " Sherpa-ONNX ", cancel).await?;
+        let wanted_exe = if cfg!(windows) {
+            "sherpa-onnx-offline-source-separation.exe"
+        } else {
+            "sherpa-onnx-offline-source-separation"
+        };
+        let exe = find_file_named(&extract_dir, wanted_exe).ok_or_else(|| {
+            InstallError::Failed("ไม่พบโปรแกรม source separation ในแพ็กเกจ Sherpa-ONNX".to_string())
+        })?;
+        let root = exe
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| InstallError::Failed("โครงสร้างแพ็กเกจ Sherpa-ONNX ไม่ถูกต้อง".to_string()))?;
+
+        let target = sherpa_dir();
+        if target.exists() {
+            tokio::fs::remove_dir_all(&target)
+                .await
+                .map_err(|e| InstallError::Failed(format!("ลบไฟล์ Sherpa-ONNX เดิมไม่สำเร็จ: {e}")))?;
+        }
+        tokio::fs::rename(root, &target)
+            .await
+            .map_err(|e| InstallError::Failed(format!("วางไฟล์ Sherpa-ONNX ไม่สำเร็จ: {e}")))?;
+        Ok(())
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&temp_dir).await;
+    staging?;
+
+    if !sherpa_available() {
+        return Err(InstallError::Failed(
+            "ติดตั้ง Sherpa-ONNX แล้วแต่ยังไม่พบโปรแกรม".to_string(),
+        ));
+    }
+    set_progress(shared, Tool::Sherpa, "กำลังตรวจสอบ Sherpa-ONNX...", 90);
+    let check_program = managed_sherpa_version_program();
+    if file_ready(&check_program) {
+        run_check(&check_program, &[], Duration::from_secs(20), cancel).await?;
+    } else {
+        run_check(&managed_sherpa_program(), &["--help"], Duration::from_secs(20), cancel).await?;
+    }
+    set_progress(shared, Tool::Sherpa, "Sherpa-ONNX พร้อมใช้งาน", 99);
+    eprintln!("[sherpa] ติดตั้ง Sherpa-ONNX {SHERPA_ONNX_VERSION} เรียบร้อย");
+    Ok(())
+}
+
+/// Download the selected Sherpa-ONNX source-separation model if missing.
+async fn install_sherpa_model(
+    shared: &Arc<Shared>,
+    model: SherpaModel,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
+    let temp_dir = app_data_dir()
+        .join("tmp")
+        .join(format!("sherpa-model-{}", uuid::Uuid::new_v4()));
+    tokio::fs::create_dir_all(&temp_dir)
+        .await
+        .map_err(|e| InstallError::Failed(format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}")))?;
+
+    let staging: Result<(), InstallError> = async {
+        match model {
+            SherpaModel::Spleeter2Stems => {
+                let url = format!("{SHERPA_MODEL_BASE}/{SPLEETER_2STEMS_ARCHIVE}");
+                let archive = temp_dir.join(SPLEETER_2STEMS_ARCHIVE);
+                set_progress(
+                    shared,
+                    Tool::SherpaModel,
+                    "กำลังดาวน์โหลดโมเดล Spleeter 2-stems...",
+                    5,
+                );
+                download_file(
+                    shared,
+                    Tool::SherpaModel,
+                    "โมเดล Spleeter 2-stems ",
+                    &url,
+                    &archive,
+                    5,
+                    75,
+                    cancel,
+                )
+                .await?;
+                set_progress(
+                    shared,
+                    Tool::SherpaModel,
+                    "กำลังแตกไฟล์โมเดล Spleeter 2-stems...",
+                    80,
+                );
+                let extract_dir = temp_dir.join("extract");
+                tokio::fs::create_dir_all(&extract_dir).await.map_err(|e| {
+                    InstallError::Failed(format!("สร้างโฟลเดอร์แตกไฟล์ไม่สำเร็จ: {e}"))
+                })?;
+                extract_bz2(&archive, &extract_dir, "โมเดล Spleeter 2-stems ", cancel).await?;
+                let vocals = find_file_named(&extract_dir, "vocals.fp16.onnx").ok_or_else(|| {
+                    InstallError::Failed("ไม่พบไฟล์ vocals.fp16.onnx ในโมเดล Spleeter".to_string())
+                })?;
+                let accompaniment =
+                    find_file_named(&extract_dir, "accompaniment.fp16.onnx").ok_or_else(|| {
+                        InstallError::Failed(
+                            "ไม่พบไฟล์ accompaniment.fp16.onnx ในโมเดล Spleeter".to_string(),
+                        )
+                    })?;
+                let dest_dir = spleeter_model_dir();
+                if dest_dir.exists() {
+                    tokio::fs::remove_dir_all(&dest_dir).await.map_err(|e| {
+                        InstallError::Failed(format!("ลบโมเดล Spleeter เดิมไม่สำเร็จ: {e}"))
+                    })?;
+                }
+                tokio::fs::create_dir_all(&dest_dir).await.map_err(|e| {
+                    InstallError::Failed(format!("สร้างโฟลเดอร์โมเดล Spleeter ไม่สำเร็จ: {e}"))
+                })?;
+                tokio::fs::copy(&vocals, spleeter_vocals_path())
+                    .await
+                    .map_err(|e| InstallError::Failed(format!("วางไฟล์ vocals โมเดลไม่สำเร็จ: {e}")))?;
+                tokio::fs::copy(&accompaniment, spleeter_accompaniment_path())
+                    .await
+                    .map_err(|e| {
+                        InstallError::Failed(format!("วางไฟล์ accompaniment โมเดลไม่สำเร็จ: {e}"))
+                    })?;
+            }
+            SherpaModel::UvrMdxnet9482 => {
+                let url = format!("{SHERPA_MODEL_BASE}/{UVR_MDXNET_9482_FILE}");
+                let temp_file = temp_dir.join(UVR_MDXNET_9482_FILE);
+                set_progress(
+                    shared,
+                    Tool::SherpaModel,
+                    "กำลังดาวน์โหลดโมเดล UVR_MDXNET_9482...",
+                    5,
+                );
+                download_file(
+                    shared,
+                    Tool::SherpaModel,
+                    "โมเดล UVR_MDXNET_9482 ",
+                    &url,
+                    &temp_file,
+                    5,
+                    95,
+                    cancel,
+                )
+                .await?;
+                let dest = uvr_model_path();
+                if let Some(dir) = dest.parent() {
+                    tokio::fs::create_dir_all(dir).await.map_err(|e| {
+                        InstallError::Failed(format!("สร้างโฟลเดอร์โมเดล UVR ไม่สำเร็จ: {e}"))
+                    })?;
+                }
+                if dest.exists() {
+                    let _ = tokio::fs::remove_file(&dest).await;
+                }
+                if tokio::fs::rename(&temp_file, &dest).await.is_err() {
+                    tokio::fs::copy(&temp_file, &dest).await.map_err(|e| {
+                        InstallError::Failed(format!("วางไฟล์โมเดล UVR ไม่สำเร็จ: {e}"))
+                    })?;
+                }
+            }
+        }
+        Ok(())
+    }
+    .await;
+    let _ = tokio::fs::remove_dir_all(&temp_dir).await;
+    staging?;
+
+    if !sherpa_model_ready(model) {
+        return Err(InstallError::Failed(format!(
+            "ดาวน์โหลดโมเดล {} แล้วแต่ยังตรวจไม่พบไฟล์โมเดล",
+            model.label()
+        )));
+    }
+    set_progress(
+        shared,
+        Tool::SherpaModel,
+        &format!("โมเดล {} พร้อมใช้งาน", model.label()),
+        99,
+    );
+    eprintln!("[sherpa] โมเดล {} พร้อมใช้งาน", model.label());
+    Ok(())
+}
+
+/// Make sure the runtime and selected model exist before separating a song.
+/// Uses the same lock as the background installer so concurrent downloads do not collide.
+pub async fn ensure_sherpa_ready(
+    shared: &Arc<Shared>,
+    model: SherpaModel,
+    cancel: &CancellationToken,
+) -> Result<(), String> {
+    let _guard = tokio::select! {
+        _ = cancel.cancelled() => return Err("ยกเลิกแล้ว".to_string()),
+        guard = shared.install_lock.lock() => guard,
+    };
+    if !sherpa_available() {
+        install_sherpa_runtime(shared, cancel)
+            .await
+            .or_else(err_text)?;
+    }
+    if !sherpa_model_ready(model) {
+        install_sherpa_model(shared, model, cancel)
+            .await
+            .or_else(err_text)?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------
 // Process helpers
 // ---------------------------------------------------------------------
 
@@ -1038,6 +1542,13 @@ mod tests {
     fn cloudflared_asset_is_known() {
         let asset = cloudflared_asset();
         assert!(asset.is_ok(), "current platform should have an asset");
+    }
+
+    #[test]
+    fn sherpa_asset_is_known() {
+        let asset = sherpa_asset();
+        assert!(asset.is_ok(), "current platform should have a Sherpa-ONNX asset");
+        assert!(asset.unwrap().ends_with(".tar.bz2"));
     }
 
     #[test]

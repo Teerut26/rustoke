@@ -5,7 +5,7 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use crate::config::Config;
+use crate::config::{Config, SherpaModel};
 
 #[derive(Debug, Clone)]
 pub enum CmdError {
@@ -39,6 +39,7 @@ pub struct Deps {
     pub checked: bool,
     pub ffmpeg: bool,
     pub demucs: bool,
+    pub sherpa: bool,
     pub cloudflared: bool,
     pub ffmpeg_version: Option<String>,
     pub demucs_version: Option<String>,
@@ -236,6 +237,71 @@ pub async fn separate_vocals(
     Ok((instrumental_dst, vocals_dst))
 }
 
+/// Run Sherpa-ONNX two-stem separation (Spleeter 2-stems or UVR MDX-Net) and place
+/// `vocals.wav` and `instrumental.wav` at the root of `workdir`.
+pub async fn separate_vocals_sherpa(
+    model: SherpaModel,
+    sherpa_program: &str,
+    input_wav: &Path,
+    workdir: &Path,
+    cancel: &CancellationToken,
+) -> Result<(PathBuf, PathBuf), CmdError> {
+    let vocals_dst = workdir.join("vocals.wav");
+    let instrumental_dst = workdir.join("instrumental.wav");
+    let _ = std::fs::remove_file(&vocals_dst);
+    let _ = std::fs::remove_file(&instrumental_dst);
+
+    let mut args: Vec<String> = Vec::new();
+    match model {
+        SherpaModel::Spleeter2Stems => {
+            args.push(format!(
+                "--spleeter-vocals={}",
+                crate::installer::spleeter_vocals_path().to_string_lossy()
+            ));
+            args.push(format!(
+                "--spleeter-accompaniment={}",
+                crate::installer::spleeter_accompaniment_path().to_string_lossy()
+            ));
+        }
+        SherpaModel::UvrMdxnet9482 => {
+            args.push(format!(
+                "--uvr-model={}",
+                crate::installer::uvr_model_path().to_string_lossy()
+            ));
+        }
+    }
+    args.push("--num-threads=1".into());
+    args.push(format!("--input-wav={}", input_wav.to_string_lossy()));
+    args.push(format!(
+        "--output-vocals-wav={}",
+        vocals_dst.to_string_lossy()
+    ));
+    args.push(format!(
+        "--output-accompaniment-wav={}",
+        instrumental_dst.to_string_lossy()
+    ));
+
+    run_command(
+        sherpa_program,
+        &args,
+        Duration::from_secs(3600),
+        cancel,
+    )
+    .await?;
+
+    if !vocals_dst.is_file() {
+        return Err(CmdError::Failed(
+            "ไม่พบไฟล์ vocals.wav จาก Sherpa-ONNX".to_string(),
+        ));
+    }
+    if !instrumental_dst.is_file() {
+        return Err(CmdError::Failed(
+            "ไม่พบไฟล์ instrumental.wav จาก Sherpa-ONNX".to_string(),
+        ));
+    }
+    Ok((instrumental_dst, vocals_dst))
+}
+
 /// Read duration of a WAV file in seconds.
 pub fn wav_duration_secs(path: &Path) -> Option<f64> {
     let reader = hound::WavReader::open(path).ok()?;
@@ -263,6 +329,7 @@ pub async fn check_dependencies(
 
     let mut deps = Deps {
         checked: true,
+        sherpa: crate::installer::sherpa_available(),
         ..Deps::default()
     };
     if let Ok(out) = ff {

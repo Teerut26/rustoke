@@ -8,7 +8,7 @@ use tokio::sync::{mpsc, Notify, Semaphore};
 use tokio_util::sync::CancellationToken;
 
 use crate::audio::EngineHandle;
-use crate::config::{Config, MAX_SONG_DURATION_SECS};
+use crate::config::{self, Config, MAX_SONG_DURATION_SECS};
 use crate::installer::{self, InstallDto, InstallState};
 use crate::lyrics;
 use crate::media::{self, Deps};
@@ -80,6 +80,8 @@ pub struct Shared {
     pub notify: Notify,
     pub deps: Mutex<Deps>,
     pub install: Mutex<InstallState>,
+    /// Serializes background auto-install and on-demand Sherpa-ONNX downloads.
+    pub install_lock: tokio::sync::Mutex<()>,
     /// YouTube Smart TV login state (desktop only).
     pub youtube_auth: Mutex<crate::youtube_auth::State>,
     /// Serializes token refresh.
@@ -130,6 +132,7 @@ impl Shared {
             notify: Notify::new(),
             deps: Mutex::new(Deps::default()),
             install: Mutex::new(InstallState::default()),
+            install_lock: tokio::sync::Mutex::new(()),
             youtube_auth: Mutex::new(crate::youtube_auth::load_initial_state()),
             youtube_refresh_lock: tokio::sync::Mutex::new(()),
             yt_client: tokio::sync::Mutex::new(None),
@@ -176,15 +179,76 @@ impl Shared {
         self.demucs_model.lock().unwrap().clone()
     }
 
-    /// Persist a new Demucs model and activate it for the next song immediately.
-    pub fn set_demucs_model(&self, name: &str) -> Result<String, String> {
+    /// Persist a new separation model and activate it for the next song immediately.
+    /// Starts the background installer if the selected model's runtime/model is missing.
+    pub fn set_demucs_model(self: &Arc<Self>, name: &str) -> Result<String, String> {
         let saved = crate::config::save_demucs_model(name)?;
         *self.demucs_model.lock().unwrap() = saved.clone();
+        let needs_install = match config::sherpa_model(&saved) {
+            Some(model) => !installer::sherpa_ready_for(model),
+            None => !self.deps.lock().unwrap().demucs,
+        };
+        if needs_install {
+            let _ = installer::start(self.clone());
+        }
         Ok(saved)
     }
 
     pub fn cloudflared_program(&self) -> String {
         installer::resolve_cloudflared(&self.config.cloudflared)
+    }
+
+    // ---------------------------------------------------------------------
+    // Lyrics (LRCLIB): reload + manual selection for existing songs
+    // ---------------------------------------------------------------------
+
+    fn with_song_mut<R>(&self, song_id: &str, f: impl FnOnce(&mut Song) -> R) -> Option<R> {
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(song) = inner.pending.iter_mut().find(|s| s.id == song_id) {
+            return Some(f(song));
+        }
+        if let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id) {
+            return Some(f(song));
+        }
+        None
+    }
+
+    /// Title/artist/duration for an existing pending or currently playing song.
+    pub fn song_lyrics_source(&self, song_id: &str) -> Option<(String, String, Option<f64>)> {
+        let inner = self.inner.lock().unwrap();
+        let song = inner
+            .pending
+            .iter()
+            .find(|s| s.id == song_id)
+            .or_else(|| inner.current.as_ref().filter(|s| s.id == song_id))?;
+        Some((song.title.clone(), song.artist.clone(), song.duration_secs))
+    }
+
+    /// Replace the lyrics shown for a pending or currently playing song.
+    pub fn set_song_lyrics(&self, song_id: &str, lyrics: Lyrics) -> Result<(), String> {
+        if self
+            .with_song_mut(song_id, |song| {
+                song.lyrics = lyrics;
+            })
+            .is_none()
+        {
+            return Err("ไม่พบเพลงนี้ในคิวแล้ว".to_string());
+        }
+        self.notify.notify_one();
+        Ok(())
+    }
+
+    /// Re-run automatic LRCLIB lookup and apply the best match.
+    pub async fn reload_song_lyrics(self: &Arc<Self>, song_id: &str) -> Result<Lyrics, String> {
+        let Some((title, artist, duration)) = self.song_lyrics_source(song_id) else {
+            return Err("ไม่พบเพลงนี้ในคิวแล้ว".to_string());
+        };
+        let lyrics = lyrics::fetch_lyrics(&self.http, &title, &artist, duration).await;
+        if lyrics.is_empty() {
+            return Err("ไม่พบเนื้อเพลงจาก LRCLIB".to_string());
+        }
+        self.set_song_lyrics(song_id, lyrics.clone())?;
+        Ok(lyrics)
     }
 
     pub fn start_install(self: &Arc<Self>) -> Result<(), String> {
@@ -767,10 +831,12 @@ impl Shared {
                 tunnel_error: tunnel.error,
                 local_url: self.local_url.clone(),
                 queue_limit: self.config.queue_limit,
+                separation_model: self.demucs_model(),
                 deps: DepsDto {
                     checked: deps.checked,
                     ffmpeg: deps.ffmpeg,
                     demucs: deps.demucs,
+                    sherpa: deps.sherpa,
                     cloudflared: deps.cloudflared,
                 },
                 install,
@@ -1084,32 +1150,53 @@ async fn run_pipeline(
         return Err(CANCELLED_MSG.to_string());
     }
 
-    // 2) Separate vocals / instrumental with Demucs.
+    // 2) Separate vocals / instrumental with the selected model (Demucs or Sherpa-ONNX).
     // Read the model at separation time so a GUI change applies to queued songs
     // that have not begun separating yet (a song already separating keeps its model).
-    let mut demucs_cfg = cfg.clone();
-    demucs_cfg.demucs_model = shared.demucs_model();
+    let selected_model = shared.demucs_model();
     update_song(shared, song_id, |s| {
         s.status = SongStatus::Separating;
         s.progress_pct = None;
     });
-    let demucs_model = demucs_cfg.demucs_model.clone();
-    song_log(
-        song_id,
-        format!("ขั้นที่ 2/3 แยกเสียงร้องด้วย Demucs (โมเดล: {demucs_model})…"),
-    );
     let demucs_started = Instant::now();
     let (instrumental, vocals) = {
         let permit = tokio::select! {
             _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
             p = shared.demucs_sem.acquire() => p.map_err(|_| "ระบบแยกเสียงหยุดทำงาน".to_string())?,
         };
-        if installer::model_needs_diffq(&demucs_model) {
-            installer::ensure_demucs_diffq(cancel).await?;
-        }
-        let res = media::separate_vocals(&demucs_cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
+        let res = if let Some(model) = config::sherpa_model(&selected_model) {
+            song_log(
+                song_id,
+                format!(
+                    "ขั้นที่ 2/3 แยกเสียงร้องด้วย Sherpa-ONNX (โมเดล: {})…",
+                    model.label()
+                ),
+            );
+            installer::ensure_sherpa_ready(shared, model, cancel).await?;
+            let program = installer::managed_sherpa_program();
+            media::separate_vocals_sherpa(
+                model,
+                &program.to_string_lossy(),
+                &wav,
+                &info.workdir,
+                cancel,
+            )
             .await
-            .map_err(|e| e.message("Demucs"));
+            .map_err(|e| e.message("Sherpa-ONNX"))
+        } else {
+            let mut demucs_cfg = cfg.clone();
+            demucs_cfg.demucs_model = selected_model.clone();
+            song_log(
+                song_id,
+                format!("ขั้นที่ 2/3 แยกเสียงร้องด้วย Demucs (โมเดล: {selected_model})…"),
+            );
+            if installer::model_needs_diffq(&selected_model) {
+                installer::ensure_demucs_diffq(cancel).await?;
+            }
+            media::separate_vocals(&demucs_cfg, &shared.demucs_program(), &wav, &info.workdir, cancel)
+                .await
+                .map_err(|e| e.message("Demucs"))
+        };
         drop(permit);
         res?
     };
@@ -1190,10 +1277,15 @@ pub async fn dependency_check_task(shared: Arc<Shared>) {
         t.error = Some("ไม่พบโปรแกรม cloudflared ใน PATH (ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED)".to_string());
     }
 
-    // Auto-install missing Demucs / cloudflared (cloudflared only when the tunnel is enabled).
-    let need_demucs = !deps.demucs;
+    // Auto-install what the selected model needs (Demucs or Sherpa-ONNX runtime + model),
+    // plus cloudflared only when the tunnel is enabled.
+    let selected_model = shared.demucs_model();
+    let need_model = match config::sherpa_model(&selected_model) {
+        Some(model) => !installer::sherpa_ready_for(model),
+        None => !deps.demucs,
+    };
     let need_cloudflared = !deps.cloudflared && !shared.config.no_tunnel;
-    if need_demucs || need_cloudflared {
+    if need_model || need_cloudflared {
         if let Err(e) = installer::start(shared.clone()) {
             eprintln!("[install] เริ่มติดตั้งอัตโนมัติไม่ได้: {e}");
         }
@@ -1289,6 +1381,7 @@ pub struct ServerDto {
     pub tunnel_error: Option<String>,
     pub local_url: String,
     pub queue_limit: usize,
+    pub separation_model: String,
     pub deps: DepsDto,
     pub install: InstallDto,
 }
@@ -1298,6 +1391,7 @@ pub struct DepsDto {
     pub checked: bool,
     pub ffmpeg: bool,
     pub demucs: bool,
+    pub sherpa: bool,
     pub cloudflared: bool,
 }
 

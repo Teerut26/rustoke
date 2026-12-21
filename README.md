@@ -1,6 +1,6 @@
 # Rustoke 🎤
 
-คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, ดาวน์โหลดเสียงด้วย **innertube-rs + ffmpeg**, แยกเสียงร้อง/ดนตรีด้วย **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
+คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, ดาวน์โหลดเสียงด้วย **innertube-rs + ffmpeg**, แยกเสียงร้อง/ดนตรีด้วย **Sherpa-ONNX (Spleeter 2-stems / UVR_MDXNET_9482)** หรือ **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
 
 รองรับ **Linux** และ **Windows**
 
@@ -16,8 +16,8 @@
 - **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
 - **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบเก็บ OAuth token ของ YouTube on TV ไว้ใช้กับ InnerTube (client `TVHTML5`) โดยตรง ไม่แลกคุกกี้เว็บและไม่ใช้ yt-dlp
 - **ค้นหา/ดาวน์โหลดด้วย `innertube-rs`**: ค้นหาและดาวน์โหลดผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
-- **Demucs 2 stems**: `vocals.wav` + `no_vocals.wav` (instrumental) แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดล Demucs ได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที)
-- **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน
+- **แยกเสียง 2 stems**: `vocals.wav` + `instrumental.wav` แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดลได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที) โดยค่าเริ่มต้นคือ **Spleeter 2-stems** และมี **UVR_MDXNET_9482** (ผ่าน Sherpa-ONNX) รวมถึงโมเดล Demucs (`htdemucs` ฯลฯ) ให้เลือกในเมนูเดียวกัน
+- **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง เลือกผลลัพธ์ หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
 - **แคชชั่วคราวอัตโนมัติ**: ลบไฟล์เพลงทันทีเมื่อเล่นจบ/ข้าม/ลบ/ล้มเหลว และล้างแคชทั้งโฟลเดอร์ตอนเริ่มโปรแกรม; ไม่มีคลังเพลงถาวร
 
@@ -28,12 +28,13 @@
 | โปรแกรม | ใช้ทำอะไร | หมายเหตุ |
 |---|---|---|
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
-| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับ Demucs | ต้องอยู่ใน `PATH` (หรือกำหนด `RUSTOKE_FFMPEG`) |
-| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี | ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
+| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับแยกเสียง | ต้องอยู่ใน `PATH` (หรือกำหนด `RUSTOKE_FFMPEG`) |
+| Sherpa-ONNX + โมเดล Spleeter 2-stems / UVR_MDXNET_9482 | แยกเสียงร้อง/ดนตรี (ค่าเริ่มต้น) | ระบบติดตั้งรันไทม์และดาวน์โหลดโมเดลให้อัตโนมัติในพื้นหลัง |
+| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี (ตัวเลือกเสริม) | ใช้เมื่อเลือกโมเดล Demucs; ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติเมื่อเลือกใช้) |
 | `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
 
-> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบ Demucs หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้งให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Demucs จะถูกติดตั้งใน virtual environment ของแอป (`~/.local/share/rustoke/demucs-venv` บน Linux, `~/Library/Application Support/rustoke/demucs-venv` บน macOS, `%LOCALAPPDATA%\rustoke\demucs-venv` บน Windows) และ cloudflared ไว้ที่โฟลเดอร์ `bin` ใต้โฟลเดอร์ข้อมูลเดียวกัน แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
+> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบรันไทม์/โมเดลแยกเสียงที่เลือก (ค่าเริ่มต้น Spleeter 2-stems ผ่าน Sherpa-ONNX) หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้ง/ดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Sherpa-ONNX และโมเดลเก็บในโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) และ Demucs (เมื่อเลือกโมเดล Demucs) จะถูกติดตั้งใน virtual environment ของแอป (`demucs-venv`) แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (Demucs ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
 
 ### Ubuntu / Debian
 
@@ -91,7 +92,7 @@ cargo build --release
 .\target\release\rustoke.exe
 ```
 
-> ครั้งแรกที่รัน Demucs จะดาวน์โหลดโมเดล `htdemucs` อัตโนมัติ (ต้องต่ออินเทอร์เน็ต) และการแยกเสียงกิน CPU/เวลาใกล้เคียงความยาวเพลง (ขึ้นกับเครื่อง; GPU เร็วขึ้นมาก)
+> ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดรันไทม์/โมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต) — Spleeter 2-stems เร็วมาก, UVR_MDXNET_9482 คุณภาพสูงกว่าแต่ช้ากว่า, ส่วน Demucs จะดาวน์โหลดโมเดล `htdemucs` และใช้ CPU/เวลามากกว่า (ขึ้นกับเครื่อง)
 
 ---
 
@@ -127,7 +128,7 @@ cargo build --release
 | `RUSTOKE_FFMPEG` | `ffmpeg` | path/ชื่อคำสั่ง ffmpeg |
 | `RUSTOKE_DEMUCS` | `demucs` | path/ชื่อคำสั่ง demucs |
 | `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
-| `RUSTOKE_DEMUCS_MODEL` | `htdemucs` | ชื่อโมเดล Demucs (ถ้าตั้งไว้จะมากกว่าค่าที่เลือกและบันทึกจาก GUI) |
+| `RUSTOKE_DEMUCS_MODEL` | `spleeter-2stems` | ชื่อโมเดลแยกเสียง: `spleeter-2stems`, `uvr-mdxnet-9482` (Sherpa-ONNX) หรือชื่อโมเดล Demucs เช่น `htdemucs` (ถ้าตั้งไว้จะมากกว่าค่าที่เลือกและบันทึกจาก GUI) |
 | `RUSTOKE_NO_TUNNEL` | – | `1` = ปิด tunnel เหมือน `--no-tunnel` |
 | `RUSTOKE_DATA_DIR` | ตามระบบปฏิบัติการ | ตำแหน่งโฟลเดอร์ข้อมูลแอป/เครื่องมือที่ติดตั้งอัตโนมัติ |
 | `RUSTOKE_NULL_AUDIO` | – | `1` = ใช้เสียงจำลอง (ไม่ต้องมีอุปกรณ์เสียง) สำหรับทดสอบ/เซิร์ฟเวอร์ |
@@ -147,8 +148,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-  innertube-rs + ffmpeg        Demucs --two-stems vocals     LRCLIB lyrics
-     (input.wav)               (vocals.wav, instrumental.wav)  (synced/plain)
+  innertube-rs + ffmpeg   Sherpa-ONNX / Demucs 2 stems    LRCLIB lyrics
+     (input.wav)           (vocals.wav, instrumental.wav)  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
                        Director เลือกเพลงถัดไปที่พร้อม
@@ -171,14 +172,15 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 - แคชอยู่ที่ `<temp>/rustoke/p<port>/cache/<song-id>/` (Linux: `/tmp/rustoke/p8787/cache/...`, Windows: `%TEMP%\rustoke\p8787\cache\...`)
 - ระหว่างเตรียมเพลงจะมี `input.wav` แล้วเปลี่ยนเป็น `vocals.wav` + `instrumental.wav` (ลบโฟลเดอร์ `separated/` และ `input.wav` ทิ้ง)
 - เมื่อเพลงเล่นจบ, ถูกข้าม, ถูกลบก่อนเล่น, หรือล้มเหลว → ลบโฟลเดอร์เพลงนั้นทันที และตอนเริ่มโปรแกรมจะล้างแคชของพอร์ตนั้นทิ้ง (ไม่เก็บคลังเพลงถาวร)
-- ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; แยกเสียงทีละเพลง (Demucs ใช้ซีพียูหนัก), ดาวน์โหลดพร้อมกันได้ 2 เพลง
-- การตั้งค่าจาก GUI (เช่น โมเดลแยกเสียง) เก็บที่ `<app-data>/rustoke/settings.json` (`RUSTOKE_DATA_DIR` ถ้ากำหนด) — ครั้งแรกที่ใช้โมเดลใหม่ Demucs จะดาวน์โหลดโมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต)
+- ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; แยกเสียงทีละเพลง (Demucs/UVR ใช้ซีพียูหนัก), ดาวน์โหลดพร้อมกันได้ 2 เพลง
+- การตั้งค่าจาก GUI (เช่น โมเดลแยกเสียง) เก็บที่ `<app-data>/rustoke/settings.json` (`RUSTOKE_DATA_DIR` ถ้ากำหนด) — ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดรันไทม์/โมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต)
 
 ### เนื้อเพลง
 
 - ค้นหาใน LRCLIB ด้วยชื่อเพลง/ศิลปิน (ทำความสะอาดชื่อ YouTube เช่น `(Official Video)`, `| Lyrics`, `Artist - Song`)
 - ถ้าพบ `syncedLyrics` จะ parse เป็นบรรทัดตามเวลาแล้วไฮไลต์บรรทัดปัจจุบันบนจอ (ตำแหน่งอิงเวลาเพลงจริง รองรับการปรับความเร็ว/คีย์)
 - ถ้าไม่พบซิงค์จะแสดง `plainLyrics` และถ้าไม่พบเลยจะขึ้นข้อความ "ไม่พบเนื้อเพลง"
+- ในหน้าจอเล่นเพลง/คิว กดปุ่ม **เนื้อเพลง** เพื่อเปิดหน้าต่างค้นหา LRCLIB: แก้คำค้นหาเอง เลือกผลลัพธ์ที่มีทั้งแบบซิงค์/plain หรือกด **โหลดใหม่อัตโนมัติ** เพื่อลองจับคู่ชื่อเพลง/ศิลปินอีกครั้ง; ระบบลองใหม่เมื่อ LRCLIB ตอบ 429/5xx
 
 ### เสียง
 
@@ -192,7 +194,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 - ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
 - วิดีโอ YouTube บางคลิปอาจเล่น/ดาวน์โหลดไม่ได้ถ้าต้องล็อกอิน จำกัดอายุ หรือถูกจำกัดตามภูมิภาค/IP ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่ง OAuth token ของ YouTube on TV (`Authorization: Bearer`) ให้ InnerTube โดยตรง และจะลองแบบไม่ล็อกอินให้อีกทางสำหรับคลิปสาธารณะ
 - ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json`, สิทธิ์ 600 บน Unix) — ห้ามแชร์ไฟล์นี้ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
-- ครั้งแรกของ Demucs ต้องอินเทอร์เน็ตสำหรับดาวน์โหลดโมเดล; ถ้าใช้ CPU ล้วนจะใช้เวลาประมาณความยาวเพลงหรือมากกว่า
+- ครั้งแรกของแต่ละโมเดลต้องอินเทอร์เน็ตสำหรับดาวน์โหลดรันไทม์/โมเดล; Spleeter 2-stems เร็ว (เร็วกว่าเวลาจริงหลายเท่า), UVR_MDXNET_9482 ช้ากว่าเล็กน้อย, ส่วน Demucs บน CPU ล้วนใช้เวลาประมาณความยาวเพลงหรือมากกว่า
 
 ---
 
@@ -206,7 +208,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
 | `src/youtube.rs` | ค้นหา/อ่านลิงก์/ดาวน์โหลดเสียง YouTube ผ่าน `innertube-rs` + แปลงเป็น WAV ด้วย ffmpeg |
 | `src/youtube_auth.rs` | ล็อกอิน YouTube แบบ Smart TV (device code ผ่าน `innertube-rs`), เก็บ/ต่ออายุ OAuth token, ดูแล client ที่ล็อกอิน |
-| `src/media.rs` | Demucs (2 stems), ตรวจ dependency (ffmpeg/Demucs/cloudflared), helper รันคำสั่ง |
+| `src/media.rs` | แยกเสียง 2 stems (Sherpa-ONNX Spleeter/UVR และ Demucs), ตรวจ dependency, helper รันคำสั่ง |
+| `src/installer.rs` | ติดตั้งอัตโนมัติ: Sherpa-ONNX + โมเดล, Demucs venv, cloudflared |
 | `src/state.rs` | `Shared`, คิว round-robin, pipeline เตรียมเพลง, director ควบคุมการเล่น, DTO ของ API |
 | `src/audio.rs` | `EngineState`/`EngineHandle`, cpal output, decode/resample WAV, Rubber Band realtime, null audio |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove` |

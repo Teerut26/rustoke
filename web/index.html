@@ -578,7 +578,13 @@
       if (deps.ffmpeg === false) {
         msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่สำเร็จ');
       }
-      if (deps.demucs === false) {
+      var model = server.separation_model || '';
+      var isSherpa = model.indexOf('spleeter') === 0 || model.indexOf('uvr') === 0;
+      if (isSherpa) {
+        if (deps.sherpa === false) {
+          msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ Sherpa-ONNX — จะแยกเสียงร้องไม่ได้');
+        }
+      } else if (deps.demucs === false) {
         msgs.push('เครื่องหลักยังไม่พร้อม: ไม่พบ Demucs — จะแยกเสียงร้องไม่ได้');
       }
       var tunnelDisabled = (server.tunnel_status || '').indexOf('ปิด') !== -1;

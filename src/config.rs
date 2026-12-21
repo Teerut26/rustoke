@@ -7,6 +7,55 @@ pub const DEFAULT_QUEUE_LIMIT: usize = 3;
 pub const DEFAULT_SEARCH_LIMIT: usize = 8;
 pub const MAX_SONG_DURATION_SECS: f64 = 20.0 * 60.0;
 
+/// Default separation model on first launch.
+pub const DEFAULT_SEPARATION_MODEL: &str = SPLEETER_2STEMS_MODEL;
+pub const SPLEETER_2STEMS_MODEL: &str = "spleeter-2stems";
+pub const UVR_MDXNET_9482_MODEL: &str = "uvr-mdxnet-9482";
+
+/// Models handled by the bundled Sherpa-ONNX source-separation runtime.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SherpaModel {
+    Spleeter2Stems,
+    UvrMdxnet9482,
+}
+
+impl SherpaModel {
+    pub fn id(self) -> &'static str {
+        match self {
+            SherpaModel::Spleeter2Stems => SPLEETER_2STEMS_MODEL,
+            SherpaModel::UvrMdxnet9482 => UVR_MDXNET_9482_MODEL,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SherpaModel::Spleeter2Stems => "Spleeter 2-stems",
+            SherpaModel::UvrMdxnet9482 => "UVR_MDXNET_9482",
+        }
+    }
+}
+
+/// Resolve a model name (including common aliases) to a Sherpa-ONNX model.
+pub fn sherpa_model(raw: &str) -> Option<SherpaModel> {
+    let key = raw
+        .trim()
+        .to_ascii_lowercase()
+        .replace('_', "-")
+        .replace(' ', "-");
+    match key.as_str() {
+        "spleeter-2stems" | "spleeter-2-stems" => Some(SherpaModel::Spleeter2Stems),
+        "uvr-mdxnet-9482" | "uvr-mdxnet-9482.onnx" => Some(SherpaModel::UvrMdxnet9482),
+        _ => None,
+    }
+}
+
+/// Human-readable label for a stored model name.
+pub fn model_display_name(name: &str) -> String {
+    sherpa_model(name)
+        .map(|m| m.label().to_string())
+        .unwrap_or_else(|| name.to_string())
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub port: u16,
@@ -30,7 +79,7 @@ impl Default for Config {
             ffmpeg: "ffmpeg".to_string(),
             demucs: "demucs".to_string(),
             cloudflared: "cloudflared".to_string(),
-            demucs_model: "htdemucs".to_string(),
+            demucs_model: DEFAULT_SEPARATION_MODEL.to_string(),
             no_tunnel: false,
             headless: false,
             cache_root: std::env::temp_dir().join("rustoke").join("cache"),
@@ -48,11 +97,14 @@ pub fn saved_settings_path() -> PathBuf {
     crate::installer::app_data_dir().join("settings.json")
 }
 
-/// Trim and validate a Demucs model name typed by the user.
+/// Trim and validate a separation model name typed by the user.
 pub fn validate_demucs_model(raw: &str) -> Result<String, String> {
     let name = raw.trim();
     if name.is_empty() {
-        return Err("กรุณาเลือกหรือพิมพ์ชื่อโมเดล Demucs".to_string());
+        return Err("กรุณาเลือกหรือพิมพ์ชื่อโมเดลแยกเสียง".to_string());
+    }
+    if let Some(model) = sherpa_model(name) {
+        return Ok(model.id().to_string());
     }
     if name.chars().count() > 80 {
         return Err("ชื่อโมเดลยาวเกินไป (สูงสุด 80 ตัวอักษร)".to_string());
@@ -120,6 +172,8 @@ pub fn help_text() -> &'static str {
   RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_FFMPEG, RUSTOKE_DEMUCS,
   RUSTOKE_CLOUDFLARED, RUSTOKE_DEMUCS_MODEL, RUSTOKE_NO_TUNNEL=1,
   RUSTOKE_DATA_DIR
+  โมเดลแยกเสียง: htdemucs, htdemucs_ft, ... (Demucs), spleeter-2stems,
+  uvr-mdxnet-9482 (Sherpa-ONNX)
 "
 }
 
@@ -214,7 +268,8 @@ mod tests {
         let c = Config::default();
         assert_eq!(c.port, DEFAULT_PORT);
         assert_eq!(c.queue_limit, 3);
-        assert!(c.demucs_model.contains("htdemucs"));
+        assert_eq!(c.demucs_model, DEFAULT_SEPARATION_MODEL);
+        assert_eq!(c.demucs_model, SPLEETER_2STEMS_MODEL);
     }
 
     #[test]
@@ -232,6 +287,23 @@ mod tests {
         assert_eq!(validate_demucs_model(" htdemucs ").unwrap(), "htdemucs");
         assert!(validate_demucs_model("").is_err());
         assert!(validate_demucs_model("ht demucs").is_err());
+        assert_eq!(
+            validate_demucs_model(" Spleeter 2-stems ").unwrap(),
+            SPLEETER_2STEMS_MODEL
+        );
+        assert_eq!(
+            validate_demucs_model("UVR_MDXNET_9482").unwrap(),
+            UVR_MDXNET_9482_MODEL
+        );
+    }
+
+    #[test]
+    fn sherpa_model_aliases() {
+        assert_eq!(sherpa_model("spleeter-2stems"), Some(SherpaModel::Spleeter2Stems));
+        assert_eq!(sherpa_model("UVR_MDXNET_9482"), Some(SherpaModel::UvrMdxnet9482));
+        assert_eq!(sherpa_model("htdemucs"), None);
+        assert_eq!(model_display_name(SPLEETER_2STEMS_MODEL), "Spleeter 2-stems");
+        assert_eq!(model_display_name("htdemucs"), "htdemucs");
     }
 
     #[test]

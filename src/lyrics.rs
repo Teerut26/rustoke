@@ -7,16 +7,19 @@ use crate::model::{LyricLine, Lyrics};
 /// Maximum length we keep for a lyric line, to avoid pathological displays.
 const MAX_LINE_CHARS: usize = 300;
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 struct LrcLibItem {
     #[serde(default)]
-    #[allow(dead_code)]
+    id: Option<i64>,
+    #[serde(default)]
     #[serde(rename = "trackName")]
     track_name: Option<String>,
     #[serde(default)]
-    #[allow(dead_code)]
     #[serde(rename = "artistName")]
     artist_name: Option<String>,
+    #[serde(default)]
+    #[serde(rename = "albumName")]
+    album_name: Option<String>,
     #[serde(default)]
     duration: Option<f64>,
     #[serde(default)]
@@ -25,6 +28,34 @@ struct LrcLibItem {
     #[serde(default)]
     #[serde(rename = "plainLyrics")]
     plain_lyrics: Option<String>,
+    #[serde(default)]
+    instrumental: bool,
+}
+
+/// A selectable LRCLIB search result, including parsed lyrics ready to apply.
+#[derive(Clone, Debug)]
+pub struct LyricsCandidate {
+    pub id: Option<i64>,
+    pub track_name: String,
+    pub artist_name: String,
+    pub album_name: String,
+    pub duration_secs: Option<f64>,
+    pub synced: Vec<LyricLine>,
+    pub plain: Option<String>,
+    pub score: f64,
+}
+
+impl LyricsCandidate {
+    pub fn has_synced(&self) -> bool {
+        !self.synced.is_empty()
+    }
+
+    pub fn to_lyrics(&self) -> Lyrics {
+        Lyrics {
+            synced: self.synced.clone(),
+            plain: self.plain.clone(),
+        }
+    }
 }
 
 /// Parse an LRC document into sorted, timestamped lines.
@@ -272,34 +303,68 @@ fn score_item(item: &LrcLibItem, track: &str, artist: &str, duration: Option<f64
     score
 }
 
+fn candidates_from_items(
+    items: Vec<LrcLibItem>,
+    track: &str,
+    artist: &str,
+    duration: Option<f64>,
+) -> Vec<LyricsCandidate> {
+    let mut out: Vec<LyricsCandidate> = items
+        .into_iter()
+        .filter_map(|item| {
+            if item.instrumental {
+                return None;
+            }
+            let score = score_item(&item, track, artist, duration);
+            let synced = item
+                .synced_lyrics
+                .as_deref()
+                .map(parse_lrc)
+                .unwrap_or_default();
+            let plain = item
+                .plain_lyrics
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string());
+            if synced.is_empty() && plain.is_none() {
+                return None;
+            }
+            Some(LyricsCandidate {
+                id: item.id,
+                track_name: item
+                    .track_name
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| "(ไม่ทราบชื่อเพลง)".to_string()),
+                artist_name: item
+                    .artist_name
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| "ไม่ทราบศิลปิน".to_string()),
+                album_name: item.album_name.unwrap_or_default(),
+                duration_secs: item.duration,
+                synced,
+                plain,
+                score,
+            })
+        })
+        .collect();
+    // Stable sort keeps LRCLIB's order for equal scores.
+    out.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
 fn best_from_items(items: Vec<LrcLibItem>, track: &str, artist: &str, duration: Option<f64>) -> Option<(Lyrics, f64)> {
-    let mut best: Option<(Lyrics, f64)> = None;
-    for item in items {
-        let score = score_item(&item, track, artist, duration);
-        if score <= 0.0 {
-            continue;
-        }
-        let synced = item
-            .synced_lyrics
-            .as_deref()
-            .map(parse_lrc)
-            .unwrap_or_default();
-        let plain = item
-            .plain_lyrics
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string());
-        let lyrics = Lyrics { synced, plain };
-        if lyrics.is_empty() {
-            continue;
-        }
-        match &best {
-            Some((_, best_score)) if *best_score >= score => {}
-            _ => best = Some((lyrics, score)),
-        }
-    }
-    best
+    candidates_from_items(items, track, artist, duration)
+        .into_iter()
+        .find(|c| c.score > 0.0)
+        .map(|c| {
+            let lyrics = c.to_lyrics();
+            (lyrics, c.score)
+        })
 }
 
 /// Fetch lyrics from LRCLIB. Network failures are non-fatal: returns empty lyrics.
@@ -356,6 +421,61 @@ pub async fn fetch_lyrics(
     Lyrics::default()
 }
 
+const LRCLIB_SEARCH_URL: &str = "https://lrclib.net/api/search";
+const LRCLIB_USER_AGENT: &str = "Rustoke/0.1 (karaoke desktop app)";
+
+async fn lrclib_search_items(
+    http: &reqwest::Client,
+    params: &[(&str, &str)],
+) -> Result<Vec<LrcLibItem>, String> {
+    let mut last_error = String::new();
+    for attempt in 0..2u8 {
+        let resp = http
+            .get(LRCLIB_SEARCH_URL)
+            .header("User-Agent", LRCLIB_USER_AGENT)
+            .header("Accept", "application/json")
+            .query(params)
+            .timeout(Duration::from_secs(12))
+            .send()
+            .await
+            .map_err(|e| format!("เชื่อมต่อ LRCLIB ไม่สำเร็จ: {e}"))?;
+        let status = resp.status();
+        if status.is_success() {
+            return resp
+                .json::<Vec<LrcLibItem>>()
+                .await
+                .map_err(|e| format!("อ่านข้อมูลจาก LRCLIB ไม่สำเร็จ: {e}"));
+        }
+        let retryable = status.as_u16() == 429 || status.is_server_error();
+        last_error = if status.as_u16() == 429 {
+            "LRCLIB จำกัดการเรียก (429) — ลองใหม่อีกครั้งภายหลัง".to_string()
+        } else {
+            format!("LRCLIB ตอบสถานะ {status}")
+        };
+        if !retryable || attempt == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(650)).await;
+    }
+    Err(last_error)
+}
+
+/// Search LRCLIB manually and return ranked, selectable results.
+pub async fn search_lyrics(
+    http: &reqwest::Client,
+    raw_query: &str,
+    duration_secs: Option<f64>,
+) -> Result<Vec<LyricsCandidate>, String> {
+    let query = raw_query.trim();
+    if query.is_empty() {
+        return Err("กรุณาพิมพ์ชื่อเพลงหรือศิลปิน".to_string());
+    }
+    let items = lrclib_search_items(http, &[("q", query)]).await?;
+    let mut candidates = candidates_from_items(items, query, "", duration_secs);
+    candidates.truncate(40);
+    Ok(candidates)
+}
+
 async fn lrclib_search(
     http: &reqwest::Client,
     params: &[(&str, &str)],
@@ -363,18 +483,7 @@ async fn lrclib_search(
     artist: &str,
     duration_secs: Option<f64>,
 ) -> Option<Lyrics> {
-    let resp = http
-        .get("https://lrclib.net/api/search")
-        .header("User-Agent", "Rustoke/0.1 (karaoke desktop app)")
-        .query(params)
-        .timeout(Duration::from_secs(10))
-        .send()
-        .await
-        .ok()?;
-    if !resp.status().is_success() {
-        return None;
-    }
-    let items: Vec<LrcLibItem> = resp.json().await.ok()?;
+    let items = lrclib_search_items(http, params).await.ok()?;
     best_from_items(items, track, artist, duration_secs).map(|(l, _)| l)
 }
 
@@ -438,6 +547,7 @@ mod tests {
                 duration: Some(200.0),
                 synced_lyrics: None,
                 plain_lyrics: Some("plain".into()),
+                ..Default::default()
             },
             LrcLibItem {
                 track_name: Some("Song".into()),
@@ -445,10 +555,55 @@ mod tests {
                 duration: Some(201.0),
                 synced_lyrics: Some("[00:01.00]hi".into()),
                 plain_lyrics: None,
+                ..Default::default()
             },
         ];
         let (lyrics, _) = best_from_items(items, "Song", "Artist", Some(200.0)).unwrap();
         assert_eq!(lyrics.synced.len(), 1);
+    }
+
+    #[test]
+    fn manual_candidates_rank_and_filter() {
+        let items = vec![
+            LrcLibItem {
+                id: Some(1),
+                track_name: Some("Song".into()),
+                artist_name: Some("Artist".into()),
+                duration: Some(50.0),
+                plain_lyrics: Some("plain only".into()),
+                ..Default::default()
+            },
+            LrcLibItem {
+                id: Some(2),
+                track_name: Some("Song".into()),
+                artist_name: Some("Artist".into()),
+                duration: Some(201.0),
+                synced_lyrics: Some("[00:01.00]hi".into()),
+                ..Default::default()
+            },
+            LrcLibItem {
+                id: Some(3),
+                track_name: Some("Song".into()),
+                artist_name: Some("Artist".into()),
+                duration: Some(200.0),
+                synced_lyrics: None,
+                plain_lyrics: None,
+                ..Default::default()
+            },
+        ];
+        let candidates = candidates_from_items(items, "Song", "Artist", Some(200.0));
+        assert_eq!(candidates.len(), 2);
+        assert_eq!(candidates[0].id, Some(2));
+        assert!(candidates[0].has_synced());
+        assert_eq!(candidates[0].to_lyrics().synced.len(), 1);
+        assert_eq!(candidates[1].id, Some(1));
+        assert_eq!(candidates[1].to_lyrics().plain.as_deref(), Some("plain only"));
+    }
+
+    #[tokio::test]
+    async fn search_rejects_empty_query() {
+        let http = reqwest::Client::new();
+        assert!(search_lyrics(&http, "   ", None).await.is_err());
     }
 
     #[tokio::test]

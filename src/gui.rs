@@ -6,6 +6,9 @@ use std::time::Duration;
 use eframe::egui::{self, Align, Color32, FontFamily, FontId, Layout, Margin, RichText, Stroke, Vec2};
 
 use crate::audio::{AudioHost, EngineSnapshot};
+use crate::config::{self, SPLEETER_2STEMS_MODEL, UVR_MDXNET_9482_MODEL};
+use crate::installer;
+use crate::lyrics::{self as lrclib, LyricsCandidate};
 use crate::media::is_youtube_url;
 use crate::model::{Lyrics, SearchResult, Song, SongStatus};
 use crate::state::{self, Cmd, GuiQueueItem, Shared, StateDto, DESKTOP_OWNER_NAME};
@@ -197,6 +200,43 @@ impl AddSongState {
     }
 }
 
+#[derive(Clone, Debug)]
+struct LyricsTarget {
+    song_id: String,
+    title: String,
+    artist: String,
+    duration_secs: Option<f64>,
+}
+
+enum LyricsMsg {
+    Search(Result<Vec<LyricsCandidate>, String>),
+    Reload(Result<Lyrics, String>),
+}
+
+enum LyricsAction {
+    Close,
+    Search,
+    Reload,
+    Apply(usize),
+}
+
+struct LyricsDialog {
+    target: LyricsTarget,
+    query: String,
+    results: Vec<LyricsCandidate>,
+    status: Option<(String, AddStatusKind)>,
+    busy_search: bool,
+    busy_reload: bool,
+    tx: Sender<LyricsMsg>,
+    rx: Receiver<LyricsMsg>,
+}
+
+impl LyricsDialog {
+    fn set_status(&mut self, text: impl Into<String>, kind: AddStatusKind) {
+        self.status = Some((text.into(), kind));
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PanelTab {
     Queue,
@@ -209,6 +249,7 @@ pub struct RustokeApp {
     _audio: AudioHost,
     fullscreen: bool,
     add: AddSongState,
+    lyrics: Option<LyricsDialog>,
     model_input: String,
     model_error: Option<String>,
     panel: Option<PanelTab>,
@@ -222,6 +263,7 @@ impl RustokeApp {
             _audio: audio,
             fullscreen: false,
             add: AddSongState::new(),
+            lyrics: None,
             model_input,
             model_error: None,
             panel: None,
@@ -281,6 +323,420 @@ impl RustokeApp {
                     Err(err) => self.add.set_status(err, AddStatusKind::Error),
                 },
             }
+        }
+    }
+
+    fn poll_lyrics_messages(&mut self) {
+        let mut close = false;
+        if let Some(dialog) = self.lyrics.as_mut() {
+            while let Ok(msg) = dialog.rx.try_recv() {
+                match msg {
+                    LyricsMsg::Search(result) => {
+                        dialog.busy_search = false;
+                        match result {
+                            Ok(results) if results.is_empty() => {
+                                dialog.results.clear();
+                                dialog.set_status(
+                                    "ไม่พบเนื้อเพลงจาก LRCLIB — ลองแก้คำค้นหา",
+                                    AddStatusKind::Error,
+                                );
+                            }
+                            Ok(results) => {
+                                let count = results.len();
+                                dialog.results = results;
+                                dialog.set_status(
+                                    format!("พบ {count} รายการ — เลือกเนื้อเพลงที่ต้องการ"),
+                                    AddStatusKind::Ok,
+                                );
+                            }
+                            Err(err) => {
+                                dialog.results.clear();
+                                dialog.set_status(err, AddStatusKind::Error);
+                            }
+                        }
+                    }
+                    LyricsMsg::Reload(result) => {
+                        dialog.busy_reload = false;
+                        match result {
+                            Ok(_) => {
+                                close = true;
+                                break;
+                            }
+                            Err(err) => dialog.set_status(err, AddStatusKind::Error),
+                        }
+                    }
+                }
+            }
+        }
+        if close {
+            self.lyrics = None;
+        }
+    }
+
+    fn spawn_lyrics_search(
+        &self,
+        ctx: &egui::Context,
+        tx: Sender<LyricsMsg>,
+        query: String,
+        duration_secs: Option<f64>,
+    ) {
+        let shared = self.shared.clone();
+        let ctx = ctx.clone();
+        self.shared.spawn_bg(async move {
+            let result = lrclib::search_lyrics(&shared.http, &query, duration_secs).await;
+            let _ = tx.send(LyricsMsg::Search(result));
+            ctx.request_repaint();
+        });
+    }
+
+    fn open_lyrics_dialog(&mut self, ctx: &egui::Context, target: LyricsTarget) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (clean_title, embedded_artist) = lrclib::clean_youtube_title(&target.title);
+        let artist = embedded_artist.unwrap_or_else(|| target.artist.clone());
+        let query = format!(
+            "{} {}",
+            clean_title,
+            if artist.is_empty() { "" } else { &artist }
+        )
+        .trim()
+        .to_string();
+        let duration_secs = target.duration_secs;
+        self.lyrics = Some(LyricsDialog {
+            target,
+            query: query.clone(),
+            results: Vec::new(),
+            status: Some((
+                "กำลังค้นหาเนื้อเพลงจาก LRCLIB...".to_string(),
+                AddStatusKind::Info,
+            )),
+            busy_search: true,
+            busy_reload: false,
+            tx: tx.clone(),
+            rx,
+        });
+        self.spawn_lyrics_search(ctx, tx, query, duration_secs);
+    }
+
+    fn show_lyrics_modal(&mut self, ctx: &egui::Context) {
+        let mut action: Option<LyricsAction> = None;
+        let modal = {
+            let Some(dialog) = self.lyrics.as_mut() else {
+                return;
+            };
+            egui::Modal::new(egui::Id::unique("lyrics_modal"))
+                .backdrop_color(Color32::from_black_alpha(190))
+                .frame(
+                    egui::Frame::new()
+                        .fill(CARD)
+                        .corner_radius(egui::CornerRadius::same(16))
+                        .inner_margin(Margin::same(20))
+                        .stroke(Stroke::new(1.0, BORDER_STRONG)),
+                )
+                .show(ctx, |ui| {
+                    ui.set_width(580.0);
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{} เนื้อเพลง · LRCLIB", icons::MUSIC_NOTES))
+                                .font(bold(18.0))
+                                .color(TEXT),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let close = egui::Button::new(
+                                RichText::new(icons::X).size(12.0).color(MUTED),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(Stroke::NONE)
+                            .min_size(Vec2::new(28.0, 28.0));
+                            if ui.add(close).on_hover_text("ปิด").clicked() {
+                                action = Some(LyricsAction::Close);
+                            }
+                        });
+                    });
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!(
+                                "เพลง: {} · {}",
+                                dialog.target.title, dialog.target.artist
+                            ))
+                            .size(11.5)
+                            .color(MUTED),
+                        )
+                        .truncate(),
+                    );
+                    ui.add_space(8.0);
+
+                    let busy = dialog.busy_search || dialog.busy_reload;
+                    ui.horizontal(|ui| {
+                        let reload = egui::Button::new(
+                            RichText::new(format!(
+                                "{} โหลดใหม่อัตโนมัติ",
+                                icons::ARROWS_CLOCKWISE
+                            ))
+                            .size(12.0)
+                            .color(TEXT),
+                        )
+                        .fill(CARD2)
+                        .stroke(Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(8));
+                        if ui
+                            .add_enabled(!busy, reload)
+                            .on_hover_text("ค้นหาด้วยชื่อเพลง/ศิลปินของเพลงนี้อีกครั้ง")
+                            .clicked()
+                        {
+                            action = Some(LyricsAction::Reload);
+                        }
+                        ui.label(
+                            RichText::new("หรือค้นหาด้วยข้อความเองด้านล่าง")
+                                .size(11.0)
+                                .color(DIM),
+                        );
+                    });
+                    ui.add_space(8.0);
+
+                    let input = ui.add(
+                        egui::TextEdit::singleline(&mut dialog.query)
+                            .hint_text("ชื่อเพลง ศิลปิน")
+                            .desired_width(f32::INFINITY)
+                            .margin(Margin::symmetric(10, 8)),
+                    );
+                    let enter =
+                        input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        let can_search = !busy && !dialog.query.trim().is_empty();
+                        let search_btn = egui::Button::new(
+                            RichText::new(format!("{} ค้นหาเนื้อเพลง", icons::MAGNIFYING_GLASS))
+                                .font(bold(12.5))
+                                .color(ACCENT_INK),
+                        )
+                        .fill(ACCENT)
+                        .stroke(Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(8))
+                        .min_size(Vec2::new(140.0, 32.0));
+                        if ui.add_enabled(can_search, search_btn).clicked()
+                            || (enter && can_search)
+                        {
+                            action = Some(LyricsAction::Search);
+                        }
+                        if busy {
+                            ui.add(egui::Spinner::new().size(13.0));
+                            ui.label(
+                                RichText::new(if dialog.busy_reload {
+                                    "กำลังโหลดเนื้อเพลง..."
+                                } else {
+                                    "กำลังค้นหา..."
+                                })
+                                .size(11.5)
+                                .color(MUTED),
+                            );
+                        }
+                    });
+
+                    if let Some((msg, kind)) = dialog.status.as_ref() {
+                        let color = match kind {
+                            AddStatusKind::Info => MUTED,
+                            AddStatusKind::Ok => ACCENT,
+                            AddStatusKind::Error => RED,
+                        };
+                        ui.add_space(6.0);
+                        ui.add(
+                            egui::Label::new(RichText::new(msg).size(12.0).color(color)).wrap(),
+                        );
+                    }
+
+                    if !dialog.results.is_empty() {
+                        ui.add_space(10.0);
+                        ui.separator();
+                        ui.add_space(8.0);
+                        egui::ScrollArea::vertical()
+                            .id_salt("lyrics_results_scroll")
+                            .max_height(360.0)
+                            .auto_shrink([false, true])
+                            .show(ui, |ui| {
+                                for (i, cand) in dialog.results.iter().enumerate() {
+                                    egui::Frame::new()
+                                        .fill(CARD2)
+                                        .corner_radius(egui::CornerRadius::same(10))
+                                        .inner_margin(Margin::same(10))
+                                        .stroke(Stroke::new(1.0, BORDER))
+                                        .show(ui, |ui| {
+                                            ui.horizontal(|ui| {
+                                                let main_w =
+                                                    (ui.available_width() - 178.0).max(140.0);
+                                                ui.allocate_ui_with_layout(
+                                                    Vec2::new(main_w, 56.0),
+                                                    Layout::top_down(Align::Min),
+                                                    |ui| {
+                                                        ui.add(
+                                                            egui::Label::new(
+                                                                RichText::new(&cand.track_name)
+                                                                    .size(13.0)
+                                                                    .color(TEXT),
+                                                            )
+                                                            .truncate(),
+                                                        );
+                                                        let mut meta = cand.artist_name.clone();
+                                                        if !cand.album_name.trim().is_empty() {
+                                                            meta.push_str(&format!(
+                                                                " · {}",
+                                                                cand.album_name
+                                                            ));
+                                                        }
+                                                        if let Some(d) = cand.duration_secs {
+                                                            meta.push_str(&format!(
+                                                                " · {}",
+                                                                fmt_time(d)
+                                                            ));
+                                                        }
+                                                        ui.add(
+                                                            egui::Label::new(
+                                                                RichText::new(meta)
+                                                                    .size(11.0)
+                                                                    .color(MUTED),
+                                                            )
+                                                            .truncate(),
+                                                        );
+                                                        let mut detail = if cand.has_synced() {
+                                                            format!(
+                                                                "ซิงค์ {} บรรทัด",
+                                                                cand.synced.len()
+                                                            )
+                                                        } else {
+                                                            format!(
+                                                                "เนื้อเพลงธรรมดา {} บรรทัด",
+                                                                cand.plain
+                                                                    .as_deref()
+                                                                    .unwrap_or("")
+                                                                    .lines()
+                                                                    .count()
+                                                            )
+                                                        };
+                                                        if let Some(id) = cand.id {
+                                                            detail.push_str(&format!(" · #{id}"));
+                                                        }
+                                                        ui.label(
+                                                            RichText::new(detail)
+                                                                .size(10.5)
+                                                                .color(DIM),
+                                                        );
+                                                    },
+                                                );
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        let apply = egui::Button::new(
+                                                            RichText::new("ใช้เนื้อเพลงนี้")
+                                                                .size(12.0)
+                                                                .color(ACCENT_INK),
+                                                        )
+                                                        .fill(ACCENT)
+                                                        .stroke(Stroke::NONE)
+                                                        .corner_radius(
+                                                            egui::CornerRadius::same(8),
+                                                        )
+                                                        .min_size(Vec2::new(112.0, 32.0));
+                                                        if ui
+                                                            .add_enabled(!busy, apply)
+                                                            .clicked()
+                                                        {
+                                                            action =
+                                                                Some(LyricsAction::Apply(i));
+                                                        }
+                                                        let (label, fg, bg) = if cand.has_synced()
+                                                        {
+                                                            ("ซิงค์", ACCENT, alpha(ACCENT, 18))
+                                                        } else {
+                                                            ("plain", MUTED, alpha(MUTED, 16))
+                                                        };
+                                                        badge(ui, label, fg, bg);
+                                                    },
+                                                );
+                                            });
+                                        });
+                                    ui.add_space(6.0);
+                                }
+                            });
+                    }
+                })
+        };
+
+        if modal.should_close() && action.is_none() {
+            action = Some(LyricsAction::Close);
+        }
+        match action {
+            Some(LyricsAction::Close) => self.lyrics = None,
+            Some(LyricsAction::Search) => {
+                let mut start = None;
+                if let Some(dialog) = self.lyrics.as_mut() {
+                    if !dialog.busy_search && !dialog.busy_reload {
+                        let query = dialog.query.trim().to_string();
+                        if query.is_empty() {
+                            dialog.set_status(
+                                "กรุณาพิมพ์ชื่อเพลงหรือศิลปินก่อนค้นหา",
+                                AddStatusKind::Error,
+                            );
+                        } else {
+                            dialog.busy_search = true;
+                            dialog.results.clear();
+                            dialog.set_status(
+                                "กำลังค้นหาเนื้อเพลงจาก LRCLIB...",
+                                AddStatusKind::Info,
+                            );
+                            start = Some((
+                                dialog.tx.clone(),
+                                query,
+                                dialog.target.duration_secs,
+                            ));
+                        }
+                    }
+                }
+                if let Some((tx, query, duration_secs)) = start {
+                    self.spawn_lyrics_search(ctx, tx, query, duration_secs);
+                }
+            }
+            Some(LyricsAction::Reload) => {
+                let spawn_info = if let Some(dialog) = self.lyrics.as_mut() {
+                    if dialog.busy_search || dialog.busy_reload {
+                        None
+                    } else {
+                        dialog.busy_reload = true;
+                        dialog.set_status(
+                            "กำลังโหลดเนื้อเพลงอัตโนมัติจาก LRCLIB...",
+                            AddStatusKind::Info,
+                        );
+                        Some((dialog.target.song_id.clone(), dialog.tx.clone()))
+                    }
+                } else {
+                    None
+                };
+                if let Some((song_id, tx)) = spawn_info {
+                    let shared = self.shared.clone();
+                    let ctx = ctx.clone();
+                    self.shared.spawn_bg(async move {
+                        let result = shared.reload_song_lyrics(&song_id).await;
+                        let _ = tx.send(LyricsMsg::Reload(result));
+                        ctx.request_repaint();
+                    });
+                }
+            }
+            Some(LyricsAction::Apply(idx)) => {
+                let apply_info = self.lyrics.as_ref().and_then(|d| {
+                    d.results
+                        .get(idx)
+                        .map(|c| (d.target.song_id.clone(), c.to_lyrics()))
+                });
+                if let Some((song_id, lyrics)) = apply_info {
+                    match self.shared.set_song_lyrics(&song_id, lyrics) {
+                        Ok(()) => self.lyrics = None,
+                        Err(err) => {
+                            if let Some(dialog) = self.lyrics.as_mut() {
+                                dialog.set_status(err, AddStatusKind::Error);
+                            }
+                        }
+                    }
+                }
+            }
+            None => {}
         }
     }
 
@@ -562,6 +1018,7 @@ impl eframe::App for RustokeApp {
         let ctx = ui.ctx().clone();
 
         self.poll_add_messages();
+        self.poll_lyrics_messages();
 
         // Keyboard shortcuts: F11 fullscreen, Space play/pause (not while typing or in a modal).
         if ctx.input(|i| i.key_pressed(egui::Key::F11)) {
@@ -569,6 +1026,7 @@ impl eframe::App for RustokeApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
         }
         if !self.add.open
+            && self.lyrics.is_none()
             && !ctx.egui_wants_keyboard_input()
             && ctx.input(|i| i.key_pressed(egui::Key::Space))
         {
@@ -583,6 +1041,7 @@ impl eframe::App for RustokeApp {
         let (queue, failed, current) = state::gui_queue_snapshot(&self.shared);
 
         let mut open_add = false;
+        let mut open_lyrics: Option<LyricsTarget> = None;
         let mut panel = self.panel;
         egui::Panel::top("top_bar")
             .frame(
@@ -621,6 +1080,7 @@ impl eframe::App for RustokeApp {
                         &mut self.model_input,
                         &mut self.model_error,
                         &mut panel,
+                        &mut open_lyrics,
                     );
                 });
         }
@@ -641,6 +1101,7 @@ impl eframe::App for RustokeApp {
                     &queue,
                     &dto,
                     &mut open_add,
+                    &mut open_lyrics,
                 );
             });
 
@@ -650,6 +1111,12 @@ impl eframe::App for RustokeApp {
         }
         if self.add.open {
             self.show_add_modal(&ctx);
+        }
+        if let Some(target) = open_lyrics {
+            self.open_lyrics_dialog(&ctx, target);
+        }
+        if self.lyrics.is_some() {
+            self.show_lyrics_modal(&ctx);
         }
 
         let delay = if engine.playing || engine.has_track {
@@ -756,6 +1223,18 @@ const DEMUCS_PRESETS: &[(&str, &str)] = &[
     ("hdemucs_mmi", "รุ่นก่อนหน้า — เร็วกว่าแต่คุณภาพต่ำกว่า htdemucs"),
 ];
 
+/// Sherpa-ONNX source-separation models (shown in the same model selector).
+const SHERPA_PRESETS: &[(&str, &str)] = &[
+    (
+        SPLEETER_2STEMS_MODEL,
+        "Spleeter 2-stems (Sherpa-ONNX) — เร็วมาก แยก 2 stems ร้อง/ดนตรี",
+    ),
+    (
+        UVR_MDXNET_9482_MODEL,
+        "UVR_MDXNET_9482 (Sherpa-ONNX) — คุณภาพสูงกว่าแต่ช้ากว่า Spleeter",
+    ),
+];
+
 fn demucs_model_section(
     ui: &mut egui::Ui,
     shared: &Arc<Shared>,
@@ -763,23 +1242,25 @@ fn demucs_model_section(
     error: &mut Option<String>,
 ) {
     let current = shared.demucs_model();
+    let current_label = config::model_display_name(&current);
     ui.horizontal(|ui| {
         ui.label(RichText::new("โมเดลแยกเสียง").font(bold(13.5)).color(TEXT));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            badge(ui, &current, ACCENT, alpha(ACCENT, 18));
+            badge(ui, &current_label, ACCENT, alpha(ACCENT, 18));
         });
     });
     ui.add_space(4.0);
 
     let mut chosen: Option<String> = None;
     egui::ComboBox::from_id_salt("demucs_model_preset")
-        .selected_text(RichText::new(&current).size(12.5).color(TEXT))
+        .selected_text(RichText::new(&current_label).size(12.5).color(TEXT))
         .width(ui.available_width())
         .show_ui(ui, |ui| {
-            for (name, desc) in DEMUCS_PRESETS {
+            for (name, desc) in DEMUCS_PRESETS.iter().chain(SHERPA_PRESETS.iter()) {
                 let selected = current == *name;
+                let label = config::model_display_name(name);
                 if ui
-                    .selectable_label(selected, *name)
+                    .selectable_label(selected, label)
                     .on_hover_text(*desc)
                     .clicked()
                     && !selected
@@ -816,6 +1297,7 @@ fn demucs_model_section(
 
     let desc = DEMUCS_PRESETS
         .iter()
+        .chain(SHERPA_PRESETS.iter())
         .find(|(name, _)| *name == current)
         .map(|(_, desc)| *desc)
         .unwrap_or("โมเดลกำหนดเอง");
@@ -823,7 +1305,7 @@ fn demucs_model_section(
     ui.add(
         egui::Label::new(
             RichText::new(
-                "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
+                "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะติดตั้ง/ดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
             )
             .size(10.5)
             .color(DIM),
@@ -857,6 +1339,7 @@ fn side_panel(
     model_input: &mut String,
     model_error: &mut Option<String>,
     panel: &mut Option<PanelTab>,
+    open_lyrics: &mut Option<LyricsTarget>,
 ) {
     let title = match tab {
         PanelTab::Queue => "คิว",
@@ -880,7 +1363,7 @@ fn side_panel(
     ui.add_space(10.0);
 
     match tab {
-        PanelTab::Queue => panel_queue(ui, shared, queue, failed),
+        PanelTab::Queue => panel_queue(ui, shared, queue, failed, open_lyrics),
         PanelTab::Qr => panel_qr(ui, dto),
         PanelTab::Settings => {
             panel_settings(ui, shared, engine, has_current, model_input, model_error);
@@ -893,6 +1376,7 @@ fn panel_queue(
     shared: &Arc<Shared>,
     queue: &[GuiQueueItem],
     failed: &[GuiQueueItem],
+    open_lyrics: &mut Option<LyricsTarget>,
 ) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("คิวถัดไป").font(bold(14.0)).color(TEXT));
@@ -917,7 +1401,7 @@ fn panel_queue(
             }
             let mut remove_id: Option<String> = None;
             for (idx, item) in queue.iter().enumerate() {
-                queue_row(ui, idx, item, false, &mut remove_id);
+                queue_row(ui, idx, item, false, &mut remove_id, open_lyrics);
             }
             if !failed.is_empty() {
                 ui.add_space(6.0);
@@ -927,7 +1411,7 @@ fn panel_queue(
                         .color(RED),
                 );
                 for item in failed {
-                    queue_row(ui, 0, item, true, &mut remove_id);
+                    queue_row(ui, 0, item, true, &mut remove_id, open_lyrics);
                 }
             }
             if let Some(id) = remove_id {
@@ -942,6 +1426,7 @@ fn queue_row(
     item: &GuiQueueItem,
     is_failed: bool,
     remove_id: &mut Option<String>,
+    open_lyrics: &mut Option<LyricsTarget>,
 ) {
     let (status_text, fg, bg) = status_visual(item);
     ui.horizontal(|ui| {
@@ -984,6 +1469,26 @@ fn queue_row(
                 .min_size(Vec2::new(24.0, 20.0));
             if ui.add(btn).on_hover_text("ลบเพลงนี้").clicked() {
                 *remove_id = Some(item.id.clone());
+            }
+            if !is_failed {
+                let lyrics_btn = egui::Button::new(
+                    RichText::new(icons::MUSIC_NOTE).size(11.0).color(MUTED),
+                )
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::NONE)
+                .min_size(Vec2::new(24.0, 20.0));
+                if ui
+                    .add(lyrics_btn)
+                    .on_hover_text("ค้นหา / เปลี่ยนเนื้อเพลง")
+                    .clicked()
+                {
+                    *open_lyrics = Some(LyricsTarget {
+                        song_id: item.id.clone(),
+                        title: item.title.clone(),
+                        artist: item.artist.clone(),
+                        duration_secs: item.duration_secs,
+                    });
+                }
             }
             if let Some(err) = item.status.error() {
                 let short: String = err.chars().take(60).collect();
@@ -1491,6 +1996,7 @@ fn stage(
     queue: &[GuiQueueItem],
     dto: &StateDto,
     open_add: &mut bool,
+    open_lyrics: &mut Option<LyricsTarget>,
 ) {
     if let Some(song) = current {
         // Pin the transport bar to the bottom of the stage; lyrics take the
@@ -1508,14 +2014,41 @@ fn stage(
             });
 
         ui.add_space(4.0);
-        ui.add(
-            egui::Label::new(
-                RichText::new(format!("{} · {}", song.title, song.artist))
-                    .size(12.5)
-                    .color(DIM),
-            )
-            .truncate(),
-        );
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let lyrics_btn = egui::Button::new(
+                    RichText::new(format!("{} เนื้อเพลง", icons::MUSIC_NOTE))
+                        .size(11.5)
+                        .color(MUTED),
+                )
+                .fill(Color32::TRANSPARENT)
+                .stroke(Stroke::new(1.0, BORDER))
+                .corner_radius(egui::CornerRadius::same(7))
+                .min_size(Vec2::new(0.0, 26.0));
+                if ui
+                    .add(lyrics_btn)
+                    .on_hover_text("ค้นหา / โหลดเนื้อเพลงใหม่จาก LRCLIB")
+                    .clicked()
+                {
+                    *open_lyrics = Some(LyricsTarget {
+                        song_id: song.id.clone(),
+                        title: song.title.clone(),
+                        artist: song.artist.clone(),
+                        duration_secs: song.duration_secs,
+                    });
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!("{} · {}", song.title, song.artist))
+                                .size(12.5)
+                                .color(DIM),
+                        )
+                        .truncate(),
+                    );
+                });
+            });
+        });
         ui.add_space(8.0);
         ui.vertical_centered(|ui| {
             draw_lyrics(ui, &song.lyrics, engine.position_secs);
@@ -1610,7 +2143,12 @@ fn idle_view(
         if !deps.ffmpeg {
             missing.push("ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงาน (ติดตั้ง ffmpeg)");
         }
-        if !deps.demucs {
+        let current_model = shared.demucs_model();
+        if config::sherpa_model(&current_model).is_some() {
+            if !installer::sherpa_available() {
+                missing.push("ไม่พบ Sherpa-ONNX — แยกเสียงร้อง/ดนตรีด้วย Spleeter/UVR ไม่ได้");
+            }
+        } else if !deps.demucs {
             missing.push("ไม่พบ Demucs — แยกเสียงร้อง/ดนตรีไม่ได้ (ติดตั้ง demucs)");
         }
         if !deps.cloudflared && !dto.server.tunnel_status.contains("ปิด") {
@@ -1767,7 +2305,7 @@ fn draw_lyrics(ui: &mut egui::Ui, lyrics: &Lyrics, position_secs: f64) {
         );
         ui.add_space(4.0);
         ui.label(
-            RichText::new("ระบบจะแสดงเนื้อเพลงซิงค์เมื่อพบในฐานข้อมูล LRCLIB")
+            RichText::new("กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB")
                 .size(12.0)
                 .color(DIM),
         );
