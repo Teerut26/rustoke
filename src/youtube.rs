@@ -264,11 +264,51 @@ pub enum DownloadStage {
 const PROGRESS_LOG_INTERVAL: Duration = Duration::from_millis(800);
 /// Files at least this large are downloaded in parallel byte ranges.
 const PARALLEL_MIN_BYTES: u64 = 256 * 1024;
-/// Maximum number of simultaneous range connections.
-const PARALLEL_CONNECTIONS: usize = 16;
+/// Maximum number of simultaneous range connections. Kept low because
+/// googlevideo can answer HTTP 403 when too many ranges are requested at once.
+const PARALLEL_CONNECTIONS: usize = 4;
 /// Smallest chunk to split the file into when downloading in parallel.
 const PART_MIN_BYTES: u64 = 64 * 1024;
-const PART_RETRIES: usize = 3;
+const PART_RETRIES: usize = 4;
+/// Probe attempts before abandoning a stream URL.
+const PROBE_ATTEMPTS: usize = 3;
+/// Single-connection download attempts before abandoning a stream URL.
+const SINGLE_ATTEMPTS: usize = 4;
+/// Base delay between retries after a blocked/transient response.
+const RETRY_BASE_DELAY: Duration = Duration::from_millis(600);
+/// Explicit InnerTube clients whose player responses still expose direct
+/// stream URLs with a different signature/PO-token path (used when the default
+/// client's URL is rejected with 403).
+const STREAM_FALLBACK_CLIENTS: &[&str] = &["VISIONOS", "ANDROID_VR", "IOS"];
+
+/// True when a download failure means YouTube refused the stream request
+/// (HTTP 403/429) rather than a local problem.
+pub fn is_download_blocked_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    t.contains("http 403")
+        || t.contains("http 429")
+        || t.contains("ปฏิเสธการดาวน์โหลดเสียง")
+}
+
+fn is_retryable_download_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    is_download_blocked_error(text)
+        || t.contains("http 500")
+        || t.contains("http 502")
+        || t.contains("http 503")
+        || t.contains("http 504")
+        || t.contains("ใช้เวลานานเกินไป")
+        || t.contains("ขาดกลางทาง")
+        || t.contains("เชื่อมต่อ")
+        || t.contains("ดาวน์โหลดเสียงจาก youtube ไม่สำเร็จ")
+}
+
+async fn sleep_or_cancel(cancel: &CancellationToken, delay: Duration) -> Result<(), String> {
+    tokio::select! {
+        _ = cancel.cancelled() => Err(CANCELLED_MSG.to_string()),
+        _ = tokio::time::sleep(delay) => Ok(()),
+    }
+}
 
 fn parse_total_from_content_range(headers: &reqwest::header::HeaderMap) -> Option<u64> {
     let value = headers.get("content-range")?.to_str().ok()?;
@@ -407,9 +447,10 @@ async fn download_ranges_parallel(
                     Err(e) => {
                         last_err = e;
                         if attempt < PART_RETRIES {
+                            let delay = RETRY_BASE_DELAY * attempt as u32;
                             tokio::select! {
                                 _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
-                                _ = tokio::time::sleep(Duration::from_millis(300 * attempt as u64)) => {}
+                                _ = tokio::time::sleep(delay) => {}
                             }
                         }
                     }
@@ -511,6 +552,297 @@ async fn download_ranges_parallel(
     Ok(total)
 }
 
+/// Resolve a playable audio stream URL + container extension from a player response.
+fn resolve_audio_stream(
+    client: &Innertube,
+    info: &innertube_rs::models::video::PlayerResponse,
+) -> Result<(String, &'static str), String> {
+    let filter = FormatFilter {
+        format_type: FormatType::AudioOnly,
+        quality: QualityPreference::Highest,
+        container: None,
+    };
+    let format = select_format(info, &filter)
+        .map_err(|e| format!("ไม่พบฟอร์แมตเสียงจาก YouTube: {e}"))?;
+    let ext = audio_ext_for_mime(&format.mime_type);
+    let stream_url = resolve_stream_url_full(
+        format,
+        &client.player.decipherer,
+        client.session.po_token.as_deref(),
+        None,
+    )
+    .map_err(map_innertube_error)?;
+    Ok((stream_url, ext))
+}
+
+/// Ask a specific InnerTube client for a direct audio stream URL.
+async fn fetch_audio_stream_for_client(
+    client: &Innertube,
+    video_id: &str,
+    client_name: &str,
+) -> Result<(String, &'static str), String> {
+    let options = innertube_rs::models::video::GetVideoInfoOptions {
+        client: Some(client_name.to_string()),
+        ..Default::default()
+    };
+    let info = client
+        .get_basic_info(video_id, Some(&options))
+        .await
+        .map_err(map_innertube_error)?;
+    resolve_audio_stream(client, &info.player_response)
+}
+
+/// Probe a stream URL with a 1-byte range request.
+/// Returns `Ok(Some(total))` when byte ranges are supported, `Ok(None)` when
+/// the server ignores ranges, and `Err` after repeated rejections.
+async fn probe_stream(
+    http: &reqwest::Client,
+    url: &str,
+    cancel: &CancellationToken,
+) -> Result<Option<u64>, String> {
+    let mut last_err = String::new();
+    for attempt in 0..PROBE_ATTEMPTS {
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_MSG.to_string());
+        }
+        let response = tokio::select! {
+            _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
+            res = tokio::time::timeout(
+                Duration::from_secs(20),
+                http.get(url).header("Range", "bytes=0-0").send(),
+            ) => match res {
+                Ok(Ok(resp)) => Ok(resp),
+                Ok(Err(e)) => Err(format!("เชื่อมต่อเซิร์ฟเวอร์เสียง YouTube ไม่สำเร็จ: {e}")),
+                Err(_) => Err("เชื่อมต่อเซิร์ฟเวอร์เสียง YouTube ใช้เวลานานเกินไป".to_string()),
+            }
+        };
+        match response {
+            Ok(resp) => {
+                let status = resp.status().as_u16();
+                if status == 206 {
+                    return Ok(parse_total_from_content_range(resp.headers()));
+                }
+                if status == 200 {
+                    return Ok(None);
+                }
+                last_err = if status == 403 || status == 429 {
+                    format!("YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP {status})")
+                } else {
+                    format!("ตรวจสอบลิงก์เสียง YouTube ไม่สำเร็จ (HTTP {status})")
+                };
+                if !(status == 403 || status == 429 || status >= 500) {
+                    return Err(last_err);
+                }
+            }
+            Err(e) => last_err = e,
+        }
+        if attempt + 1 < PROBE_ATTEMPTS {
+            eprintln!(
+                "[youtube] ตรวจสอบลิงก์เสียงไม่สำเร็จ ({last_err}) — ลองใหม่ครั้งที่ {}",
+                attempt + 2
+            );
+            sleep_or_cancel(cancel, RETRY_BASE_DELAY * (attempt as u32 + 1)).await?;
+        }
+    }
+    Err(last_err)
+}
+
+/// Download a stream URL over a single connection (with retries on 403/429/network errors).
+async fn download_single_once(
+    http: &reqwest::Client,
+    url: &str,
+    raw_path: &Path,
+    cancel: &CancellationToken,
+    download_started: Instant,
+    on_stage: Option<&(dyn Fn(DownloadStage) + Send + Sync)>,
+) -> Result<u64, String> {
+    let resp = tokio::select! {
+        _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
+        res = tokio::time::timeout(
+            Duration::from_secs(20),
+            http.get(url).send(),
+        ) => match res {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => return Err(format!("ดาวน์โหลดเสียงจาก YouTube ไม่สำเร็จ: {e}")),
+            Err(_) => return Err("ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string()),
+        }
+    };
+    if !resp.status().is_success() {
+        return Err(format!(
+            "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP {})",
+            resp.status().as_u16()
+        ));
+    }
+    let mut file = tokio::fs::File::create(raw_path)
+        .await
+        .map_err(|e| format!("สร้างไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"))?;
+    let mut resp = resp;
+    let total_bytes = resp.content_length();
+    let mut total: u64 = 0;
+    let mut last_report = Instant::now();
+    if let Some(cb) = on_stage {
+        cb(DownloadStage::Downloading(DownloadProgress {
+            bytes: 0,
+            total_bytes,
+            bytes_per_sec: 0.0,
+        }));
+    }
+    loop {
+        if cancel.is_cancelled() {
+            let _ = tokio::fs::remove_file(raw_path).await;
+            return Err(CANCELLED_MSG.to_string());
+        }
+        let chunk = tokio::select! {
+            _ = cancel.cancelled() => {
+                let _ = tokio::fs::remove_file(raw_path).await;
+                return Err(CANCELLED_MSG.to_string());
+            }
+            res = tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk()) => match res {
+                Ok(Ok(chunk)) => chunk,
+                Ok(Err(e)) => {
+                    let _ = tokio::fs::remove_file(raw_path).await;
+                    return Err(format!("ดาวน์โหลดเสียงจาก YouTube ขาดกลางทาง: {e}"));
+                }
+                Err(_) => {
+                    let _ = tokio::fs::remove_file(raw_path).await;
+                    return Err("ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string());
+                }
+            }
+        };
+        let Some(chunk) = chunk else { break };
+        if chunk.is_empty() {
+            continue;
+        }
+        total = total.saturating_add(chunk.len() as u64);
+        if total > MAX_AUDIO_BYTES {
+            let _ = tokio::fs::remove_file(raw_path).await;
+            return Err("ไฟล์เสียงที่ดาวน์โหลดมีขนาดใหญ่เกินไป".to_string());
+        }
+        if let Err(e) = file.write_all(&chunk).await {
+            let _ = tokio::fs::remove_file(raw_path).await;
+            return Err(format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"));
+        }
+        if let Some(cb) = on_stage {
+            if last_report.elapsed() >= PROGRESS_LOG_INTERVAL {
+                let elapsed_secs = download_started.elapsed().as_secs_f64().max(0.001);
+                cb(DownloadStage::Downloading(DownloadProgress {
+                    bytes: total,
+                    total_bytes,
+                    bytes_per_sec: total as f64 / elapsed_secs,
+                }));
+                last_report = Instant::now();
+            }
+        }
+    }
+    if let Some(cb) = on_stage {
+        let elapsed_secs = download_started.elapsed().as_secs_f64().max(0.001);
+        cb(DownloadStage::Downloading(DownloadProgress {
+            bytes: total,
+            total_bytes,
+            bytes_per_sec: total as f64 / elapsed_secs,
+        }));
+    }
+    if let Err(e) = file.flush().await {
+        let _ = tokio::fs::remove_file(raw_path).await;
+        return Err(format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"));
+    }
+    drop(file);
+    if total == 0 {
+        let _ = tokio::fs::remove_file(raw_path).await;
+        return Err("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา".to_string());
+    }
+    Ok(total)
+}
+
+async fn download_single_with_retries(
+    http: &reqwest::Client,
+    url: &str,
+    raw_path: &Path,
+    cancel: &CancellationToken,
+    download_started: Instant,
+    on_stage: Option<&(dyn Fn(DownloadStage) + Send + Sync)>,
+) -> Result<u64, String> {
+    let mut last_err = String::new();
+    for attempt in 0..SINGLE_ATTEMPTS {
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_MSG.to_string());
+        }
+        match download_single_once(http, url, raw_path, cancel, download_started, on_stage).await {
+            Ok(n) => return Ok(n),
+            Err(e) if e == CANCELLED_MSG => return Err(e),
+            Err(e) => {
+                let _ = tokio::fs::remove_file(raw_path).await;
+                let retryable = is_retryable_download_error(&e);
+                last_err = e;
+                if attempt + 1 < SINGLE_ATTEMPTS && retryable {
+                    eprintln!(
+                        "[youtube] ดาวน์โหลดแบบปกติไม่สำเร็จ ({last_err}) — ลองใหม่ครั้งที่ {}",
+                        attempt + 2
+                    );
+                    sleep_or_cancel(cancel, RETRY_BASE_DELAY * (attempt as u32 + 1)).await?;
+                    continue;
+                }
+                return Err(last_err);
+            }
+        }
+    }
+    Err(last_err)
+}
+
+/// Try one resolved stream URL: validate it, use parallel ranges when possible,
+/// then fall back to a retrying single-connection download.
+async fn download_stream_url(
+    http: &reqwest::Client,
+    url: &str,
+    ext: &str,
+    workdir: &Path,
+    cancel: &CancellationToken,
+    on_stage: Option<&(dyn Fn(DownloadStage) + Send + Sync)>,
+) -> Result<PathBuf, String> {
+    let raw_path = workdir.join(format!("input-raw.{ext}"));
+    let _ = tokio::fs::remove_file(&raw_path).await;
+    let download_started = Instant::now();
+    let probe_total = probe_stream(http, url, cancel).await?;
+    let mut used_parallel = false;
+
+    if let Some(size) = probe_total {
+        if size >= PARALLEL_MIN_BYTES && size <= MAX_AUDIO_BYTES {
+            match download_ranges_parallel(
+                http,
+                url,
+                size,
+                ext,
+                workdir,
+                &raw_path,
+                cancel,
+                on_stage,
+            )
+            .await
+            {
+                Ok(_) => used_parallel = true,
+                Err(e) if e == CANCELLED_MSG => return Err(e),
+                Err(e) => {
+                    eprintln!(
+                        "[youtube] ดาวน์โหลดแบบแบ่งช่วงใช้ไม่ได้ ({e}) — กลับไปดาวน์โหลดแบบปกติ"
+                    );
+                    let _ = tokio::fs::remove_file(&raw_path).await;
+                    if cancel.is_cancelled() {
+                        return Err(CANCELLED_MSG.to_string());
+                    }
+                    // Give the server a moment before reconnecting on one stream.
+                    sleep_or_cancel(cancel, Duration::from_millis(700)).await?;
+                }
+            }
+        }
+    }
+
+    if !used_parallel {
+        download_single_with_retries(http, url, &raw_path, cancel, download_started, on_stage)
+            .await?;
+    }
+    Ok(raw_path)
+}
+
 /// Download the best audio-only stream for a YouTube URL, convert it to WAV
 /// (for Demucs) and return the path to `input.wav` in `workdir`.
 ///
@@ -542,169 +874,63 @@ pub async fn download_audio(
         }
     }
 
-    let filter = FormatFilter {
-        format_type: FormatType::AudioOnly,
-        quality: QualityPreference::Highest,
-        container: None,
-    };
-    let format = select_format(&info, &filter)
-        .map_err(|e| format!("ไม่พบฟอร์แมตเสียงจาก YouTube: {e}"))?;
-    let ext = audio_ext_for_mime(&format.mime_type);
-    let stream_url = resolve_stream_url_full(
-        format,
-        &client.player.decipherer,
-        client.session.po_token.as_deref(),
-        None,
-    )
-    .map_err(map_innertube_error)?;
+    let http = client.session.http_client.clone();
+    let mut last_err = String::new();
+    let mut downloaded_raw: Option<PathBuf> = None;
 
-    let raw_path = workdir.join(format!("input-raw.{ext}"));
-    let download_started = Instant::now();
-    let mut total: u64 = 0;
-    let mut used_parallel = false;
-
-    // Probe with a 1-byte range request: if the media server supports byte ranges,
-    // download the file in parallel chunks (per-connection throttling otherwise
-    // limits a single stream to a few tens of KB/s).
-    let probe = tokio::select! {
-        _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
-        res = tokio::time::timeout(
-            Duration::from_secs(20),
-            client
-                .session
-                .http_client
-                .get(&stream_url)
-                .header("Range", "bytes=0-0")
-                .send(),
-        ) => res,
+    let mut first_source = match resolve_audio_stream(client, &info) {
+        Ok(source) => Some(source),
+        Err(e) => {
+            eprintln!("[youtube] ดึงลิงก์เสียงด้วยไคลเอนต์เริ่มต้นไม่ได้: {e}");
+            last_err = e;
+            None
+        }
     };
-    if let Ok(Ok(probe_resp)) = probe {
-        if probe_resp.status().as_u16() == 206 {
-            if let Some(size) = parse_total_from_content_range(probe_resp.headers()) {
-                if size >= PARALLEL_MIN_BYTES && size <= MAX_AUDIO_BYTES {
-                    match download_ranges_parallel(
-                        &client.session.http_client,
-                        &stream_url,
-                        size,
-                        &ext,
-                        workdir,
-                        &raw_path,
-                        cancel,
-                        on_stage,
-                    )
-                    .await
-                    {
-                        Ok(n) => {
-                            total = n;
-                            used_parallel = true;
-                        }
-                        Err(e) if e == CANCELLED_MSG => return Err(e),
-                        Err(e) => {
-                            eprintln!(
-                                "[youtube] ดาวน์โหลดแบบแบ่งช่วงใช้ไม่ได้ ({e}) — กลับไปดาวน์โหลดแบบปกติ"
-                            );
-                            if cancel.is_cancelled() {
-                                return Err(CANCELLED_MSG.to_string());
-                            }
-                        }
-                    }
+
+    let total_attempts = 1 + STREAM_FALLBACK_CLIENTS.len();
+    for attempt in 0..total_attempts {
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_MSG.to_string());
+        }
+        let source = if attempt == 0 {
+            match first_source.take() {
+                Some(source) => source,
+                None => continue,
+            }
+        } else {
+            let client_name = STREAM_FALLBACK_CLIENTS[attempt - 1];
+            eprintln!("[youtube] ลองดึงลิงก์เสียงด้วยไคลเอนต์ {client_name}");
+            match fetch_audio_stream_for_client(client, &video_id, client_name).await {
+                Ok(source) => source,
+                Err(e) => {
+                    eprintln!("[youtube] ไคลเอนต์ {client_name} ใช้ไม่ได้: {e}");
+                    last_err = e;
+                    continue;
+                }
+            }
+        };
+
+        let (stream_url, ext) = source;
+        match download_stream_url(&http, &stream_url, ext, workdir, cancel, on_stage).await {
+            Ok(raw) => {
+                downloaded_raw = Some(raw);
+                break;
+            }
+            Err(e) if e == CANCELLED_MSG => return Err(e),
+            Err(e) => {
+                eprintln!("[youtube] ดาวน์โหลดด้วยลิงก์เสียงนี้ไม่สำเร็จ: {e}");
+                last_err = e;
+                if !is_retryable_download_error(&last_err) {
+                    return Err(last_err);
                 }
             }
         }
     }
 
-    if !used_parallel {
-        let resp = client
-            .session
-            .http_client
-            .get(&stream_url)
-            .send()
-            .await
-            .map_err(|e| format!("ดาวน์โหลดเสียงจาก YouTube ไม่สำเร็จ: {e}"))?;
-        if !resp.status().is_success() {
-            return Err(format!(
-                "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP {})",
-                resp.status().as_u16()
-            ));
-        }
-        let mut file = tokio::fs::File::create(&raw_path)
-            .await
-            .map_err(|e| format!("สร้างไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"))?;
-        let mut resp = resp;
-        let total_bytes = resp.content_length();
-        let mut last_report = Instant::now();
-        if let Some(cb) = on_stage {
-            cb(DownloadStage::Downloading(DownloadProgress {
-                bytes: 0,
-                total_bytes,
-                bytes_per_sec: 0.0,
-            }));
-        }
-        loop {
-            if cancel.is_cancelled() {
-                let _ = tokio::fs::remove_file(&raw_path).await;
-                return Err(CANCELLED_MSG.to_string());
-            }
-            let chunk = tokio::select! {
-                _ = cancel.cancelled() => {
-                    let _ = tokio::fs::remove_file(&raw_path).await;
-                    return Err(CANCELLED_MSG.to_string());
-                }
-                res = tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk()) => match res {
-                    Ok(Ok(chunk)) => chunk,
-                    Ok(Err(e)) => {
-                        let _ = tokio::fs::remove_file(&raw_path).await;
-                        return Err(format!("ดาวน์โหลดเสียงจาก YouTube ขาดกลางทาง: {e}"));
-                    }
-                    Err(_) => {
-                        let _ = tokio::fs::remove_file(&raw_path).await;
-                        return Err("ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string());
-                    }
-                }
-            };
-            let Some(chunk) = chunk else { break };
-            if chunk.is_empty() {
-                continue;
-            }
-            total = total.saturating_add(chunk.len() as u64);
-            if total > MAX_AUDIO_BYTES {
-                let _ = tokio::fs::remove_file(&raw_path).await;
-                return Err("ไฟล์เสียงที่ดาวน์โหลดมีขนาดใหญ่เกินไป".to_string());
-            }
-            if let Err(e) = file.write_all(&chunk).await {
-                let _ = tokio::fs::remove_file(&raw_path).await;
-                return Err(format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"));
-            }
-            if let Some(cb) = on_stage {
-                if last_report.elapsed() >= PROGRESS_LOG_INTERVAL {
-                    let elapsed_secs = download_started.elapsed().as_secs_f64().max(0.001);
-                    cb(DownloadStage::Downloading(DownloadProgress {
-                        bytes: total,
-                        total_bytes,
-                        bytes_per_sec: total as f64 / elapsed_secs,
-                    }));
-                    last_report = Instant::now();
-                }
-            }
-        }
-        if let Some(cb) = on_stage {
-            let elapsed_secs = download_started.elapsed().as_secs_f64().max(0.001);
-            cb(DownloadStage::Downloading(DownloadProgress {
-                bytes: total,
-                total_bytes,
-                bytes_per_sec: total as f64 / elapsed_secs,
-            }));
-        }
-        if let Err(e) = file.flush().await {
-            let _ = tokio::fs::remove_file(&raw_path).await;
-            return Err(format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"));
-        }
-        drop(file);
-        if total == 0 {
-            let _ = tokio::fs::remove_file(&raw_path).await;
-            return Err("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา".to_string());
-        }
-    }
+    let raw_path = match downloaded_raw {
+        Some(path) => path,
+        None => return Err(last_err),
+    };
 
     if let Some(cb) = on_stage {
         cb(DownloadStage::ConvertingWav);
@@ -794,6 +1020,28 @@ mod tests {
         assert!(is_login_error("Private video. Sign in if you've been granted access"));
         assert!(!is_login_error("เชื่อมต่อ YouTube ไม่สำเร็จ: network timeout"));
         assert!(!is_login_error("YouTube ทำงานไม่สำเร็จ"));
+    }
+
+    #[test]
+    fn detects_download_blocked_errors() {
+        assert!(is_download_blocked_error(
+            "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP 403)"
+        ));
+        assert!(is_download_blocked_error(
+            "เซิร์ฟเวอร์ไม่รองรับการดาวน์โหลดแบบแบ่งช่วง (HTTP 403)"
+        ));
+        assert!(is_download_blocked_error(
+            "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP 429)"
+        ));
+        assert!(!is_download_blocked_error(
+            "YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา"
+        ));
+        assert!(is_retryable_download_error(
+            "ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป"
+        ));
+        assert!(!is_retryable_download_error(
+            "สร้างไฟล์เสียงชั่วคราวไม่สำเร็จ: permission denied"
+        ));
     }
 
     #[test]

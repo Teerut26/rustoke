@@ -381,9 +381,18 @@ impl Shared {
     /// When not logged in, login-related YouTube failures point the user to
     /// the TV login in Settings.
     pub(crate) fn decorate_youtube_error(&self, message: String) -> String {
-        if !self.youtube_is_logged_in() && crate::youtube::is_login_error(&message) {
+        let logged_in = self.youtube_is_logged_in();
+        if !logged_in && crate::youtube::is_login_error(&message) {
             format!(
                 "{message} · ต้องล็อกอิน YouTube: เปิด ตั้งค่า → ล็อกอิน YouTube (แบบ Smart TV)"
+            )
+        } else if !logged_in && crate::youtube::is_download_blocked_error(&message) {
+            format!(
+                "{message} · อาจต้องล็อกอิน YouTube: เปิด ตั้งค่า → ล็อกอิน YouTube (แบบ Smart TV)"
+            )
+        } else if logged_in && crate::youtube::is_download_blocked_error(&message) {
+            format!(
+                "{message} · ถ้ายังใช้ไม่ได้ ให้ล็อกอิน YouTube ใหม่ที่ ตั้งค่า → ล็อกอิน YouTube (แบบ Smart TV)"
             )
         } else {
             message
@@ -453,7 +462,8 @@ impl Shared {
             Err(primary_err) => {
                 if self.youtube_is_logged_in()
                     && !cancel.is_cancelled()
-                    && crate::youtube::is_login_error(&primary_err)
+                    && (crate::youtube::is_login_error(&primary_err)
+                        || crate::youtube::is_download_blocked_error(&primary_err))
                 {
                     song_log(
                         song_id,

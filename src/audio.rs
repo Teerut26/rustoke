@@ -10,10 +10,16 @@ use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use rubberband::{Options, Stretcher};
 
 const STEREO: usize = 2;
-const TARGET_FIFO_FRAMES: usize = 4096;
+/// Extra frames kept in the engine FIFO so a slow callback (heavy Demucs/UI
+/// work) still has audio ready to hand to the device.
+const TARGET_FIFO_FRAMES: usize = 16_384;
 const INPUT_BLOCK_MAX: usize = 2048;
-const PREFERRED_BUFFER_FRAMES: u32 = 1024;
-const PUMP_ITERS_PREFILL: usize = 16;
+/// Requested device buffer size. 4096 frames is ~85-93 ms at 44.1/48 kHz,
+/// which gives the callback enough deadline slack to survive CPU spikes and
+/// scheduling delays when other applications are busy (clamped to the device's
+/// supported range in `try_init_cpal`).
+const PREFERRED_BUFFER_FRAMES: u32 = 4096;
+const PUMP_ITERS_PREFILL: usize = 32;
 const PUMP_ITERS_CALLBACK: usize = 3;
 const MIN_PITCH: f32 = -12.0;
 const MAX_PITCH: f32 = 12.0;
