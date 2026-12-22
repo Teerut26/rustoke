@@ -2,7 +2,8 @@
 
 use eframe::egui::{
     self, Align, Button, Color32, CornerRadius, Frame, Label, Layout, Margin, Response, RichText,
-    Sense, Stroke, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2, WidgetText,
+    Sense, Stroke, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2, ViewportCommand, WidgetText,
+    text_edit::TextEditState,
 };
 use egui_phosphor::regular as icons;
 
@@ -337,14 +338,85 @@ pub fn modal(
     response.should_close() || response.inner
 }
 
+/// Show a text field with a right-click menu to cut, copy and paste.
+/// `id_salt` must be unique among the fields of the same `ui`.
+pub fn text_edit(ui: &mut Ui, id_salt: &str, edit: egui::TextEdit) -> Response {
+    let ctx = ui.ctx().clone();
+    let id = ui.make_persistent_id(id_salt);
+    let menu_flag = id.with("menu_open");
+    let menu_open = ctx.data(|d| d.get_temp(menu_flag)).unwrap_or(false);
+    let right_button = ui.input(|i| {
+        i.pointer.secondary_pressed()
+            || i.pointer.secondary_down()
+            || i.pointer.secondary_released()
+    });
+    let selection = || {
+        TextEditState::load(&ctx, id)
+            .and_then(|state| state.cursor.char_range())
+            .filter(|range| !range.is_empty())
+    };
+    // egui moves the cursor on any mouse button, and a click on a menu item takes
+    // the focus. Neither may lose the selection the menu is about.
+    let had_focus = ctx.memory(|m| m.has_focus(id));
+    let kept = ((right_button || menu_open) && had_focus)
+        .then(selection)
+        .flatten();
+
+    let response = ui.add(edit.id(id));
+    if menu_open && had_focus {
+        response.request_focus();
+    }
+    if let Some(range) = kept.filter(|_| !response.changed())
+        && let Some(mut state) = TextEditState::load(&ctx, id)
+    {
+        state.cursor.set_char_range(Some(range));
+        state.store(&ctx, id);
+    }
+    if response.secondary_clicked() {
+        response.request_focus();
+    }
+
+    let has_selection = selection().is_some();
+    let menu = response.context_menu(|ui| {
+        for (icon, label, enabled, command) in [
+            (
+                icons::SCISSORS,
+                "ตัด",
+                has_selection,
+                ViewportCommand::RequestCut,
+            ),
+            (
+                icons::COPY,
+                "คัดลอก",
+                has_selection,
+                ViewportCommand::RequestCopy,
+            ),
+            (
+                icons::CLIPBOARD_TEXT,
+                "วาง",
+                true,
+                ViewportCommand::RequestPaste,
+            ),
+        ] {
+            let button = Button::new(format!("{icon}  {label}"));
+            if ui.add_enabled(enabled, button).clicked() {
+                // Handled by the focused field on the next frame, like the shortcut.
+                ctx.send_viewport_cmd(command);
+                ui.close();
+            }
+        }
+    });
+    ctx.data_mut(|d| d.insert_temp(menu_flag, menu.is_some()));
+    response
+}
+
 /// Single-line text input. Returns its response and whether Enter was pressed.
 pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> (Response, bool) {
-    let input = ui.add(
-        egui::TextEdit::singleline(value)
-            .hint_text(hint)
-            .desired_width(width)
-            .margin(Margin::symmetric(12, 8)),
-    );
+    let edit = egui::TextEdit::singleline(value)
+        .hint_text(hint)
+        .desired_width(width)
+        .margin(Margin::symmetric(12, 8));
+    let input = text_edit(ui, hint, edit);
     let enter = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     (input, enter)
 }
@@ -433,4 +505,133 @@ pub fn result_row(
     side: impl FnOnce(&mut Ui),
 ) {
     row_frame().show(ui, |ui| split_row(ui, side_width, height, main, side));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::text::{CCursor, CCursorRange};
+    use eframe::egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect};
+
+    /// Drives one text field the way the window would.
+    struct Field {
+        ctx: Context,
+        value: String,
+        time: f64,
+    }
+
+    impl Field {
+        fn new(value: &str) -> Self {
+            let ctx = Context::default();
+            setup(&ctx);
+            let mut field = Self {
+                ctx,
+                value: value.to_owned(),
+                time: 0.0,
+            };
+            field.frame(vec![]);
+            field
+        }
+
+        /// Run a frame. Returns the field, the commands sent and the copied text.
+        fn frame(
+            &mut self,
+            events: Vec<Event>,
+        ) -> (Response, Vec<ViewportCommand>, Option<String>) {
+            self.time += 0.05;
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::splat(600.0))),
+                time: Some(self.time),
+                events,
+                ..RawInput::default()
+            };
+            let mut response = None;
+            let value = &mut self.value;
+            let mut out = self.ctx.run_ui(input, |ui| {
+                response = Some(text_input(ui, value, "hint", 200.0).0);
+            });
+            out.textures_delta.clear();
+            let copied = out.platform_output.commands.iter().find_map(|c| match c {
+                egui::OutputCommand::CopyText(text) => Some(text.clone()),
+                _ => None,
+            });
+            let commands = out
+                .viewport_output
+                .values()
+                .flat_map(|v| v.commands.clone())
+                .collect();
+            (response.unwrap(), commands, copied)
+        }
+
+        fn click(&mut self, pos: Pos2, button: PointerButton) -> Vec<ViewportCommand> {
+            let press = |pressed| Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: Modifiers::default(),
+            };
+            self.frame(vec![Event::PointerMoved(pos)]);
+            let mut commands = self.frame(vec![press(true)]).1;
+            commands.extend(self.frame(vec![]).1);
+            commands.extend(self.frame(vec![press(false)]).1);
+            commands
+        }
+
+        fn select(&mut self, from: usize, to: usize) {
+            let (response, ..) = self.frame(vec![]);
+            response.request_focus();
+            self.frame(vec![]);
+            let mut state = TextEditState::load(&self.ctx, response.id).unwrap();
+            let range = CCursorRange::two(CCursor::new(from), CCursor::new(to));
+            state.cursor.set_char_range(Some(range));
+            state.store(&self.ctx, response.id);
+        }
+
+        /// Right-click the field, then click down the menu until `wanted` is sent.
+        fn choose(&mut self, wanted: &ViewportCommand) {
+            let pos = self.frame(vec![]).0.rect.center();
+            for step in 1..40 {
+                self.click(pos, PointerButton::Secondary);
+                self.frame(vec![]);
+                let item = pos + Vec2::new(20.0, step as f32 * 5.0);
+                if self.click(item, PointerButton::Primary).contains(wanted) {
+                    return;
+                }
+                assert!(self.value == "hello world", "the menu changed the text");
+                self.select(0, 5);
+            }
+            panic!("{wanted:?} is not in the menu");
+        }
+    }
+
+    #[test]
+    fn right_click_menu_copies_the_selection() {
+        let mut field = Field::new("hello world");
+        field.select(0, 5);
+        field.choose(&ViewportCommand::RequestCopy);
+        let (response, _, copied) = field.frame(vec![Event::Copy]);
+        assert!(response.has_focus());
+        assert_eq!(copied.as_deref(), Some("hello"));
+    }
+
+    #[test]
+    fn right_click_menu_pastes_over_the_selection() {
+        let mut field = Field::new("hello world");
+        field.select(0, 5);
+        field.choose(&ViewportCommand::RequestPaste);
+        field.frame(vec![Event::Paste("สวัสดี".into())]);
+        assert_eq!(field.value, "สวัสดี world");
+        // Typing goes on after the pasted text instead of replacing it.
+        field.frame(vec![Event::Text("!".into())]);
+        assert_eq!(field.value, "สวัสดี! world");
+    }
+
+    #[test]
+    fn right_click_focuses_the_field_for_pasting() {
+        let mut field = Field::new("");
+        let pos = field.frame(vec![]).0.rect.center();
+        field.click(pos, PointerButton::Secondary);
+        field.frame(vec![Event::Paste("https://youtu.be/x".into())]);
+        assert_eq!(field.value, "https://youtu.be/x");
+    }
 }

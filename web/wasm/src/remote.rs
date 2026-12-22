@@ -159,7 +159,7 @@ impl Remote {
         }
     }
 
-    /// Queue every listed playlist song, in order, until the quota runs out.
+    /// Queue the playlist songs not added from this list yet, in order, until the quota runs out.
     pub fn add_all(&self) {
         let songs: Vec<SearchResult> = {
             let m = self.0.model.borrow();
@@ -214,11 +214,7 @@ impl Remote {
         });
         let app = self.0.clone();
         spawn_local(async move {
-            let added = match app.submit_song(song).await {
-                Ok(()) => true,
-                Err(message) => message.contains("อยู่ในคิวแล้ว"),
-            };
-            if added {
+            if app.submit_song(song).await.is_ok() {
                 app.update(|m| {
                     m.added.insert(video_id);
                     if from_playlist {
@@ -583,19 +579,12 @@ impl App {
                     full = Some(message);
                     break;
                 }
-                Err(message) => {
-                    skipped += 1;
-                    if message.contains("อยู่ในคิวแล้ว") {
-                        self.update(|m| {
-                            m.added.insert(song.video_id);
-                        });
-                    }
-                }
+                Err(_) => skipped += 1,
             }
         }
         let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
         if skipped > 0 {
-            summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำ ยาวเกิน หรือเพิ่มไม่ได้)"));
+            summary.push_str(&format!(" · ข้าม {skipped} เพลง (ยาวเกินหรือเพิ่มไม่ได้)"));
         }
         if let Some(message) = full {
             summary.push_str(&format!(" · {message}"));

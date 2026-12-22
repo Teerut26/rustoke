@@ -163,13 +163,8 @@ impl AddDialog {
                     self.set_status(message, StatusKind::Ok);
                 }
                 Msg::Added {
-                    video_id,
-                    result: Err(err),
-                    ..
+                    result: Err(err), ..
                 } => {
-                    if err.contains("อยู่ในคิวแล้ว") {
-                        self.added.insert(video_id);
-                    }
                     self.set_status(err, StatusKind::Error);
                 }
                 Msg::LinkAdded {
@@ -200,7 +195,7 @@ impl AddDialog {
                     self.key = 0;
                     let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
                     if skipped > 0 {
-                        summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำ ยาวเกิน หรือไม่พบเพลง)"));
+                        summary.push_str(&format!(" · ข้าม {skipped} เพลง (ยาวเกินหรือไม่พบเพลง)"));
                     }
                     let kind = if added > 0 {
                         StatusKind::Ok
@@ -286,7 +281,7 @@ impl AddDialog {
         });
     }
 
-    /// Queue every listed playlist song, in order.
+    /// Queue the listed playlist songs not added from this list yet, in order.
     fn add_all(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
         let (mode, key) = (self.mode, self.key);
         let songs: Vec<SearchResult> = self
@@ -308,15 +303,12 @@ impl AddDialog {
                     Ok(video)
                 };
                 match meta.and_then(|meta| hub.enqueue_desktop(meta, mode, key).map(drop)) {
-                    Ok(()) => added += 1,
-                    Err(err) => {
-                        skipped += 1;
-                        if !err.contains("อยู่ในคิวแล้ว") {
-                            continue;
-                        }
+                    Ok(()) => {
+                        added += 1;
+                        video_ids.push(video_id);
                     }
+                    Err(_) => skipped += 1,
                 }
-                video_ids.push(video_id);
             }
             Msg::AddedAll {
                 video_ids,
@@ -539,14 +531,20 @@ impl AddDialog {
             },
             |ui| {
                 let size = [92.0, 32.0];
-                let button = if already {
-                    small_btn(format!("เพิ่มแล้ว {}", icons::CHECK)).min_size(size.into())
-                } else if self.busy {
+                let button = if self.busy {
                     small_btn("รอสักครู่...").min_size(size.into())
+                } else if already {
+                    small_btn(format!("{} เพิ่มอีก", icons::CHECK)).min_size(size.into())
                 } else {
                     soft_btn("+ เข้าคิว", size)
                 };
-                clicked = ui.add_enabled(!already && !self.busy, button).clicked();
+                let response = ui.add_enabled(!self.busy, button);
+                clicked = if already {
+                    response.on_hover_text("เพิ่มเข้าคิวไปแล้ว กดเพื่อเพิ่มซ้ำ")
+                } else {
+                    response
+                }
+                .clicked();
             },
         );
         clicked

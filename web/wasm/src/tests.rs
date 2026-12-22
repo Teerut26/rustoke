@@ -46,7 +46,17 @@ fn a_full_quota_disables_results() {
     m.results = vec![serde_json::from_value(json!({ "video_id": "a", "title": "A" })).unwrap()];
     assert_eq!(render(&m)["search"]["results"][0]["button"], "full");
     m.added.insert("a".to_string());
+    assert_eq!(render(&m)["search"]["results"][0]["button"], "full");
+}
+
+#[test]
+fn added_songs_can_be_added_again() {
+    let mut m = model(json!({ "me": { "pending_count": 1, "limit": 3 } }));
+    m.results = vec![serde_json::from_value(json!({ "video_id": "a", "title": "A" })).unwrap()];
+    m.added.insert("a".to_string());
     assert_eq!(render(&m)["search"]["results"][0]["button"], "added");
+    m.adding = true;
+    assert_eq!(render(&m)["search"]["results"][0]["button"], "adding");
 }
 
 #[test]

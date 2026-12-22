@@ -65,7 +65,7 @@ struct ResultView {
     video_id: String,
     title: String,
     meta: Vec<String>,
-    /// "add", "added", "full" or "adding".
+    /// "add", "added" (can be added again), "full" or "adding".
     button: &'static str,
 }
 
@@ -300,12 +300,12 @@ fn search(m: &Model) -> SearchView {
                         .map(fmt_time)
                         .unwrap_or_default(),
                 ]),
-                button: if m.added.contains(&r.video_id) {
-                    "added"
-                } else if left == Some(0) {
+                button: if left == Some(0) {
                     "full"
                 } else if m.adding {
                     "adding"
+                } else if m.added.contains(&r.video_id) {
+                    "added"
                 } else {
                     "add"
                 },

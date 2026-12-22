@@ -13,7 +13,7 @@ const MODES: [Mode, string][] = [
 
 const RESULT_BUTTONS = {
   add: { label: 'เข้าคิว', Icon: ListPlus },
-  added: { label: 'เพิ่มแล้ว', Icon: Check },
+  added: { label: 'เพิ่มอีก', Icon: Check },
   full: { label: 'คิวเต็ม', Icon: null },
   adding: { label: 'กำลังเพิ่ม...', Icon: null },
 }
@@ -144,7 +144,7 @@ function ResultRow({ result }: { result: Result }) {
       <button
         type="button"
         className="btn soft"
-        disabled={result.button !== 'add'}
+        disabled={result.button !== 'add' && result.button !== 'added'}
         onClick={() => remote.add_result(result.video_id)}
       >
         {Icon && <Icon size={16} aria-hidden />}

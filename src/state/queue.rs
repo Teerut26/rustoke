@@ -43,14 +43,6 @@ impl Inner {
             .count()
     }
 
-    fn contains_video(&self, video_id: &str) -> bool {
-        self.pending
-            .iter()
-            .filter(|s| !s.status.is_failed())
-            .chain(&self.current)
-            .any(|s| s.video_id == video_id)
-    }
-
     /// Record that an owner's song started, moving them to the back of the round.
     pub fn mark_played(&mut self, owner_id: &str) {
         self.play_seq += 1;
@@ -113,8 +105,9 @@ impl Shared {
         });
     }
 
-    /// Validate user + metadata, enforce per-user limit & duplicates, and
-    /// schedule preparation. Returns the new song's id.
+    /// Validate user + metadata, enforce the per-user limit, and schedule
+    /// preparation. The same video may be queued more than once. Returns the new
+    /// song's id.
     pub fn enqueue(
         self: &Arc<Self>,
         client_id: &str,
@@ -214,9 +207,6 @@ impl Shared {
                 && inner.owner_pending(client_id) >= limit
             {
                 return Err(format!("คุณเพิ่มเพลงครบ {limit} เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ"));
-            }
-            if inner.contains_video(&song.video_id) {
-                return Err("เพลงนี้อยู่ในคิวแล้ว รอฟังก่อนนะ".to_string());
             }
             inner.add_seq += 1;
             song.added_seq = inner.add_seq;

@@ -198,7 +198,7 @@ impl LyricsDialog {
         let artist = egui::TextEdit::singleline(&mut self.artist)
             .hint_text("ศิลปิน (ไม่ใส่ก็ได้)")
             .desired_width(f32::INFINITY);
-        let response = ui.add(artist);
+        let response = text_edit(ui, "artist", artist);
         if can_search && response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             action = Some(Action::Search);
         }
