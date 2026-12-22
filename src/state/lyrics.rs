@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::Shared;
 use crate::lyrics;
+use crate::lyrics_sync;
 use crate::model::Lyrics;
 
 const SONG_GONE: &str = "ไม่พบเพลงนี้ในคิวแล้ว";
@@ -22,6 +23,17 @@ impl Shared {
 
     /// Replace the lyrics shown for a pending or currently playing song.
     pub fn set_song_lyrics(&self, song_id: &str, lyrics: Lyrics) -> Result<(), String> {
+        // Read the vocal track before locking for the change.
+        let vocals = {
+            let inner = self.inner.lock().unwrap();
+            let mut songs = inner.pending.iter().chain(&inner.current);
+            songs
+                .find(|s| s.id == song_id)
+                .and_then(|s| s.vocal_path.clone())
+        };
+        let offset = vocals
+            .and_then(|path| lyrics_sync::estimate_offset_ms(&path, &lyrics))
+            .unwrap_or(0);
         let mut guard = self.inner.lock().unwrap();
         let inner = &mut *guard;
         let song = inner
@@ -30,8 +42,7 @@ impl Shared {
             .chain(&mut inner.current)
             .find(|s| s.id == song_id)
             .ok_or_else(|| SONG_GONE.to_string())?;
-        song.lyrics = Arc::new(lyrics);
-        song.lyrics_offset_ms = 0;
+        song.set_lyrics(Arc::new(lyrics), offset);
         Ok(())
     }
 

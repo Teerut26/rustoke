@@ -516,27 +516,27 @@
     "semantic_hash": ""
   },
   "web/wasm/src/remote.rs": {
-    "mtime": 1797916989.8037188,
-    "seen": 1797917206.928569,
-    "ast_hash": "f267141525d4bd1b7c7860e296163180",
+    "mtime": 1797917212.1707819,
+    "seen": 1797917244.143391,
+    "ast_hash": "3ce0b7d28988d6870389827abab6d59a",
     "semantic_hash": ""
   },
   "web/wasm/src/tests.rs": {
-    "mtime": 1797916855.0013645,
-    "seen": 1797917206.928569,
-    "ast_hash": "9bf2922b1e8c2925648ed9e328d2c283",
+    "mtime": 1797917212.171629,
+    "seen": 1797917244.143393,
+    "ast_hash": "b8a46c4ac1982373c1a2b648df8f166a",
     "semantic_hash": ""
   },
   "web/wasm/src/text.rs": {
-    "mtime": 1797916854.9887028,
-    "seen": 1797917206.92857,
-    "ast_hash": "ffdef5b3ff579231e0a3f5c85b78dc77",
+    "mtime": 1797917212.172194,
+    "seen": 1797917244.143393,
+    "ast_hash": "51acda01cd7ee36590110124dc7a8504",
     "semantic_hash": ""
   },
   "web/wasm/src/view.rs": {
-    "mtime": 1797916854.993075,
-    "seen": 1797917206.928571,
-    "ast_hash": "52fb4d8794aa65b64966634bbd69e77b",
+    "mtime": 1797917212.1738765,
+    "seen": 1797917244.143394,
+    "ast_hash": "4077e2f6094e2457c2f3f7234e61609c",
     "semantic_hash": ""
   }
 }

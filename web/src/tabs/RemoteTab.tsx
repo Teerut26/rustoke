@@ -88,6 +88,11 @@ function Controls({ controls, paused }: { controls: RemoteControls; paused: bool
           plus="ช้าลง"
         />
       )}
+      {controls.lyrics !== null && (
+        <button type="button" className="btn ghost" disabled={off} onClick={() => remote.control('lyrics_sync', 0)}>
+          กดตอนเริ่มท่อน ให้เนื้อตรง
+        </button>
+      )}
     </section>
   )
 }

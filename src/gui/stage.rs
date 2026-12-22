@@ -68,7 +68,7 @@ fn header(ui: &mut Ui, view: &View, song: &Song, requests: &mut Requests) {
     let timing = !song.mode.is_video() && !song.lyrics.synced.is_empty();
     split_row(
         ui,
-        if timing { 390.0 } else { 180.0 },
+        if timing { 470.0 } else { 180.0 },
         46.0,
         |ui| {
             truncated(ui, heading(&song.title, 18.0));
@@ -103,13 +103,20 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
     ui.add_space(8.0);
     let offset = song.lyrics_offset_secs();
     if ui
+        .add(small_btn("ตรงนี้"))
+        .on_hover_text("กดตอนนักร้องเริ่มท่อน ให้เนื้อเพลงตั้งแต่ท่อนนั้นตรงกับเสียง")
+        .clicked()
+    {
+        view.shared.sync_lyrics_now(&song.id);
+    }
+    if ui
         .add(small_btn("ช้าลง"))
         .on_hover_text("ให้เนื้อเพลงขึ้นช้าลง 0.5 วินาที")
         .clicked()
     {
         view.shared.shift_lyrics(&song.id, 1);
     }
-    let label = if song.lyrics_offset_ms == 0 {
+    let label = if song.lyrics_offset_ms == 0 && song.unfixed_lyrics.is_none() {
         text("จังหวะเนื้อ", 12.0, MUTED)
     } else {
         text(format!("{offset:+.1} วิ"), 12.0, ACCENT)

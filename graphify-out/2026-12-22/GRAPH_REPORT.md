@@ -1,7 +1,7 @@
 # Graph Report - rustoke  (2026-12-22)
 
 ## Corpus Check
-- 85 files · ~51,285 words
+- 85 files · ~51,286 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -135,8 +135,8 @@ Cohesion: 0.11
 Nodes (9): AsyncMutex, Handle, Notify, Client, Mutex, OnceLock, Semaphore, State (+1 more)
 
 ### Community 2 - "player_bar.rs"
-Cohesion: 0.24
-Nodes (20): Slider, column(), control_row(), cuts_vocals(), gain_slider(), FnOnce, Option, R (+12 more)
+Cohesion: 0.25
+Nodes (19): Slider, column(), control_row(), cuts_vocals(), gain_slider(), FnOnce, Option, R (+11 more)
 
 ### Community 3 - "config.rs"
 Cohesion: 0.08
@@ -183,8 +183,8 @@ Cohesion: 0.06
 Nodes (67): get, HeaderMap, InnertubeError, RequestBuilder, router, backoff(), check_cancelled(), convert_to_wav() (+59 more)
 
 ### Community 26 - "text"
-Cohesion: 0.24
-Nodes (14): Button, Ui, candidate_row(), Ui, alpha(), Color32, choice_btn(), Into (+6 more)
+Cohesion: 0.25
+Nodes (13): Button, Ui, candidate_row(), Ui, alpha(), Color32, choice_btn(), Into (+5 more)
 
 ### Community 27 - "process.rs"
 Cohesion: 0.10
@@ -223,8 +223,8 @@ Cohesion: 0.20
 Nodes (21): AsRef, SemaphorePermit, acquire(), check_cancelled(), fetch_lyrics(), fmt_dur(), fmt_size(), prepare_song() (+13 more)
 
 ### Community 40 - "widgets.rs"
-Cohesion: 0.19
-Nodes (26): RichText, centered_block(), centered_label(), centered_row(), divider(), fixed_label(), modal(), result_row() (+18 more)
+Cohesion: 0.16
+Nodes (30): RichText, centered_block(), centered_label(), centered_row(), divider(), fixed_label(), icon_btn(), modal() (+22 more)
 
 ### Community 41 - "LyricsDialog"
 Cohesion: 0.10
@@ -271,12 +271,12 @@ Cohesion: 0.17
 Nodes (17): FailedItemDto, GuiQueueItem, MeDto, movable(), NowPlayingDto, progress_view(), QueueItemDto, QueueSnapshot (+9 more)
 
 ### Community 55 - "install_card"
-Cohesion: 0.20
-Nodes (20): add_here(), install_card(), missing_dependencies(), notice_card(), notices(), option_card(), queue_summary(), Arc (+12 more)
+Cohesion: 0.21
+Nodes (19): add_here(), install_card(), missing_dependencies(), notice_card(), notices(), option_card(), queue_summary(), Arc (+11 more)
 
 ### Community 56 - "heading"
-Cohesion: 0.25
-Nodes (14): Requests, empty_queue(), queue_row(), Color32, Option, Ui, View, show() (+6 more)
+Cohesion: 0.28
+Nodes (13): Requests, empty_queue(), queue_row(), Color32, Option, Ui, View, show() (+5 more)
 
 ### Community 57 - "install"
 Cohesion: 0.60

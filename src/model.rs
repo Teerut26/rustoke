@@ -100,6 +100,28 @@ impl Lyrics {
         counting.then(|| ((left + 999) / 1000) as u8)
     }
 
+    /// The singer starts a line now: move the nearest sung line to
+    /// `position_secs`, and every line after it by the same amount.
+    pub fn sync_from(&mut self, position_secs: f64) -> bool {
+        let now_ms = (position_secs * 1000.0) as i64;
+        let nearest = self
+            .synced
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| !line.text.trim().is_empty())
+            .min_by_key(|(_, line)| (line.t_ms - now_ms).abs());
+        let Some((index, line)) = nearest else {
+            return false;
+        };
+        let delta = now_ms - line.t_ms;
+        // Lines already sung keep their times and their order.
+        let floor = index.checked_sub(1).map_or(0, |i| self.synced[i].t_ms);
+        for line in &mut self.synced[index..] {
+            line.t_ms = (line.t_ms + delta).max(floor);
+        }
+        true
+    }
+
     pub fn is_empty(&self) -> bool {
         self.synced.is_empty()
             && self
@@ -202,6 +224,10 @@ pub struct Song {
     pub key: i32,
     /// Lyric timing correction; positive shows lines later.
     pub lyrics_offset_ms: i64,
+    /// The part of the offset found from the vocal track.
+    pub auto_offset_ms: i64,
+    /// The lyrics as loaded, kept once lines have been re-timed by hand.
+    pub unfixed_lyrics: Option<Arc<Lyrics>>,
     /// Set by the host to play this song next; the highest goes first.
     pub boost: Option<u64>,
     /// Download progress (0-100) while `SongStatus::Downloading` is active.
@@ -213,6 +239,37 @@ pub struct Song {
 impl Song {
     pub fn lyrics_offset_secs(&self) -> f64 {
         self.lyrics_offset_ms as f64 / 1000.0
+    }
+
+    /// Replace the lyrics, shifted by what the vocal track says.
+    pub fn set_lyrics(&mut self, lyrics: Arc<Lyrics>, auto_offset_ms: i64) {
+        self.lyrics = lyrics;
+        self.unfixed_lyrics = None;
+        self.auto_offset_ms = auto_offset_ms;
+        self.lyrics_offset_ms = auto_offset_ms;
+    }
+
+    /// Undo hand timing and return to the automatic offset. Pressed again,
+    /// drop the automatic offset too and show the times as published.
+    pub fn reset_lyrics_timing(&mut self) {
+        let fixed = self.unfixed_lyrics.take();
+        let changed = fixed.is_some() || self.lyrics_offset_ms != self.auto_offset_ms;
+        if let Some(lyrics) = fixed {
+            self.lyrics = lyrics;
+        }
+        self.lyrics_offset_ms = if changed { self.auto_offset_ms } else { 0 };
+    }
+
+    /// Re-time from the line the singer is starting at `position_secs`.
+    pub fn sync_lyrics_at(&mut self, position_secs: f64) {
+        /// People press a little after they hear the first word.
+        const REACTION_SECS: f64 = 0.2;
+        let at = position_secs - REACTION_SECS - self.lyrics_offset_secs();
+        let mut lyrics = Lyrics::clone(&self.lyrics);
+        if lyrics.sync_from(at) {
+            let previous = std::mem::replace(&mut self.lyrics, Arc::new(lyrics));
+            self.unfixed_lyrics.get_or_insert(previous);
+        }
     }
 }
 
@@ -264,6 +321,21 @@ mod tests {
         let wait = lyrics.secs_until_next_line(2.0).unwrap();
         assert!((wait - 0.98).abs() < 1e-9);
         assert_eq!(lyrics.secs_until_next_line(3.0), None);
+    }
+
+    #[test]
+    fn hand_timing_moves_the_line_and_those_after_it() {
+        let line = |t_ms| LyricLine {
+            t_ms,
+            text: "la".into(),
+        };
+        let mut lyrics = Lyrics {
+            synced: vec![line(1_000), line(5_000), line(9_000)],
+            plain: None,
+        };
+        assert!(lyrics.sync_from(6.0));
+        let times: Vec<i64> = lyrics.synced.iter().map(|l| l.t_ms).collect();
+        assert_eq!(times, [1_000, 6_000, 10_000]);
     }
 
     #[test]

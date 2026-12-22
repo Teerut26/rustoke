@@ -1706,17 +1706,6 @@
       "source_location": "L163"
     },
     {
-      "id": "src_gui_widgets_icon_btn",
-      "label": "icon_btn()",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "player_bar.rs",
-      "file_type": "code",
-      "norm_label": "icon_btn()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L128"
-    },
-    {
       "id": "src_gui_widgets_level_slider",
       "label": "level_slider()",
       "_origin": "ast",
@@ -2991,17 +2980,6 @@
       "norm_label": "into",
       "source_file": "",
       "source_location": ""
-    },
-    {
-      "id": "src_gui_widgets_segmented",
-      "label": "segmented()",
-      "_origin": "ast",
-      "community": 26,
-      "community_name": "text",
-      "file_type": "code",
-      "norm_label": "segmented()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L267"
     },
     {
       "id": "src_gui_widgets_small_btn",
@@ -7393,6 +7371,17 @@
       "source_location": "L220"
     },
     {
+      "id": "src_gui_widgets_icon_btn",
+      "label": "icon_btn()",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "widgets.rs",
+      "file_type": "code",
+      "norm_label": "icon_btn()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L128"
+    },
+    {
       "id": "src_gui_widgets_modal",
       "label": "modal()",
       "_origin": "ast",
@@ -7470,6 +7459,28 @@
       "source_location": ""
     },
     {
+      "id": "src_gui_widgets_rs_frame",
+      "label": "Frame",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "widgets.rs",
+      "file_type": "code",
+      "norm_label": "frame",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_gui_widgets_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "widgets.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_gui_widgets_rs_r",
       "label": "R",
       "_origin": "ast",
@@ -7534,6 +7545,17 @@
       "norm_label": "search_row()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L354"
+    },
+    {
+      "id": "src_gui_widgets_segmented",
+      "label": "segmented()",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "widgets.rs",
+      "file_type": "code",
+      "norm_label": "segmented()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L267"
     },
     {
       "id": "src_gui_widgets_spinner_line",
@@ -10373,17 +10395,6 @@
       "source_location": "L98"
     },
     {
-      "id": "src_gui_widgets_rs_frame",
-      "label": "Frame",
-      "_origin": "ast",
-      "community": 55,
-      "community_name": "install_card",
-      "file_type": "code",
-      "norm_label": "frame",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
       "id": "src_gui_mod_requests",
       "label": "Requests",
       "_origin": "ast",
@@ -10536,17 +10547,6 @@
       "norm_label": "heading()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L19"
-    },
-    {
-      "id": "src_gui_widgets_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 56,
-      "community_name": "heading",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
     },
     {
       "id": "src_gui_widgets_with_duration",
@@ -12249,7 +12249,7 @@
       "file_type": "code",
       "norm_label": ".add_url()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L438"
+      "source_location": "L439"
     },
     {
       "id": "web_wasm_src_remote_app_emit",
@@ -12260,7 +12260,7 @@
       "file_type": "code",
       "norm_label": ".emit()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L303"
+      "source_location": "L304"
     },
     {
       "id": "web_wasm_src_remote_app_install",
@@ -12271,7 +12271,7 @@
       "file_type": "code",
       "norm_label": ".install()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L392"
+      "source_location": "L393"
     },
     {
       "id": "web_wasm_src_remote_app_poll",
@@ -12282,7 +12282,7 @@
       "file_type": "code",
       "norm_label": ".poll()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L344"
+      "source_location": "L345"
     },
     {
       "id": "web_wasm_src_remote_app_post_and_refresh",
@@ -12293,7 +12293,7 @@
       "file_type": "code",
       "norm_label": ".post_and_refresh()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L382"
+      "source_location": "L383"
     },
     {
       "id": "web_wasm_src_remote_app_refresh",
@@ -12304,7 +12304,7 @@
       "file_type": "code",
       "norm_label": ".refresh()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L351"
+      "source_location": "L352"
     },
     {
       "id": "web_wasm_src_remote_app_require_name",
@@ -12315,7 +12315,7 @@
       "file_type": "code",
       "norm_label": ".require_name()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L336"
+      "source_location": "L337"
     },
     {
       "id": "web_wasm_src_remote_app_search",
@@ -12326,7 +12326,7 @@
       "file_type": "code",
       "norm_label": ".search()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L410"
+      "source_location": "L411"
     },
     {
       "id": "web_wasm_src_remote_app_submit_song",
@@ -12337,7 +12337,7 @@
       "file_type": "code",
       "norm_label": ".submit_song()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462"
+      "source_location": "L463"
     },
     {
       "id": "web_wasm_src_remote_app_toast",
@@ -12348,7 +12348,7 @@
       "file_type": "code",
       "norm_label": ".toast()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318"
+      "source_location": "L319"
     },
     {
       "id": "web_wasm_src_remote_app_update",
@@ -12359,7 +12359,7 @@
       "file_type": "code",
       "norm_label": ".update()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L313"
+      "source_location": "L314"
     },
     {
       "id": "web_wasm_src_remote_remote",
@@ -12392,7 +12392,7 @@
       "file_type": "code",
       "norm_label": ".cheer()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L250"
+      "source_location": "L251"
     },
     {
       "id": "web_wasm_src_remote_remote_close_name",
@@ -12403,7 +12403,7 @@
       "file_type": "code",
       "norm_label": ".close_name()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L276"
+      "source_location": "L277"
     },
     {
       "id": "web_wasm_src_remote_remote_control",
@@ -12425,7 +12425,7 @@
       "file_type": "code",
       "norm_label": ".install_cancel()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L268"
+      "source_location": "L269"
     },
     {
       "id": "web_wasm_src_remote_remote_install_retry",
@@ -12436,7 +12436,7 @@
       "file_type": "code",
       "norm_label": ".install_retry()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L264"
+      "source_location": "L265"
     },
     {
       "id": "web_wasm_src_remote_remote_move_song",
@@ -12447,7 +12447,7 @@
       "file_type": "code",
       "norm_label": ".move_song()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L224"
+      "source_location": "L225"
     },
     {
       "id": "web_wasm_src_remote_remote_new",
@@ -12469,7 +12469,7 @@
       "file_type": "code",
       "norm_label": ".open_name()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L272"
+      "source_location": "L273"
     },
     {
       "id": "web_wasm_src_remote_remote_poll",
@@ -12491,7 +12491,7 @@
       "file_type": "code",
       "norm_label": ".remove()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L229"
+      "source_location": "L230"
     },
     {
       "id": "web_wasm_src_remote_remote_save_name",
@@ -12502,7 +12502,7 @@
       "file_type": "code",
       "norm_label": ".save_name()",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L280"
+      "source_location": "L281"
     },
     {
       "id": "web_wasm_src_remote_remote_set_mode",
@@ -12733,7 +12733,7 @@
       "file_type": "code",
       "norm_label": "or_youtube()",
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L83"
+      "source_location": "L87"
     },
     {
       "id": "web_wasm_src_text_owner_text",
@@ -12755,7 +12755,7 @@
       "file_type": "code",
       "norm_label": "parts()",
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L88"
+      "source_location": "L92"
     },
     {
       "id": "web_wasm_src_text_rs_t",
@@ -12810,7 +12810,7 @@
       "file_type": "code",
       "norm_label": "dep_warning()",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L183"
+      "source_location": "L187"
     },
     {
       "id": "web_wasm_src_view_failedview",
@@ -12843,7 +12843,7 @@
       "file_type": "code",
       "norm_label": "install()",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L206"
+      "source_location": "L210"
     },
     {
       "id": "web_wasm_src_view_installview",
@@ -12876,7 +12876,7 @@
       "file_type": "code",
       "norm_label": "now()",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L285"
+      "source_location": "L289"
     },
     {
       "id": "web_wasm_src_view_nowview",
@@ -12898,7 +12898,7 @@
       "file_type": "code",
       "norm_label": "queue_item()",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L310"
+      "source_location": "L314"
     },
     {
       "id": "web_wasm_src_view_queueview",
@@ -12975,7 +12975,7 @@
       "file_type": "code",
       "norm_label": "search()",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L231"
+      "source_location": "L235"
     },
     {
       "id": "web_wasm_src_view_searchview",
@@ -15098,7 +15098,7 @@
       "file_type": "code",
       "norm_label": "a_full_quota_disables_results()",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L43"
+      "source_location": "L44"
     },
     {
       "id": "web_wasm_src_tests_download_status_shows_progress_and_time",
@@ -15109,7 +15109,7 @@
       "file_type": "code",
       "norm_label": "download_status_shows_progress_and_time()",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L67"
+      "source_location": "L68"
     },
     {
       "id": "web_wasm_src_tests_formatting",
@@ -15120,7 +15120,7 @@
       "file_type": "code",
       "norm_label": "formatting()",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L34"
+      "source_location": "L35"
     },
     {
       "id": "web_wasm_src_tests_links_are_told_apart_from_searches",
@@ -15142,7 +15142,7 @@
       "file_type": "code",
       "norm_label": "missing_tools_are_reported()",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L75"
+      "source_location": "L76"
     },
     {
       "id": "web_wasm_src_tests_model",
@@ -15164,7 +15164,7 @@
       "file_type": "code",
       "norm_label": "only_the_owner_gets_the_remote()",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L52"
+      "source_location": "L53"
     },
     {
       "id": "web_wasm_src_tests_render",
@@ -23381,7 +23381,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L439",
+      "source_location": "L440",
       "weight": 1.0
     },
     {
@@ -23393,7 +23393,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L440",
+      "source_location": "L441",
       "weight": 1.0
     },
     {
@@ -23405,7 +23405,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L396",
+      "source_location": "L397",
       "weight": 1.0
     },
     {
@@ -23417,7 +23417,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L401",
+      "source_location": "L402",
       "weight": 1.0
     },
     {
@@ -23429,7 +23429,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L402",
+      "source_location": "L403",
       "weight": 1.0
     },
     {
@@ -23441,7 +23441,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L347",
+      "source_location": "L348",
       "weight": 1.0
     },
     {
@@ -23453,7 +23453,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L386",
+      "source_location": "L387",
       "weight": 1.0
     },
     {
@@ -23465,7 +23465,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L387",
+      "source_location": "L388",
       "weight": 1.0
     },
     {
@@ -23477,7 +23477,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L372",
+      "source_location": "L373",
       "weight": 1.0
     },
     {
@@ -23489,7 +23489,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L339",
+      "source_location": "L340",
       "weight": 1.0
     },
     {
@@ -23501,7 +23501,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L339",
+      "source_location": "L340",
       "weight": 1.0
     },
     {
@@ -23513,7 +23513,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L411",
+      "source_location": "L412",
       "weight": 1.0
     },
     {
@@ -23525,7 +23525,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L475",
+      "source_location": "L476",
       "weight": 1.0
     },
     {
@@ -23537,7 +23537,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L485",
+      "source_location": "L486",
       "weight": 1.0
     },
     {
@@ -23549,7 +23549,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L489",
+      "source_location": "L490",
       "weight": 1.0
     },
     {
@@ -23561,7 +23561,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L325",
+      "source_location": "L326",
       "weight": 1.0
     },
     {
@@ -23573,7 +23573,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L328",
+      "source_location": "L329",
       "weight": 1.0
     },
     {
@@ -23585,7 +23585,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L315",
+      "source_location": "L316",
       "weight": 1.0
     },
     {
@@ -23633,7 +23633,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L251",
+      "source_location": "L252",
       "weight": 1.0
     },
     {
@@ -23645,7 +23645,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L259",
+      "source_location": "L260",
       "weight": 1.0
     },
     {
@@ -23657,7 +23657,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L277",
+      "source_location": "L278",
       "weight": 1.0
     },
     {
@@ -23669,7 +23669,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L221",
+      "source_location": "L222",
       "weight": 1.0
     },
     {
@@ -23681,7 +23681,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L269",
+      "source_location": "L270",
       "weight": 1.0
     },
     {
@@ -23693,7 +23693,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L265",
+      "source_location": "L266",
       "weight": 1.0
     },
     {
@@ -23705,7 +23705,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L226",
+      "source_location": "L227",
       "weight": 1.0
     },
     {
@@ -23729,7 +23729,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L273",
+      "source_location": "L274",
       "weight": 1.0
     },
     {
@@ -23741,7 +23741,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L273",
+      "source_location": "L274",
       "weight": 1.0
     },
     {
@@ -23765,24 +23765,12 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L233",
+      "source_location": "L234",
       "weight": 1.0
     },
     {
       "source": "web_wasm_src_remote_remote_remove",
       "target": "web_wasm_src_remote_app_toast",
-      "relation": "calls",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "call",
-      "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L239",
-      "weight": 1.0
-    },
-    {
-      "source": "web_wasm_src_remote_remote_remove",
-      "target": "web_wasm_src_remote_app_refresh",
       "relation": "calls",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -23794,6 +23782,18 @@
     },
     {
       "source": "web_wasm_src_remote_remote_remove",
+      "target": "web_wasm_src_remote_app_refresh",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "web/wasm/src/remote.rs",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "web_wasm_src_remote_remote_remove",
       "target": "web_wasm_src_remote_app_update",
       "relation": "calls",
       "_origin": "ast",
@@ -23801,7 +23801,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L244",
+      "source_location": "L245",
       "weight": 1.0
     },
     {
@@ -23813,7 +23813,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L283",
+      "source_location": "L284",
       "weight": 1.0
     },
     {
@@ -23825,7 +23825,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L298",
+      "source_location": "L299",
       "weight": 1.0
     },
     {
@@ -23981,7 +23981,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -23993,7 +23993,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -24005,7 +24005,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L76",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -24017,7 +24017,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L80",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -24029,7 +24029,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L54",
+      "source_location": "L55",
       "weight": 1.0
     },
     {
@@ -24041,7 +24041,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L60",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -32741,7 +32741,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L438",
+      "source_location": "L439",
       "weight": 1.0
     },
     {
@@ -32753,7 +32753,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L392",
+      "source_location": "L393",
       "weight": 1.0
     },
     {
@@ -32765,7 +32765,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L344",
+      "source_location": "L345",
       "weight": 1.0
     },
     {
@@ -32777,7 +32777,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L382",
+      "source_location": "L383",
       "weight": 1.0
     },
     {
@@ -32789,7 +32789,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L410",
+      "source_location": "L411",
       "weight": 1.0
     },
     {
@@ -32801,7 +32801,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0
     },
     {
@@ -32813,7 +32813,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0
     },
     {
@@ -32825,7 +32825,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -32837,7 +32837,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -32873,7 +32873,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L88",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -32885,7 +32885,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L183",
+      "source_location": "L187",
       "weight": 1.0
     },
     {
@@ -32909,7 +32909,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L206",
+      "source_location": "L210",
       "weight": 1.0
     },
     {
@@ -44081,7 +44081,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L438",
+      "source_location": "L439",
       "weight": 1.0
     },
     {
@@ -44093,7 +44093,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L438",
+      "source_location": "L439",
       "weight": 1.0
     },
     {
@@ -44105,7 +44105,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L392",
+      "source_location": "L393",
       "weight": 1.0
     },
     {
@@ -44117,7 +44117,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L344",
+      "source_location": "L345",
       "weight": 1.0
     },
     {
@@ -44129,7 +44129,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L382",
+      "source_location": "L383",
       "weight": 1.0
     },
     {
@@ -44141,7 +44141,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L382",
+      "source_location": "L383",
       "weight": 1.0
     },
     {
@@ -44153,7 +44153,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L410",
+      "source_location": "L411",
       "weight": 1.0
     },
     {
@@ -44165,7 +44165,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L410",
+      "source_location": "L411",
       "weight": 1.0
     },
     {
@@ -44177,7 +44177,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0
     },
     {
@@ -44189,7 +44189,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0
     },
     {
@@ -44201,7 +44201,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -44213,7 +44213,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -44225,7 +44225,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L313",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -44237,7 +44237,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L313",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -44261,7 +44261,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L250",
+      "source_location": "L251",
       "weight": 1.0
     },
     {
@@ -44285,7 +44285,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L224",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -44309,7 +44309,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L229",
+      "source_location": "L230",
       "weight": 1.0
     },
     {
@@ -44321,7 +44321,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L280",
+      "source_location": "L281",
       "weight": 1.0
     },
     {
@@ -44393,7 +44393,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L183",
+      "source_location": "L187",
       "weight": 1.0
     },
     {
@@ -44405,7 +44405,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L206",
+      "source_location": "L210",
       "weight": 1.0
     },
     {
@@ -44417,7 +44417,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L285",
+      "source_location": "L289",
       "weight": 1.0
     },
     {
@@ -44429,7 +44429,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L310",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -44441,7 +44441,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L310",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -44453,7 +44453,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L231",
+      "source_location": "L235",
       "weight": 1.0
     },
     {
@@ -46841,7 +46841,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L83",
+      "source_location": "L87",
       "weight": 1.0
     },
     {
@@ -46865,7 +46865,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L88",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -46889,7 +46889,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L183",
+      "source_location": "L187",
       "weight": 1.0
     },
     {
@@ -46901,7 +46901,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L206",
+      "source_location": "L210",
       "weight": 1.0
     },
     {
@@ -46913,7 +46913,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L285",
+      "source_location": "L289",
       "weight": 1.0
     },
     {
@@ -46925,7 +46925,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L310",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -46937,7 +46937,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L231",
+      "source_location": "L235",
       "weight": 1.0
     },
     {
@@ -53625,7 +53625,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L34",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -53636,7 +53636,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L43",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -53647,7 +53647,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0
     },
     {
@@ -53658,7 +53658,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L67",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -53680,7 +53680,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -53790,7 +53790,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L83",
+      "source_location": "L87",
       "weight": 1.0
     },
     {
@@ -53801,7 +53801,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/text.rs",
-      "source_location": "L88",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -53856,7 +53856,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L183",
+      "source_location": "L187",
       "weight": 1.0
     },
     {
@@ -53867,7 +53867,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L206",
+      "source_location": "L210",
       "weight": 1.0
     },
     {
@@ -53878,7 +53878,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L231",
+      "source_location": "L235",
       "weight": 1.0
     },
     {
@@ -53900,7 +53900,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L285",
+      "source_location": "L289",
       "weight": 1.0
     },
     {
@@ -53911,7 +53911,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L310",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -56749,7 +56749,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L303",
+      "source_location": "L304",
       "weight": 1.0
     },
     {
@@ -56760,7 +56760,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L313",
+      "source_location": "L314",
       "weight": 1.0
     },
     {
@@ -56771,7 +56771,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L318",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -56782,7 +56782,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L336",
+      "source_location": "L337",
       "weight": 1.0
     },
     {
@@ -56793,7 +56793,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L344",
+      "source_location": "L345",
       "weight": 1.0
     },
     {
@@ -56804,7 +56804,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L351",
+      "source_location": "L352",
       "weight": 1.0
     },
     {
@@ -56815,7 +56815,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L382",
+      "source_location": "L383",
       "weight": 1.0
     },
     {
@@ -56826,7 +56826,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L392",
+      "source_location": "L393",
       "weight": 1.0
     },
     {
@@ -56837,7 +56837,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L410",
+      "source_location": "L411",
       "weight": 1.0
     },
     {
@@ -56848,7 +56848,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L438",
+      "source_location": "L439",
       "weight": 1.0
     },
     {
@@ -56859,7 +56859,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0
     },
     {
@@ -56936,7 +56936,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L224",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -56947,7 +56947,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L229",
+      "source_location": "L230",
       "weight": 1.0
     },
     {
@@ -56958,7 +56958,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L250",
+      "source_location": "L251",
       "weight": 1.0
     },
     {
@@ -56969,7 +56969,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L264",
+      "source_location": "L265",
       "weight": 1.0
     },
     {
@@ -56980,7 +56980,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L268",
+      "source_location": "L269",
       "weight": 1.0
     },
     {
@@ -56991,7 +56991,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L272",
+      "source_location": "L273",
       "weight": 1.0
     },
     {
@@ -57002,7 +57002,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L276",
+      "source_location": "L277",
       "weight": 1.0
     },
     {
@@ -57013,7 +57013,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L280",
+      "source_location": "L281",
       "weight": 1.0
     },
     {
@@ -60526,7 +60526,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L481",
+      "source_location": "L482",
       "weight": 1.0
     },
     {
@@ -60550,7 +60550,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/tests.rs",
-      "source_location": "L60",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -60562,7 +60562,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L291",
+      "source_location": "L295",
       "weight": 1.0
     },
     {
@@ -60574,7 +60574,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L293",
+      "source_location": "L297",
       "weight": 1.0
     },
     {
@@ -60586,7 +60586,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L300",
+      "source_location": "L304",
       "weight": 1.0
     },
     {
@@ -60598,7 +60598,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L331",
+      "source_location": "L335",
       "weight": 1.0
     },
     {
@@ -60610,7 +60610,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L332",
+      "source_location": "L336",
       "weight": 1.0
     },
     {
@@ -60622,7 +60622,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L333",
+      "source_location": "L337",
       "weight": 1.0
     },
     {
@@ -60634,7 +60634,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L334",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -60646,7 +60646,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L339",
+      "source_location": "L343",
       "weight": 1.0
     },
     {
@@ -60658,7 +60658,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L232",
+      "source_location": "L236",
       "weight": 1.0
     },
     {
@@ -60670,7 +60670,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L248",
+      "source_location": "L252",
       "weight": 1.0
     },
     {
@@ -60682,7 +60682,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L249",
+      "source_location": "L253",
       "weight": 1.0
     },
     {
@@ -60694,7 +60694,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L264",
+      "source_location": "L268",
       "weight": 1.0
     },
     {
@@ -60706,7 +60706,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "web/wasm/src/view.rs",
-      "source_location": "L265",
+      "source_location": "L269",
       "weight": 1.0
     },
     {

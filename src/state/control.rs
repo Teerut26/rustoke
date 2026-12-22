@@ -22,6 +22,8 @@ pub enum Control {
     Vocal(i32),
     /// Positive shows the lyrics later.
     Lyrics(i32),
+    /// The singer is starting a line right now.
+    LyricsSync,
 }
 
 impl Control {
@@ -36,14 +38,16 @@ impl Control {
             "speed" => Control::Speed(step),
             "vocal" => Control::Vocal(step),
             "lyrics" => Control::Lyrics(step),
+            "lyrics_sync" => Control::LyricsSync,
             _ => return Err("ไม่รู้จักคำสั่งควบคุม".to_string()),
         })
     }
 }
 
 fn shift(song: &mut Song, steps: i32) {
+    let auto = song.auto_offset_ms;
     song.lyrics_offset_ms = (song.lyrics_offset_ms + i64::from(steps) * LYRICS_STEP_MS)
-        .clamp(-MAX_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS);
+        .clamp(auto - MAX_LYRICS_OFFSET_MS, auto + MAX_LYRICS_OFFSET_MS);
 }
 
 impl Shared {
@@ -92,6 +96,7 @@ impl Shared {
                 self.engine.set_vocal_gain(gain.clamp(0.0, 1.0));
             }
             Control::Lyrics(step) => shift(song, step),
+            Control::LyricsSync => song.sync_lyrics_at(now.position_secs),
             Control::Skip => {}
         }
         Ok(())
@@ -102,10 +107,21 @@ impl Shared {
         let mut inner = self.inner.lock().unwrap();
         if let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id) {
             if steps == 0 {
-                song.lyrics_offset_ms = 0;
+                song.reset_lyrics_timing();
             } else {
                 shift(song, steps);
             }
+        }
+    }
+
+    /// Desktop "the singer starts a line now" button.
+    pub fn sync_lyrics_now(&self, song_id: &str) {
+        let now = self.engine.snapshot();
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id)
+            && now.has_track
+        {
+            song.sync_lyrics_at(now.position_secs);
         }
     }
 

@@ -11,6 +11,7 @@ use super::Shared;
 use crate::config;
 use crate::installer;
 use crate::lyrics;
+use crate::lyrics_sync;
 use crate::media;
 use crate::model::{Lyrics, PlayMode, Song, SongStatus};
 
@@ -20,6 +21,7 @@ struct Prepared {
     instrumental: PathBuf,
     vocals: PathBuf,
     lyrics: Lyrics,
+    lyrics_offset_ms: i64,
     duration_secs: Option<f64>,
 }
 
@@ -154,7 +156,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
             shared.update_song(&song_id, |s| {
                 s.instrumental_path = Some(prepared.instrumental);
                 s.vocal_path = Some(prepared.vocals);
-                s.lyrics = Arc::new(prepared.lyrics);
+                s.set_lyrics(Arc::new(prepared.lyrics), prepared.lyrics_offset_ms);
                 s.duration_secs = prepared.duration_secs.or(s.duration_secs);
                 s.progress_pct = None;
                 s.status = SongStatus::Ready;
@@ -214,9 +216,18 @@ async fn run_pipeline(
     let lyrics = fetch_lyrics(shared, song, duration_secs).await;
     check_cancelled(cancel)?;
 
+    let lyrics_offset_ms = lyrics_sync::estimate_offset_ms(&vocals, &lyrics).unwrap_or(0);
+    if lyrics_offset_ms != 0 {
+        song_log(
+            &song.id,
+            format!("✓ เลื่อนเนื้อเพลงตามเสียงร้อง {lyrics_offset_ms:+} ms"),
+        );
+    }
+
     Ok(Prepared {
         instrumental,
         vocals,
+        lyrics_offset_ms,
         lyrics,
         duration_secs,
     })
