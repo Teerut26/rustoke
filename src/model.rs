@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub enum SongStatus {
     Queued,
     Downloading,
+    /// Downloaded, waiting for a free separation slot.
+    WaitingSeparation,
     Separating,
     FetchingLyrics,
     Ready,
@@ -20,6 +22,7 @@ impl SongStatus {
         match self {
             SongStatus::Queued => "queued",
             SongStatus::Downloading => "downloading",
+            SongStatus::WaitingSeparation => "waiting_separation",
             SongStatus::Separating => "separating",
             SongStatus::FetchingLyrics => "fetching",
             SongStatus::Ready => "ready",

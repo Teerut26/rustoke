@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::process::Command;
+use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::paths::{demucs_venv_dir, managed_demucs_path, managed_demucs_python, venv_python_path};
@@ -64,6 +65,9 @@ pub async fn ensure_demucs_diffq(cancel: &CancellationToken) -> Result<(), Strin
         return Ok(());
     };
     let venv = demucs_venv_dir();
+    // Several songs can reach separation together; only one may run pip.
+    static DIFFQ_LOCK: Mutex<()> = Mutex::const_new(());
+    let _guard = or_cancelled(cancel, DIFFQ_LOCK.lock()).await?;
     if venv_has_package(&venv, "diffq") {
         return Ok(());
     }

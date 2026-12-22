@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::{Semaphore, SemaphorePermit};
+use tokio::sync::AcquireError;
 use tokio_util::sync::CancellationToken;
 
 use super::Shared;
@@ -61,14 +61,14 @@ fn check_cancelled(cancel: &CancellationToken) -> Result<(), String> {
     }
 }
 
-async fn acquire<'a>(
-    sem: &'a Semaphore,
+async fn acquire<P>(
+    permit: impl Future<Output = Result<P, AcquireError>>,
     cancel: &CancellationToken,
     closed_msg: &str,
-) -> Result<SemaphorePermit<'a>, String> {
+) -> Result<P, String> {
     tokio::select! {
         _ = cancel.cancelled() => Err(CANCELLED_MSG.to_string()),
-        permit = sem.acquire() => permit.map_err(|_| closed_msg.to_string()),
+        permit = permit => permit.map_err(|_| closed_msg.to_string()),
     }
 }
 
@@ -195,7 +195,12 @@ async fn run_pipeline(
     song_log(&song.id, "ขั้นที่ 1/3 ดาวน์โหลดเสียงจาก YouTube…");
     let stage_started = Instant::now();
     let wav = {
-        let _permit = acquire(&shared.download_sem, cancel, "ระบบดาวน์โหลดหยุดทำงาน").await?;
+        let _permit = acquire(
+            shared.download_sem.acquire(),
+            cancel,
+            "ระบบดาวน์โหลดหยุดทำงาน",
+        )
+        .await?;
         shared
             .youtube_download_audio(&song.id, &song.url, &song.workdir, cancel)
             .await?
@@ -240,12 +245,13 @@ async fn separate(
     wav: &Path,
     cancel: &CancellationToken,
 ) -> Result<(PathBuf, PathBuf), String> {
+    shared.set_stage(&song.id, SongStatus::WaitingSeparation);
+    let _permit = acquire(shared.demucs_limit.acquire(), cancel, "ระบบแยกเสียงหยุดทำงาน").await?;
     // Read the model at separation time so a GUI change applies to queued songs
     // that have not begun separating yet (a song already separating keeps its model).
     let selected = shared.demucs_model();
     shared.set_stage(&song.id, SongStatus::Separating);
     let started = Instant::now();
-    let _permit = acquire(&shared.demucs_sem, cancel, "ระบบแยกเสียงหยุดทำงาน").await?;
     let (instrumental, vocals) = if let Some(model) = config::sherpa_model(&selected) {
         song_log(
             &song.id,

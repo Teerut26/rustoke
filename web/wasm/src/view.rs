@@ -315,6 +315,7 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
     let (label, tone) = match item.status.as_str() {
         "ready" => ("พร้อมเล่น", "ready"),
         "downloading" => ("กำลังโหลด", "working"),
+        "waiting_separation" => ("รอแยกเสียง", "queued"),
         "separating" => ("กำลังแยกเสียงร้อง", "working"),
         "fetching" => ("กำลังโหลดเนื้อเพลง", "working"),
         "queued" | "" => ("รอคิว", "queued"),

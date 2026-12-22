@@ -36,6 +36,32 @@ fn cheers_section(ui: &mut Ui, view: &View) {
     }
 }
 
+fn parallel_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("แยกเสียงพร้อมกัน", 14.0));
+    ui.add_space(4.0);
+    let current = view.shared.parallel_separations();
+    ui.horizontal(|ui| {
+        for count in 1..=config::MAX_PARALLEL_SEPARATIONS {
+            let label = format!("{count} เพลง");
+            if ui.selectable_label(current == count, label).clicked()
+                && current != count
+                && let Err(error) = view.shared.set_parallel_separations(count)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    ui.add_space(4.0);
+    wrapped(
+        ui,
+        text(
+            "ใช้กับทุกโหมดที่ตัดเสียง · ยิ่งมากเครื่องยิ่งทำงานหนัก ถ้าเพลงที่เล่นอยู่กระตุกให้ลดลง · เพลงที่กำลังแยกอยู่จะทำต่อจนเสร็จ",
+            12.0,
+            DIM,
+        ),
+    );
+}
+
 pub struct SettingsPanel {
     model_input: String,
     model_error: Option<String>,
@@ -57,6 +83,8 @@ impl SettingsPanel {
             .max_height(height)
             .show(ui, |ui| {
                 self.model_section(ui, view);
+                divider(ui, 16.0);
+                parallel_section(ui, view);
                 divider(ui, 16.0);
                 cheers_section(ui, view);
                 divider(ui, 16.0);

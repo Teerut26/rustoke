@@ -6,6 +6,7 @@ mod deps;
 mod director;
 mod dto;
 mod history;
+mod limiter;
 mod lyrics;
 mod pipeline;
 mod queue;
@@ -34,6 +35,7 @@ pub use director::director_loop;
 pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
 use history::History;
 pub use history::HistoryEntry;
+use limiter::Limiter;
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
@@ -97,7 +99,7 @@ pub struct Shared {
     runtime: OnceLock<tokio::runtime::Handle>,
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
     download_sem: Semaphore,
-    demucs_sem: Semaphore,
+    demucs_limit: Limiter,
     pub shutdown: CancellationToken,
     cmd_tx: mpsc::UnboundedSender<Cmd>,
     pub local_url: String,
@@ -148,9 +150,9 @@ impl Shared {
             tools_changed: Notify::new(),
             runtime: OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
-            // Demucs is the CPU-heavy stage; one at a time. Downloads can overlap.
+            // Separation is the CPU-heavy stage; the host picks how many run at once.
             download_sem: Semaphore::new(2),
-            demucs_sem: Semaphore::new(1),
+            demucs_limit: Limiter::new(config::load_saved_parallel_separations()),
             shutdown: CancellationToken::new(),
             cmd_tx,
             local_url,
@@ -193,6 +195,18 @@ impl Shared {
             let _ = installer::start(self.clone());
         }
         Ok(saved)
+    }
+
+    /// How many songs may have their vocals separated at the same time.
+    pub fn parallel_separations(&self) -> usize {
+        self.demucs_limit.limit()
+    }
+
+    /// Persist and apply the separation limit, including to songs already waiting.
+    pub fn set_parallel_separations(&self, count: usize) -> Result<(), String> {
+        let saved = config::save_parallel_separations(count)?;
+        self.demucs_limit.set_limit(saved);
+        Ok(())
     }
 
     /// True when the selected model's runtime or files are missing.

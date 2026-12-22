@@ -97,6 +97,7 @@ struct SavedSettings {
     use_lan_link: bool,
     #[serde(default)]
     reactions_off: bool,
+    parallel_separations: Option<usize>,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -173,6 +174,32 @@ pub fn load_saved_reactions_off() -> bool {
 pub fn save_reactions_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "reactions_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าอีโมจิไม่สำเร็จ: {e}"))
+}
+
+pub const DEFAULT_PARALLEL_SEPARATIONS: usize = 2;
+pub const MAX_PARALLEL_SEPARATIONS: usize = 4;
+
+/// How many songs to separate at once, as chosen in the desktop GUI.
+pub fn load_saved_parallel_separations() -> usize {
+    load_parallel_separations_from(&saved_settings_path())
+}
+
+fn load_parallel_separations_from(path: &Path) -> usize {
+    read_settings(path)
+        .and_then(|s| s.parallel_separations)
+        .map_or(DEFAULT_PARALLEL_SEPARATIONS, clamp_parallel_separations)
+}
+
+fn clamp_parallel_separations(count: usize) -> usize {
+    count.clamp(1, MAX_PARALLEL_SEPARATIONS)
+}
+
+/// Persist the separation limit and return the value actually saved.
+pub fn save_parallel_separations(count: usize) -> Result<usize, String> {
+    let count = clamp_parallel_separations(count);
+    write_setting(&saved_settings_path(), "parallel_separations", count.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าจำนวนเพลงไม่สำเร็จ: {e}"))?;
+    Ok(count)
 }
 
 /// Set one field of the settings file, keeping the others.

@@ -181,6 +181,7 @@ fn status_label(item: &GuiQueueItem) -> (String, Color32) {
             Some(pct) => working(&format!("กำลังโหลด {pct}%")),
             None => working("กำลังโหลด"),
         },
+        SongStatus::WaitingSeparation => ("รอแยกเสียง".to_string(), MUTED),
         SongStatus::Separating => working("กำลังแยกเสียงร้อง"),
         SongStatus::FetchingLyrics => working("กำลังโหลดเนื้อเพลง"),
         SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED),
