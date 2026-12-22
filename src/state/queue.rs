@@ -90,7 +90,7 @@ impl Shared {
             raw_name,
             meta,
             (mode, key),
-            Some(self.config.queue_limit),
+            Some(self.queue_limit()).filter(|limit| *limit > 0),
         )
     }
 
@@ -261,6 +261,19 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     out
 }
 
+/// Songs allowed to be prepared at once, counted from the front of the queue.
+const PREP_WINDOW: usize = 4;
+
+/// Whether a song is close enough to its turn to be downloaded. Preparing in
+/// playing order keeps one person's long playlist from delaying everyone else.
+pub fn is_prep_turn(inner: &Inner, song_id: &str) -> bool {
+    rr_order(inner)
+        .into_iter()
+        .filter(|s| !s.status.is_ready())
+        .take(PREP_WINDOW)
+        .any(|s| s.id == song_id)
+}
+
 /// Index of the ready song to start: a "play next" song if there is one,
 /// otherwise the one whose owner has waited longest.
 pub fn pick_candidate(inner: &Inner) -> Option<usize> {
@@ -315,6 +328,21 @@ mod tests {
             pending: songs,
             ..Inner::default()
         }
+    }
+
+    #[test]
+    fn preparation_follows_playing_order() {
+        let mut inner = Inner::default();
+        for seq in 1..=8 {
+            inner.pending.push(song(seq, "a", SongStatus::Queued));
+        }
+        inner.pending.push(song(9, "b", SongStatus::Queued));
+        // b's only song plays second, so it is prepared ahead of a's playlist.
+        assert!(is_prep_turn(&inner, "id-9"));
+        assert!(is_prep_turn(&inner, "id-3"));
+        assert!(!is_prep_turn(&inner, "id-4"));
+        inner.pending[0].status = SongStatus::Ready;
+        assert!(is_prep_turn(&inner, "id-4"));
     }
 
     #[test]

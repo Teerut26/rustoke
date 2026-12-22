@@ -221,7 +221,7 @@ impl Shared {
             .collect();
         let me = MeDto {
             pending_count: inner.owner_pending(client_id),
-            limit: self.config.queue_limit,
+            limit: self.queue_limit(),
         };
         drop(inner);
         StateDto {
@@ -243,7 +243,7 @@ impl Shared {
             tunnel_status: tunnel.status,
             tunnel_error: tunnel.error,
             local_url: self.local_url.clone(),
-            queue_limit: self.config.queue_limit,
+            queue_limit: self.queue_limit(),
             separation_model: self.demucs_model(),
             deps: self.deps.lock().unwrap().clone(),
             install: self.install.lock().unwrap().to_dto(),

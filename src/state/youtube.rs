@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::Shared;
 use super::pipeline::{fmt_size, song_log};
 use crate::installer;
-use crate::model::SearchResult;
+use crate::model::{Playlist, SearchResult};
 use crate::youtube::{self, DownloadStage, VideoStreams};
 
 const SEARCH_CACHE_TTL: Duration = Duration::from_secs(300);
@@ -136,6 +136,25 @@ impl Shared {
             && let Some(meta) = found.into_iter().find(|r| r.video_id == video_id)
         {
             return Ok(meta);
+        }
+        Err(self.decorate_youtube_error(error))
+    }
+
+    /// List the songs of a pasted playlist link. The signed-in account is tried
+    /// when the anonymous client cannot see the playlist.
+    pub async fn resolve_playlist(self: &Arc<Self>, url: &str) -> Result<Playlist, String> {
+        let id = youtube::playlist_id_from_url(url)
+            .ok_or_else(|| "ลิงก์นี้ไม่ใช่ playlist ของ YouTube".to_string())?;
+        let seed = youtube::video_id_from_url(url);
+        let client = self.anonymous_client().await?;
+        let error = match youtube::playlist(&client, &id, seed.as_deref()).await {
+            Ok(found) => return Ok(found),
+            Err(e) => e,
+        };
+        if let Some(account) = self.account_client().await
+            && let Ok(found) = youtube::playlist(&account, &id, seed.as_deref()).await
+        {
+            return Ok(found);
         }
         Err(self.decorate_youtube_error(error))
     }

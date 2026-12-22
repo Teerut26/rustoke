@@ -118,3 +118,11 @@ pub struct SearchResult {
     #[serde(default)]
     pub duration_secs: Option<f64>,
 }
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Playlist {
+    pub title: String,
+    pub songs: Vec<SearchResult>,
+    pub truncated: bool,
+}

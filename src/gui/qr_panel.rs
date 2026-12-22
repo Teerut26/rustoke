@@ -143,7 +143,10 @@ impl QrPanel {
             ui.label(text(status, 12.5, MUTED));
         });
         ui.add_space(4.0);
-        let limit = format!("เพิ่มได้คนละ {} เพลง", server.queue_limit);
+        let limit = match server.queue_limit {
+            0 => "เพิ่มเพลงได้ไม่จำกัด".to_string(),
+            n => format!("เพิ่มได้คนละ {n} เพลง"),
+        };
         ui.label(text(limit, 12.5, DIM));
     }
 

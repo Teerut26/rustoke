@@ -63,6 +63,20 @@ export function SearchTab({ search }: { search: Search }) {
         </p>
       </section>
 
+      {search.link_choice && (
+        <section className="card">
+          <p className="hint">ลิงก์นี้เป็นเพลงที่อยู่ใน playlist จะเพิ่มแบบไหน?</p>
+          <button type="button" className="btn primary wide" disabled={search.busy} onClick={() => remote.choose_link(false)}>
+            <Link size={16} aria-hidden />
+            เพิ่มเฉพาะเพลงนี้
+          </button>
+          <button type="button" className="btn soft wide" disabled={search.busy} onClick={() => remote.choose_link(true)}>
+            <ListPlus size={16} aria-hidden />
+            ดูทั้ง playlist
+          </button>
+        </section>
+      )}
+
       {search.status && (
         <p className={`status-line ${search.status_tone}`} role="status">
           {search.status}
@@ -70,6 +84,28 @@ export function SearchTab({ search }: { search: Search }) {
       )}
       {search.results.length > 0 && (
         <section className="card list">
+          {search.playlist && (
+            <div className="item">
+              <div className="item-main">
+                <div className="item-title">{search.playlist.title}</div>
+                <Meta
+                  parts={[
+                    `${search.playlist.count} เพลง`,
+                    ...(search.playlist.truncated ? ['แสดงได้บางส่วน'] : []),
+                  ]}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={search.busy || search.playlist.remaining === 0}
+                onClick={() => remote.add_all()}
+              >
+                <ListPlus size={16} aria-hidden />
+                เพิ่มทั้งหมด
+              </button>
+            </div>
+          )}
           {search.results.map((result) => (
             <ResultRow key={result.video_id} result={result} />
           ))}
@@ -80,6 +116,9 @@ export function SearchTab({ search }: { search: Search }) {
 }
 
 function Quota({ left, limit }: { left: number | null; limit: number | null }) {
+  if (limit === 0) {
+    return <>เพิ่มเพลงได้ไม่จำกัด · คิวจะสลับรอบละ 1 เพลงต่อคน</>
+  }
   if (left === 0) {
     return (
       <>

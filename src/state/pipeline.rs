@@ -8,6 +8,7 @@ use tokio::sync::AcquireError;
 use tokio_util::sync::CancellationToken;
 
 use super::Shared;
+use super::queue::is_prep_turn;
 use crate::config;
 use crate::installer;
 use crate::lyrics;
@@ -191,6 +192,7 @@ async fn run_pipeline(
         format!("โฟลเดอร์ชั่วคราว: {}", song.workdir.display()),
     );
 
+    wait_for_turn(shared, &song.id, cancel).await?;
     shared.set_stage(&song.id, SongStatus::Downloading);
     song_log(&song.id, "ขั้นที่ 1/3 ดาวน์โหลดเสียงจาก YouTube…");
     let stage_started = Instant::now();
@@ -236,6 +238,23 @@ async fn run_pipeline(
         lyrics,
         duration_secs,
     })
+}
+
+/// Hold a song until it is near the front of the queue.
+async fn wait_for_turn(
+    shared: &Arc<Shared>,
+    song_id: &str,
+    cancel: &CancellationToken,
+) -> Result<(), String> {
+    while !is_prep_turn(&shared.inner.lock().unwrap(), song_id) {
+        tokio::select! {
+            _ = cancel.cancelled() => return Err(CANCELLED_MSG.to_string()),
+            _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+        }
+    }
+    // The elapsed time shown on screen starts now, not when the song was added.
+    shared.update_song(song_id, |s| s.prep_started = Some(Instant::now()));
+    Ok(())
 }
 
 /// Split the song into instrumental + vocals with the selected model.

@@ -9,10 +9,10 @@ use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::api::{SearchResult, State};
+use crate::api::{Playlist, SearchResult, State};
 use crate::browser;
-use crate::model::{Model, Tone};
-use crate::text::{added_message, looks_like_url, signed};
+use crate::model::{Model, PlaylistInfo, Tone};
+use crate::text::{LinkKind, added_message, link_kind, looks_like_url, signed};
 use crate::view::view;
 
 const CID_KEY: &str = "rustoke_cid";
@@ -95,7 +95,10 @@ impl Remote {
     }
 
     pub fn set_query(&self, query: String) {
-        self.0.update(|m| m.query = query);
+        self.0.update(|m| {
+            m.query = query;
+            m.link_choice = None;
+        });
     }
 
     pub fn set_mode(&self, mode: String) {
@@ -123,10 +126,56 @@ impl Remote {
         }
         let app = self.0.clone();
         if looks_like_url(&query) {
-            spawn_local(async move { app.add_url(query).await });
+            match link_kind(&query) {
+                LinkKind::Song => spawn_local(async move { app.add_url(query).await }),
+                LinkKind::Playlist => spawn_local(async move { app.load_playlist(query).await }),
+                LinkKind::SongInPlaylist => app.update(|m| m.link_choice = Some(query)),
+            }
         } else {
             spawn_local(async move { app.search(query).await });
         }
+    }
+
+    /// Answer to "one song or the whole playlist?".
+    pub fn choose_link(&self, whole_playlist: bool) {
+        let url = {
+            let m = self.0.model.borrow();
+            if m.adding || m.searching {
+                return;
+            }
+            m.link_choice.clone()
+        };
+        let Some(url) = url else { return };
+        if !self.0.require_name() {
+            return;
+        }
+        self.0.update(|m| m.link_choice = None);
+        let app = self.0.clone();
+        if whole_playlist {
+            spawn_local(async move { app.load_playlist(url).await });
+        } else {
+            spawn_local(async move { app.add_url(url).await });
+        }
+    }
+
+    /// Queue every listed playlist song, in order, until the quota runs out.
+    pub fn add_all(&self) {
+        let songs: Vec<SearchResult> = {
+            let m = self.0.model.borrow();
+            if m.adding || m.playlist.is_none() {
+                return;
+            }
+            m.results
+                .iter()
+                .filter(|r| !m.added.contains(&r.video_id))
+                .cloned()
+                .collect()
+        };
+        if songs.is_empty() || !self.0.require_name() {
+            return;
+        }
+        let app = self.0.clone();
+        spawn_local(async move { app.add_songs(songs).await });
     }
 
     pub fn add_result(&self, video_id: String) {
@@ -139,9 +188,11 @@ impl Remote {
             m.results
                 .iter()
                 .find(|r| r.video_id == video_id)
-                .map(|r| (r.clone(), query))
+                .map(|r| (r.clone(), query, m.playlist.is_some()))
         };
-        let Some((result, query)) = found else { return };
+        let Some((result, query, from_playlist)) = found else {
+            return;
+        };
         if !self.0.require_name() {
             return;
         }
@@ -156,6 +207,8 @@ impl Remote {
             "artist": result.artist,
             "duration_secs": result.duration_secs,
             "query": query,
+            // Playlist entries are picked videos, like a pasted link.
+            "exact": from_playlist,
         });
         let app = self.0.clone();
         spawn_local(async move {
@@ -166,6 +219,9 @@ impl Remote {
             if added {
                 app.update(|m| {
                     m.added.insert(video_id);
+                    if from_playlist {
+                        m.key = 0;
+                    }
                 });
             }
         });
@@ -419,6 +475,7 @@ impl App {
             m.searching = false;
             match answer {
                 Ok(found) => {
+                    m.playlist = None;
                     m.results = found.results;
                     match m.results.len() {
                         0 => m.set_status("ไม่พบผลการค้นหา ลองคำอื่นดูนะ", Tone::Error),
@@ -429,11 +486,100 @@ impl App {
                     }
                 }
                 Err(message) => {
+                    m.playlist = None;
                     m.results.clear();
                     m.set_status(message, Tone::Error);
                 }
             }
         });
+    }
+
+    async fn load_playlist(self: Rc<Self>, url: String) {
+        self.update(|m| {
+            m.searching = true;
+            m.playlist = None;
+            m.results.clear();
+            m.set_status("กำลังโหลด playlist...", Tone::Info);
+        });
+        let answer = browser::post::<Playlist>("/playlist", &json!({ "url": url })).await;
+        self.update(|m| {
+            m.searching = false;
+            match answer {
+                Ok(found) => {
+                    m.added.clear();
+                    m.search_status = None;
+                    m.playlist = Some(PlaylistInfo {
+                        title: found.title,
+                        truncated: found.truncated,
+                    });
+                    m.results = found.songs;
+                }
+                Err(message) => m.set_status(message, Tone::Error),
+            }
+        });
+    }
+
+    async fn add_songs(self: Rc<Self>, songs: Vec<SearchResult>) {
+        let total = songs.len();
+        let (mode, key) = {
+            let m = self.model.borrow();
+            (m.mode.clone(), m.key)
+        };
+        self.update(|m| m.adding = true);
+        let (mut added, mut skipped) = (0, 0);
+        let mut full = None;
+        for (index, song) in songs.into_iter().enumerate() {
+            self.update(|m| {
+                m.set_status(
+                    format!("กำลังเพิ่ม {}/{total}... อย่าเพิ่งปิดหน้านี้", index + 1),
+                    Tone::Info,
+                )
+            });
+            let body = json!({
+                "client_id": self.client_id,
+                "name": self.model.borrow().name,
+                "mode": mode,
+                "key": key,
+                "video_id": song.video_id,
+                "title": song.title,
+                "artist": song.artist,
+                "duration_secs": song.duration_secs,
+                "exact": true,
+            });
+            match browser::post::<Value>("/queue", &body).await {
+                Ok(_) => {
+                    added += 1;
+                    self.update(|m| {
+                        m.added.insert(song.video_id);
+                    });
+                }
+                Err(message) if message.contains("เพิ่มเพลงครบ") => {
+                    full = Some(message);
+                    break;
+                }
+                Err(message) => {
+                    skipped += 1;
+                    if message.contains("อยู่ในคิวแล้ว") {
+                        self.update(|m| {
+                            m.added.insert(song.video_id);
+                        });
+                    }
+                }
+            }
+        }
+        let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
+        if skipped > 0 {
+            summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำ ยาวเกิน หรือเพิ่มไม่ได้)"));
+        }
+        if let Some(message) = full {
+            summary.push_str(&format!(" · {message}"));
+        }
+        self.update(|m| {
+            m.adding = false;
+            m.key = 0;
+            m.set_status(summary, if added > 0 { Tone::Ok } else { Tone::Error });
+        });
+        self.refresh().await;
     }
 
     async fn add_url(self: Rc<Self>, url: String) {
@@ -443,6 +589,7 @@ impl App {
                 const DONE: &str = "เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...";
                 self.update(|m| {
                     m.query.clear();
+                    m.playlist = None;
                     m.results.clear();
                     m.set_status(DONE, Tone::Ok);
                 });

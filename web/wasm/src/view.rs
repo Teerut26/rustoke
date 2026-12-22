@@ -45,7 +45,19 @@ struct SearchView {
     quota_limit: Option<usize>,
     status: Option<String>,
     status_tone: &'static str,
+    /// Ask whether a pasted link means one song or its playlist.
+    link_choice: bool,
+    playlist: Option<PlaylistView>,
     results: Vec<ResultView>,
+}
+
+#[derive(Serialize)]
+struct PlaylistView {
+    title: String,
+    count: usize,
+    truncated: bool,
+    /// Songs "add all" would still try.
+    remaining: usize,
 }
 
 #[derive(Serialize)]
@@ -241,6 +253,8 @@ fn search(m: &Model) -> SearchView {
             "กำลังเพิ่ม..."
         } else if m.searching {
             "กำลังค้นหา..."
+        } else if is_url && link_kind(&m.query) == LinkKind::Playlist {
+            "ดูเพลงใน playlist"
         } else if is_url {
             "เพิ่มจากลิงก์"
         } else {
@@ -259,6 +273,20 @@ fn search(m: &Model) -> SearchView {
             Some(Tone::Error) => "error",
             _ => "info",
         },
+        link_choice: m.link_choice.is_some(),
+        playlist: m.playlist.as_ref().map(|list| PlaylistView {
+            title: list.title.clone(),
+            count: m.results.len(),
+            truncated: list.truncated,
+            remaining: if left == Some(0) {
+                0
+            } else {
+                m.results
+                    .iter()
+                    .filter(|r| !m.added.contains(&r.video_id))
+                    .count()
+            },
+        }),
         results: m
             .results
             .iter()

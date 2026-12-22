@@ -30,6 +30,8 @@ export interface Search {
   quota_limit: number | null
   status: string | null
   status_tone: 'info' | 'ok' | 'error'
+  link_choice: boolean
+  playlist: { title: string; count: number; truncated: boolean; remaining: number } | null
   results: Result[]
 }
 

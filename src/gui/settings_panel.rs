@@ -63,6 +63,35 @@ fn parallel_section(ui: &mut Ui, view: &View) {
     );
 }
 
+fn queue_limit_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("โควตาคิวของมือถือ", 14.0));
+    ui.add_space(4.0);
+    let current = view.shared.queue_limit();
+    ui.horizontal_wrapped(|ui| {
+        for limit in [0, 1, 2, 3, 5, 10] {
+            let label = match limit {
+                0 => "ไม่จำกัด".to_string(),
+                n => format!("{n} เพลง"),
+            };
+            if ui.selectable_label(current == limit, label).clicked()
+                && current != limit
+                && let Err(error) = view.shared.set_queue_limit(limit)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    ui.add_space(4.0);
+    wrapped(
+        ui,
+        text(
+            "จำนวนเพลงที่แต่ละคนรอในคิวได้ · เครื่องหลักเพิ่มได้ไม่จำกัดเสมอ · เพลงที่อยู่ในคิวแล้วไม่ถูกลบ",
+            12.0,
+            DIM,
+        ),
+    );
+}
+
 fn video_section(ui: &mut Ui, view: &View) {
     ui.label(heading("ความละเอียดวิดีโอ", 14.0));
     ui.add_space(4.0);
@@ -112,6 +141,8 @@ impl SettingsPanel {
                 self.model_section(ui, view);
                 divider(ui, 16.0);
                 parallel_section(ui, view);
+                divider(ui, 16.0);
+                queue_limit_section(ui, view);
                 divider(ui, 16.0);
                 video_section(ui, view);
                 divider(ui, 16.0);

@@ -15,6 +15,7 @@ mod youtube;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -101,6 +102,7 @@ pub struct Shared {
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
     download_sem: Semaphore,
     demucs_limit: Limiter,
+    queue_limit: AtomicUsize,
     pub shutdown: CancellationToken,
     cmd_tx: mpsc::UnboundedSender<Cmd>,
     pub local_url: String,
@@ -128,8 +130,10 @@ impl Shared {
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         let demucs_model = config.demucs_model.clone();
+        let queue_limit = AtomicUsize::new(config.queue_limit);
         Arc::new(Self {
             config,
+            queue_limit,
             demucs_model: Mutex::new(demucs_model),
             inner: Mutex::new(Inner::default()),
             history: Mutex::new(History::load(
@@ -208,6 +212,18 @@ impl Shared {
     pub fn set_parallel_separations(&self, count: usize) -> Result<(), String> {
         let saved = config::save_parallel_separations(count)?;
         self.demucs_limit.set_limit(saved);
+        Ok(())
+    }
+
+    /// Songs one phone may have waiting; 0 is unlimited.
+    pub fn queue_limit(&self) -> usize {
+        self.queue_limit.load(Ordering::Relaxed)
+    }
+
+    /// Persist and apply the per-phone limit. Songs already queued stay.
+    pub fn set_queue_limit(&self, limit: usize) -> Result<(), String> {
+        config::save_queue_limit(limit)?;
+        self.queue_limit.store(limit, Ordering::Relaxed);
         Ok(())
     }
 

@@ -5,12 +5,14 @@
 mod download;
 mod streams;
 
+use std::collections::HashSet;
+
 use innertube_rs::models::video::{GetVideoInfoOptions, PlayerResponse};
 use innertube_rs::{Innertube, InnertubeError, SearchResultItem};
 use reqwest::Url;
 
 use crate::config::MAX_SONG_DURATION_SECS;
-use crate::model::SearchResult;
+use crate::model::{Playlist, SearchResult};
 
 pub use download::{DownloadStage, download_audio, is_download_blocked_error};
 pub use streams::{VideoStreams, resolve_video_streams_skipping};
@@ -136,6 +138,114 @@ pub fn video_id_from_url(raw: &str) -> Option<String> {
         }
     };
     candidate.filter(|id| id.len() == 11 && is_valid_video_id(id))
+}
+
+/// The `list` id of a YouTube link that points into a playlist.
+pub fn playlist_id_from_url(raw: &str) -> Option<String> {
+    let url = parse_youtube_url(raw)?;
+    let id = url.query_pairs().find(|(k, _)| k == "list")?.1.into_owned();
+    let plausible = (2..=128).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    plausible.then_some(id)
+}
+
+/// Most songs listed from one playlist.
+pub const MAX_PLAYLIST_SONGS: usize = 200;
+
+const NO_SONGS: &str = "ไม่พบเพลงใน playlist นี้ (อาจเป็นส่วนตัวหรือถูกลบแล้ว)";
+
+/// A Mix (`RD…`) is generated around a video and has no playlist page; its songs
+/// come from the watch page, without durations.
+async fn mix(client: &Innertube, playlist_id: &str, seed: &str) -> Result<Playlist, String> {
+    let next = client
+        .get_playlist_watch_next(seed, playlist_id, None)
+        .await
+        .map_err(map_innertube_error)?;
+    let mut seen = HashSet::new();
+    let songs: Vec<SearchResult> = next
+        .playlist_items
+        .into_iter()
+        .filter(|v| is_valid_video_id(&v.video_id) && seen.insert(v.video_id.clone()))
+        .take(MAX_PLAYLIST_SONGS)
+        .map(|v| SearchResult {
+            title: text_or(&v.title, UNKNOWN_TITLE),
+            artist: text_or(&v.author, UNKNOWN_ARTIST),
+            duration_secs: None,
+            video_id: v.video_id,
+        })
+        .collect();
+    if songs.is_empty() {
+        return Err(NO_SONGS.to_string());
+    }
+    Ok(Playlist {
+        title: "YouTube Mix".to_string(),
+        songs,
+        truncated: false,
+    })
+}
+
+/// List a playlist's playable songs, following pages up to [`MAX_PLAYLIST_SONGS`].
+/// `seed` is the video the link was opened on, needed for Mixes.
+pub async fn playlist(
+    client: &Innertube,
+    playlist_id: &str,
+    seed: Option<&str>,
+) -> Result<Playlist, String> {
+    if let Some(rest) = playlist_id.strip_prefix("RD")
+        && let Some(seed) = seed.or_else(|| (rest.len() == 11).then_some(rest))
+    {
+        return mix(client, playlist_id, seed).await;
+    }
+    let view = client
+        .get_playlist(playlist_id)
+        .await
+        .map_err(map_innertube_error)?;
+    let mut found = Playlist {
+        title: text_or(&view.title, "Playlist"),
+        songs: Vec::new(),
+        truncated: false,
+    };
+    let mut seen = HashSet::new();
+    let mut videos = view.videos;
+    let mut next = view.continuation_token;
+    loop {
+        for video in videos {
+            if !video.is_playable || !is_valid_video_id(&video.id) || !seen.insert(video.id.clone())
+            {
+                continue;
+            }
+            if found.songs.len() == MAX_PLAYLIST_SONGS {
+                found.truncated = true;
+                return Ok(found);
+            }
+            found.songs.push(SearchResult {
+                title: text_or(&video.title, UNKNOWN_TITLE),
+                artist: text_or(&video.author, UNKNOWN_ARTIST),
+                duration_secs: video
+                    .duration_ms
+                    .map(|ms| ms as f64 / 1000.0)
+                    .or_else(|| parse_duration_text(video.duration.as_deref())),
+                video_id: video.id,
+            });
+        }
+        let Some(token) = next.take() else { break };
+        // A failed later page still leaves a usable list.
+        let Ok(page) = client.get_playlist_continuation(&token).await else {
+            found.truncated = true;
+            break;
+        };
+        if page.videos.is_empty() {
+            break;
+        }
+        videos = page.videos;
+        next = page.continuation_token;
+    }
+    if found.songs.is_empty() {
+        return Err(NO_SONGS.to_string());
+    }
+    Ok(found)
 }
 
 /// Parse YouTube duration text such as `3:34` or `1:02:03` into seconds.
@@ -295,6 +405,40 @@ mod tests {
             None
         );
         assert_eq!(video_id_from_url("not a url"), None);
+    }
+
+    #[test]
+    fn extracts_playlist_ids_from_urls() {
+        let id = |url| playlist_id_from_url(url);
+        assert_eq!(
+            id("https://www.youtube.com/playlist?list=PL123_-ab").as_deref(),
+            Some("PL123_-ab")
+        );
+        assert_eq!(
+            id("https://youtu.be/jNQXAC9IVRw?list=RDabc").as_deref(),
+            Some("RDabc")
+        );
+        assert_eq!(id("https://www.youtube.com/watch?v=jNQXAC9IVRw"), None);
+        assert_eq!(id("https://www.youtube.com/playlist?list=a%20b"), None);
+        assert_eq!(id("https://vimeo.com/playlist?list=PL123"), None);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs network"]
+    async fn live_playlist_lists_songs() {
+        let client = Innertube::new().await.unwrap();
+        for id in ["PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", "RDdQw4w9WgXcQ"] {
+            match playlist(&client, id, None).await {
+                Ok(found) => println!(
+                    "{id}: {} — {} songs, truncated={}, first={:?}",
+                    found.title,
+                    found.songs.len(),
+                    found.truncated,
+                    found.songs.first()
+                ),
+                Err(e) => println!("{id}: ERROR {e}"),
+            }
+        }
     }
 
     #[test]

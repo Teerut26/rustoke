@@ -7,7 +7,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{PlayMode, SearchResult};
+use crate::model::{PlayMode, Playlist, SearchResult};
 use crate::state::{Control, Shared, StateDto};
 
 /// Serve the web remote until shutdown.
@@ -26,6 +26,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/", get(index))
         .route("/api/state", get(api_state))
         .route("/api/search", post(api_search))
+        .route("/api/playlist", post(api_playlist))
         .route("/api/queue", post(api_queue))
         .route("/api/remove", post(api_remove))
         .route("/api/control", post(api_control))
@@ -129,6 +130,22 @@ async fn api_search(
             Err((status, Json(ErrResp { error: msg })))
         }
     }
+}
+
+#[derive(Deserialize)]
+struct PlaylistReq {
+    url: String,
+}
+
+async fn api_playlist(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<PlaylistReq>,
+) -> Result<Json<Playlist>, ApiError> {
+    shared
+        .resolve_playlist(&req.url)
+        .await
+        .map(Json)
+        .map_err(bad_request)
 }
 
 async fn api_queue(

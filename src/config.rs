@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::video::VideoQuality;
 
 pub const DEFAULT_PORT: u16 = 8787;
-pub const DEFAULT_QUEUE_LIMIT: usize = 3;
+/// Songs one phone may have waiting; 0 is unlimited.
+pub const DEFAULT_QUEUE_LIMIT: usize = 0;
 pub const DEFAULT_SEARCH_LIMIT: usize = 8;
 /// Program names looked up on PATH when nothing else is configured.
 pub const FFMPEG_DEFAULT: &str = "ffmpeg";
@@ -100,6 +101,7 @@ struct SavedSettings {
     #[serde(default)]
     reactions_off: bool,
     parallel_separations: Option<usize>,
+    queue_limit: Option<usize>,
     /// Picture height.
     video_quality: Option<u32>,
 }
@@ -206,6 +208,16 @@ pub fn save_parallel_separations(count: usize) -> Result<usize, String> {
     Ok(count)
 }
 
+/// Per-phone queue limit chosen in the desktop GUI (0 is unlimited).
+fn load_queue_limit_from(path: &Path) -> Option<usize> {
+    read_settings(path)?.queue_limit
+}
+
+pub fn save_queue_limit(limit: usize) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "queue_limit", limit.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าโควตาคิวไม่สำเร็จ: {e}"))
+}
+
 /// Video size, as chosen in the desktop GUI.
 pub fn load_saved_video_quality() -> VideoQuality {
     load_video_quality_from(&saved_settings_path())
@@ -268,6 +280,9 @@ impl Config {
         if let Some(model) = load_saved_demucs_model() {
             cfg.demucs_model = model;
         }
+        if let Some(limit) = load_queue_limit_from(&saved_settings_path()) {
+            cfg.queue_limit = limit;
+        }
         cfg.apply_env();
 
         let mut iter = args.into_iter().skip(1);
@@ -303,9 +318,7 @@ impl Config {
         if let Some(port) = env_value("RUSTOKE_PORT").and_then(|v| v.trim().parse().ok()) {
             self.port = port;
         }
-        if let Some(limit) = env_value("RUSTOKE_QUEUE_LIMIT").and_then(|v| v.trim().parse().ok())
-            && limit > 0
-        {
+        if let Some(limit) = env_value("RUSTOKE_QUEUE_LIMIT").and_then(|v| v.trim().parse().ok()) {
             self.queue_limit = limit;
         }
         for (name, field) in [
@@ -343,7 +356,7 @@ mod tests {
     fn defaults_are_sane() {
         let c = Config::default();
         assert_eq!(c.port, DEFAULT_PORT);
-        assert_eq!(c.queue_limit, 3);
+        assert_eq!(c.queue_limit, 0);
         assert_eq!(c.demucs_model, DEFAULT_SEPARATION_MODEL);
         assert_eq!(c.demucs_model, SPLEETER_2STEMS_MODEL);
     }
@@ -422,6 +435,20 @@ mod tests {
         assert_eq!(load_demucs_model_from(&path).as_deref(), Some("htdemucs"));
         write_setting(&path, "use_lan_link", false.into()).unwrap();
         assert!(!load_use_lan_link_from(&path));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_queue_limit_roundtrip() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_queue_limit_from(&path), None);
+        write_setting(&path, "queue_limit", 5.into()).unwrap();
+        assert_eq!(load_queue_limit_from(&path), Some(5));
+        write_setting(&path, "queue_limit", 0.into()).unwrap();
+        assert_eq!(load_queue_limit_from(&path), Some(0));
         let _ = std::fs::remove_file(&path);
     }
 

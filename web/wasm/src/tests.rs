@@ -82,3 +82,22 @@ fn missing_tools_are_reported() {
     assert!(warning.contains("Sherpa-ONNX"));
     assert!(!warning.contains("Demucs") && !warning.contains("cloudflared"));
 }
+
+#[test]
+fn playlist_links_are_recognised() {
+    use crate::text::{LinkKind, link_kind};
+    let kind = link_kind;
+    assert_eq!(kind("https://youtu.be/jNQXAC9IVRw"), LinkKind::Song);
+    assert_eq!(
+        kind("https://www.youtube.com/playlist?list=PL123"),
+        LinkKind::Playlist
+    );
+    assert_eq!(
+        kind("https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL123"),
+        LinkKind::SongInPlaylist
+    );
+    assert_eq!(
+        kind("https://youtu.be/jNQXAC9IVRw?list=RDabc"),
+        LinkKind::SongInPlaylist
+    );
+}

@@ -38,6 +38,36 @@ pub fn looks_like_url(value: &str) -> bool {
     rest.starts_with("youtube.com/") || rest.starts_with("youtu.be/")
 }
 
+/// What a pasted link points at.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LinkKind {
+    Song,
+    Playlist,
+    /// A song opened inside a playlist: the user picks which was meant.
+    SongInPlaylist,
+}
+
+pub fn link_kind(url: &str) -> LinkKind {
+    let url = url.trim();
+    let url = url.split('#').next().unwrap_or_default();
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let has = |name: &str| {
+        query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .any(|(key, value)| key == name && !value.is_empty())
+    };
+    let lower = path.to_ascii_lowercase();
+    let video_in_path = ["youtu.be/", "/shorts/", "/live/", "/embed/"]
+        .iter()
+        .any(|part| lower.contains(part));
+    match (has("list"), has("v") || video_in_path) {
+        (false, _) => LinkKind::Song,
+        (true, false) => LinkKind::Playlist,
+        (true, true) => LinkKind::SongInPlaylist,
+    }
+}
+
 fn mode_label(mode: &str) -> &str {
     match mode {
         "karaoke" => "คาราโอเกะ",

@@ -11,6 +11,12 @@ pub enum Tone {
     Error,
 }
 
+/// Set while `results` are the songs of a playlist.
+pub struct PlaylistInfo {
+    pub title: String,
+    pub truncated: bool,
+}
+
 pub struct Model {
     pub name: String,
     pub data: Option<State>,
@@ -20,6 +26,9 @@ pub struct Model {
     pub last_query: String,
     pub results: Vec<SearchResult>,
     pub added: HashSet<String>,
+    pub playlist: Option<PlaylistInfo>,
+    /// A link that is both a song and a playlist, waiting for the user's choice.
+    pub link_choice: Option<String>,
     pub searching: bool,
     pub adding: bool,
     pub removing: HashSet<String>,
@@ -44,6 +53,8 @@ impl Default for Model {
             last_query: String::new(),
             results: Vec::new(),
             added: HashSet::new(),
+            playlist: None,
+            link_choice: None,
             searching: false,
             adding: false,
             removing: HashSet::new(),
@@ -59,9 +70,10 @@ impl Default for Model {
 }
 
 impl Model {
-    /// How many more songs may be added; unknown before the first answer.
+    /// How many more songs may be added; `None` before the first answer and
+    /// when there is no limit.
     pub fn pending_left(&self) -> Option<usize> {
-        let me = &self.data.as_ref()?.me;
+        let me = &self.data.as_ref().filter(|d| d.me.limit > 0)?.me;
         Some(me.limit.saturating_sub(me.pending_count))
     }
 

@@ -9,15 +9,16 @@ use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use super::widgets::*;
-use crate::model::{MAX_KEY, PlayMode, SearchResult};
+use crate::model::{MAX_KEY, PlayMode, Playlist, SearchResult};
 use crate::state::{DESKTOP_OWNER_NAME, Shared};
 use crate::util::truncate_chars;
-use crate::youtube::is_youtube_url;
+use crate::youtube::{is_youtube_url, playlist_id_from_url, video_id_from_url};
 
 const RESULTS_HEIGHT: f32 = 340.0;
 
 enum Msg {
     Search(Result<Vec<SearchResult>, String>),
+    Playlist(Result<Playlist, String>),
     Added {
         video_id: String,
         mode: PlayMode,
@@ -32,6 +33,11 @@ enum Msg {
 enum Action {
     Submit,
     Add(SearchResult),
+    AddAll,
+    /// Answer to "one song or the whole playlist?".
+    ChooseLink {
+        whole_playlist: bool,
+    },
 }
 
 pub struct AddDialog {
@@ -46,6 +52,10 @@ pub struct AddDialog {
     results: Vec<SearchResult>,
     /// Video ids already added from the results list.
     added: HashSet<String>,
+    /// Title and "has more" flag while `results` are a playlist's songs.
+    playlist: Option<(String, bool)>,
+    /// A link that is both a song and a playlist, waiting for a choice.
+    link_choice: Option<String>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -63,6 +73,8 @@ impl AddDialog {
             status: None,
             results: Vec::new(),
             added: HashSet::new(),
+            playlist: None,
+            link_choice: None,
             tx,
             rx,
         }
@@ -104,6 +116,7 @@ impl AddDialog {
             match msg {
                 Msg::Search(Ok(results)) => {
                     let count = results.len();
+                    self.playlist = None;
                     self.results = results;
                     self.set_status(
                         format!("พบ {count} เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”"),
@@ -111,6 +124,22 @@ impl AddDialog {
                     );
                 }
                 Msg::Search(Err(err)) => self.set_status(err, StatusKind::Error),
+                Msg::Playlist(Ok(found)) => {
+                    let count = found.songs.len();
+                    let note = if found.truncated {
+                        " (แสดงได้บางส่วน)"
+                    } else {
+                        ""
+                    };
+                    self.added.clear();
+                    self.results = found.songs;
+                    self.playlist = Some((found.title, found.truncated));
+                    self.set_status(
+                        format!("พบ {count} เพลงใน playlist{note}"),
+                        StatusKind::Info,
+                    );
+                }
+                Msg::Playlist(Err(err)) => self.set_status(err, StatusKind::Error),
                 Msg::Added {
                     video_id,
                     mode,
@@ -140,6 +169,7 @@ impl AddDialog {
                     result: Ok(()),
                 } => {
                     self.query.clear();
+                    self.playlist = None;
                     self.results.clear();
                     self.key = 0;
                     let message = if mode.is_video() {
@@ -162,19 +192,22 @@ impl AddDialog {
             self.set_status("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube ก่อนนะ", StatusKind::Error);
             return;
         }
-        let mode = self.mode;
-        let key = self.key;
+        self.link_choice = None;
         let hub = shared.clone();
         if is_youtube_url(&query) {
-            self.set_status("กำลังตรวจสอบลิงก์ YouTube...", StatusKind::Info);
-            self.spawn(ctx, shared, async move {
-                let result = match hub.resolve_link(&query).await {
-                    Ok(meta) => hub.enqueue_desktop(meta, mode, key).map(drop),
-                    Err(err) => Err(err),
-                };
-                Msg::LinkAdded { mode, result }
-            });
+            match (
+                playlist_id_from_url(&query).is_some(),
+                video_id_from_url(&query).is_some(),
+            ) {
+                (true, true) => {
+                    self.status = None;
+                    self.link_choice = Some(query);
+                }
+                (true, false) => self.load_playlist(ctx, shared, query),
+                (false, _) => self.add_link(ctx, shared, query),
+            }
         } else {
+            self.playlist = None;
             self.results.clear();
             self.set_status("กำลังค้นหา YouTube...", StatusKind::Info);
             self.spawn(
@@ -185,11 +218,68 @@ impl AddDialog {
         }
     }
 
+    fn add_link(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, url: String) {
+        let mode = self.mode;
+        let key = self.key;
+        let hub = shared.clone();
+        self.set_status("กำลังตรวจสอบลิงก์ YouTube...", StatusKind::Info);
+        self.spawn(ctx, shared, async move {
+            let result = match hub.resolve_link(&url).await {
+                Ok(meta) => hub.enqueue_desktop(meta, mode, key).map(drop),
+                Err(err) => Err(err),
+            };
+            Msg::LinkAdded { mode, result }
+        });
+    }
+
+    fn load_playlist(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, url: String) {
+        let hub = shared.clone();
+        self.playlist = None;
+        self.results.clear();
+        self.set_status("กำลังโหลด playlist...", StatusKind::Info);
+        self.spawn(ctx, shared, async move {
+            Msg::Playlist(hub.resolve_playlist(&url).await)
+        });
+    }
+
+    /// Queue every listed playlist song, in order.
+    fn add_all(&mut self, shared: &Arc<Shared>) {
+        let (mut added, mut skipped) = (0, 0);
+        for song in &self.results {
+            if self.added.contains(&song.video_id) {
+                continue;
+            }
+            match shared.enqueue_desktop(song.clone(), self.mode, self.key) {
+                Ok(_) => added += 1,
+                Err(err) => {
+                    skipped += 1;
+                    if !err.contains("อยู่ในคิวแล้ว") {
+                        continue;
+                    }
+                }
+            }
+            self.added.insert(song.video_id.clone());
+        }
+        self.key = 0;
+        let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
+        if skipped > 0 {
+            summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำหรือยาวเกิน)"));
+        }
+        let kind = if added > 0 {
+            StatusKind::Ok
+        } else {
+            StatusKind::Error
+        };
+        self.set_status(summary, kind);
+    }
+
     fn add_result(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, song: SearchResult) {
         let mode = self.mode;
         let key = self.key;
         let title = truncate_chars(&song.title, 48);
-        let message = if mode.is_video() {
+        // Playlist entries are picked videos, like a pasted link.
+        let find_karaoke = mode.is_video() && self.playlist.is_none();
+        let message = if find_karaoke {
             format!("กำลังค้นหาวิดีโอคาราโอเกะของ “{title}”...")
         } else {
             format!("กำลังเพิ่ม “{title}” เข้าคิว...")
@@ -198,7 +288,7 @@ impl AddDialog {
         let hub = shared.clone();
         self.spawn(ctx, shared, async move {
             let video_id = song.video_id.clone();
-            let meta = if mode.is_video() {
+            let meta = if find_karaoke {
                 hub.resolve_karaoke_meta(&song).await
             } else {
                 Ok(song)
@@ -232,6 +322,16 @@ impl AddDialog {
         match action {
             Some(Action::Submit) => self.submit(ctx, shared),
             Some(Action::Add(song)) => self.add_result(ctx, shared, song),
+            Some(Action::AddAll) => self.add_all(shared),
+            Some(Action::ChooseLink { whole_playlist }) => {
+                if let Some(url) = self.link_choice.take() {
+                    if whole_playlist {
+                        self.load_playlist(ctx, shared, url);
+                    } else {
+                        self.add_link(ctx, shared, url);
+                    }
+                }
+            }
             None => {}
         }
     }
@@ -244,9 +344,12 @@ impl AddDialog {
             MUTED,
         ));
         ui.add_space(10.0);
+        let playlist_only =
+            playlist_id_from_url(&self.query).is_some() && video_id_from_url(&self.query).is_none();
         let label = match (self.busy, is_youtube_url(&self.query)) {
-            (true, true) => "กำลังเพิ่ม...",
+            (true, true) => "กำลังโหลด...",
             (true, false) => "กำลังค้นหา...",
+            (false, true) if playlist_only => "ดู playlist",
             (false, true) => "เพิ่มจากลิงก์",
             (false, false) => "ค้นหา",
         };
@@ -254,6 +357,9 @@ impl AddDialog {
         let (input, submitted) = search_row(ui, &mut self.query, hint, label, !self.busy);
         if std::mem::take(&mut self.focus_input) {
             input.request_focus();
+        }
+        if input.changed() {
+            self.link_choice = None;
         }
         if submitted {
             action = Some(Action::Submit);
@@ -265,8 +371,40 @@ impl AddDialog {
         if let Some(status) = &self.status {
             status.show(ui);
         }
+        if self.link_choice.is_some() {
+            ui.label(text("ลิงก์นี้เป็นเพลงที่อยู่ใน playlist จะเพิ่มแบบไหน?", 12.5, TEXT));
+            ui.horizontal(|ui| {
+                if ui.add(soft_btn("เพิ่มเฉพาะเพลงนี้", [150.0, 32.0])).clicked()
+                {
+                    action = Some(Action::ChooseLink {
+                        whole_playlist: false,
+                    });
+                }
+                if ui.add(soft_btn("ดูทั้ง playlist", [150.0, 32.0])).clicked() {
+                    action = Some(Action::ChooseLink {
+                        whole_playlist: true,
+                    });
+                }
+            });
+        }
 
         divider(ui, 10.0);
+        if let Some((title, truncated_list)) = &self.playlist {
+            ui.horizontal(|ui| {
+                let remaining = self
+                    .results
+                    .iter()
+                    .any(|song| !self.added.contains(&song.video_id));
+                let button = soft_btn("+ เพิ่มทั้งหมด", [130.0, 32.0]);
+                if ui.add_enabled(remaining && !self.busy, button).clicked() {
+                    action = Some(Action::AddAll);
+                }
+                let more = if *truncated_list { "+" } else { "" };
+                let summary = format!("{title} · {}{more} เพลง", self.results.len());
+                truncated(ui, text(summary, 13.0, TEXT));
+            });
+            ui.add_space(6.0);
+        }
         let placeholder = match (self.results.is_empty(), self.busy) {
             (true, true) => Some("กำลังค้นหาเพลง..."),
             (true, false) => Some("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube แล้วกดค้นหา"),

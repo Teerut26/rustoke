@@ -343,6 +343,15 @@ pub struct SearchResult {
     pub duration_secs: Option<f64>,
 }
 
+/// Songs listed from a YouTube playlist.
+#[derive(Clone, Debug, Serialize)]
+pub struct Playlist {
+    pub title: String,
+    pub songs: Vec<SearchResult>,
+    /// The playlist holds more songs than were listed.
+    pub truncated: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
