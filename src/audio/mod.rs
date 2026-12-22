@@ -12,6 +12,8 @@ mod snapshot;
 
 pub use decode::parse_pcm_f32le_stereo;
 pub use engine::EngineHandle;
+#[cfg(test)]
+pub(crate) use output::init_null_audio;
 pub use output::{AudioHost, init_audio};
 pub use snapshot::EngineSnapshot;
 

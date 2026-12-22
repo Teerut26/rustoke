@@ -66,7 +66,7 @@ pub fn init_audio() -> (EngineHandle, AudioHost) {
     })
 }
 
-fn init_null_audio(reason: Option<String>) -> (EngineHandle, AudioHost) {
+pub(crate) fn init_null_audio(reason: Option<String>) -> (EngineHandle, AudioHost) {
     let engine = EngineHandle::new(NULL_AUDIO_RATE, true);
     let rx = engine.new_output_receiver();
     let snap = engine.snap.clone();
