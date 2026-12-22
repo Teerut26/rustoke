@@ -9,6 +9,7 @@ use egui_phosphor::regular as icons;
 use super::View;
 use super::theme::*;
 use super::widgets::*;
+use crate::model::MAX_KEY;
 
 const ROW_HEIGHT: f32 = 32.0;
 const ROW_GAP: f32 = 8.0;
@@ -19,7 +20,6 @@ const SOUND_BTN: [f32; 2] = [116.0, 28.0];
 const SKIP_BTN: f32 = 38.0;
 const PLAY_BTN: f32 = 44.0;
 
-const PITCH_RANGE: i32 = 6;
 const SPEED_STEP: f32 = 0.05;
 
 pub fn show(ui: &mut Ui, view: &View) {
@@ -142,8 +142,7 @@ fn cuts_vocals(view: &View) -> bool {
 fn tempo_controls(ui: &mut Ui, view: &View, enabled: bool) {
     let player = &view.shared.engine;
     let pitch = view.engine.pitch_semitones.round() as i32;
-    let set_pitch =
-        |semitones: i32| player.set_pitch(semitones.clamp(-PITCH_RANGE, PITCH_RANGE) as f32);
+    let set_pitch = |semitones: i32| player.set_pitch(semitones.clamp(-MAX_KEY, MAX_KEY) as f32);
     match stepper(ui, enabled, "คีย์", format!("{pitch:+}"), pitch != 0) {
         Some(Step::Down) => set_pitch(pitch - 1),
         Some(Step::Up) => set_pitch(pitch + 1),

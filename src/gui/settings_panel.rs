@@ -27,6 +27,15 @@ const MODEL_PRESETS: &[(&str, &str)] = &[
     ),
 ];
 
+fn cheers_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("อีโมจิเชียร์", 14.0));
+    let mut on = view.shared.reactions_enabled();
+    let label = text("ให้มือถือส่งอีโมจิขึ้นจอได้", 12.5, TEXT);
+    if ui.checkbox(&mut on, label).changed() {
+        view.shared.set_reactions_enabled(on);
+    }
+}
+
 pub struct SettingsPanel {
     model_input: String,
     model_error: Option<String>,
@@ -48,6 +57,8 @@ impl SettingsPanel {
             .max_height(height)
             .show(ui, |ui| {
                 self.model_section(ui, view);
+                divider(ui, 16.0);
+                cheers_section(ui, view);
                 divider(ui, 16.0);
                 youtube_section(ui, view);
             });

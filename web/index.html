@@ -142,6 +142,19 @@
   .badge.live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
   .badge.warn { background: var(--card-2); color: var(--muted); }
   @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+  /* Owner remote, key, cheers, history */
+  .remote { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border); display: flex; flex-direction: column; gap: 10px; }
+  .remote-row { display: flex; gap: 8px; }
+  .remote-row .btn { flex: 1; padding: 0 8px; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper-label { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; }
+  .stepper-value { min-width: 62px; text-align: center; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .stepper .btn { min-width: 48px; min-height: 40px; padding: 0 10px; }
+  .key-row { margin-top: 10px; }
+  .cheer-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; }
+  .cheer-row .btn { font-size: 22px; padding: 0; }
+  .move-btn { width: 34px; margin-right: 0; font-size: 12px; }
+  .move-btn:hover { color: var(--accent); }
   /* Queue */
   .queue-list { display: flex; flex-direction: column; }
   .empty-note { color: var(--muted); font-size: 14px; padding: 4px 0; }
@@ -285,6 +298,7 @@
         <label class="mode-opt"><input type="radio" name="playMode" value="video_karaoke"><span>วิดีโอ + ตัดเสียงร้อง</span></label>
       </div>
       <div id="modeHint" class="hint mode-hint">โหมดคาราโอเกะ: ตัดเสียงร้อง + แสดงเนื้อเพลง</div>
+      <div id="keyRow" class="key-row"></div>
       <div id="hintLine" class="hint">เพิ่มได้อีก <b>–</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน</div>
       <div id="searchStatus" class="status-line hidden"></div>
       <div id="results" class="results"></div>
@@ -293,12 +307,19 @@
     <section class="card now-card">
       <div class="card-title">กำลังเล่น</div>
       <div id="nowPlaying" class="now-empty">ยังไม่มีเพลงที่กำลังเล่น</div>
+      <div id="remote" class="remote hidden"></div>
+      <div id="cheerRow" class="cheer-row hidden"></div>
     </section>
 
     <section class="card queue-card">
       <div class="card-title">คิวถัดไป <span id="queueCount" class="pill">0</span></div>
       <div id="queueList" class="queue-list"></div>
       <div id="failedBox" class="failed-box"></div>
+    </section>
+
+    <section id="historyCard" class="card hidden">
+      <div class="card-title">ร้องแล้ว <span id="historyCount" class="pill"></span></div>
+      <div id="historyList" class="queue-list"></div>
     </section>
 
     <footer class="foot">Rustoke</footer>
@@ -362,6 +383,7 @@
     adding: false,
     toastTimer: null,
     mode: 'karaoke',
+    key: 0,
     lastQuery: ''
   };
 
@@ -391,6 +413,31 @@
     separating: ['กำลังแยกเสียงร้อง', 'status-working'],
     fetching: ['กำลังโหลดเนื้อเพลง', 'status-working']
   };
+
+  // kind -> emoji, as accepted by the server
+  var CHEERS = [['clap', '👏'], ['heart', '❤️'], ['fire', '🔥'], ['laugh', '😂'], ['party', '🎉']];
+
+  function signed(n) { return n > 0 ? '+' + n : String(n); }
+
+  function button(cls, label, onClick) {
+    var btn = el('button', cls, label);
+    btn.type = 'button';
+    btn.addEventListener('click', function () { onClick(btn); });
+    return btn;
+  }
+
+  // "label  [−] value [+]"
+  function stepper(label, value, minus, plus, onStep, disabled) {
+    var row = el('div', 'stepper');
+    row.appendChild(el('span', 'stepper-label', label));
+    var down = button('btn ghost', minus, function () { onStep(-1); });
+    var up = button('btn ghost', plus, function () { onStep(1); });
+    down.disabled = up.disabled = !!disabled;
+    row.append(down, el('span', 'stepper-value', value), up);
+    return row;
+  }
+
+  function keyText(key) { return key ? 'คีย์ ' + signed(key) : ''; }
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -533,6 +580,9 @@
     if (!d) return;
     renderIfChanged('quota', d.me, renderQuota);
     renderIfChanged('now', d.now_playing || null, renderNowPlaying);
+    renderIfChanged('remote', d.now_playing || null, renderRemote);
+    renderIfChanged('cheers', !!(d.now_playing && d.reactions_enabled), renderCheers);
+    renderIfChanged('history', d.history || [], renderHistory);
     renderIfChanged('queue', d.queue || [], renderQueue);
     renderIfChanged('failed', d.my_failed || [], renderFailed);
     renderIfChanged('server', d.server || {}, renderServer);
@@ -568,6 +618,98 @@
     box.replaceChildren(top, badge);
   }
 
+  // Buttons for the owner of the playing song.
+  function renderRemote(np) {
+    var box = $('remote');
+    toggle('remote', !!(np && np.is_mine));
+    if (!np || !np.is_mine) return;
+
+    function send(action, step) {
+      post('/control', { client_id: store.cid, song_id: np.id, action: action, step: step || 0 })
+        .then(refreshState)
+        .catch(function (e) { toast(e.message, 'error'); });
+    }
+    function act(action) { return function (step) { send(action, step); }; }
+
+    var row = el('div', 'remote-row');
+    var play = button('btn primary', np.paused ? '▶ เล่นต่อ' : '⏸ หยุด', function () {
+      send(np.paused ? 'play' : 'pause');
+    });
+    var restart = button('btn ghost', '↺ เริ่มใหม่', function () { send('restart'); });
+    var skip = button('btn ghost', '⏭ ข้าม', function () {
+      if (window.confirm('ข้ามเพลงนี้เลยไหม?')) send('skip');
+    });
+    play.disabled = restart.disabled = !np.ready;
+    row.append(play, restart, skip);
+
+    var off = !np.ready;
+    var rows = [row,
+      stepper('คีย์', signed(np.key), '−', '+', act('key'), off),
+      stepper('ความเร็ว', np.speed.toFixed(2) + 'x', '−', '+', act('speed'), off)
+    ];
+    if (np.cuts_vocals) {
+      rows.push(stepper('เสียงร้องนำ', np.vocal_percent + '%', '−', '+', act('vocal'), off));
+    }
+    if (np.synced_lyrics) {
+      var seconds = np.lyrics_offset_ms / 1000;
+      rows.push(stepper('จังหวะเนื้อเพลง', signed(seconds) + ' วิ', 'เร็วขึ้น', 'ช้าลง', act('lyrics'), off));
+    }
+    box.replaceChildren.apply(box, rows);
+  }
+
+  function renderCheers(visible) {
+    toggle('cheerRow', visible);
+  }
+
+  function sendCheer(kind) {
+    if (!requireName()) return;
+    post('/react', { client_id: store.cid, name: store.name, kind: kind })
+      .catch(function (e) { toast(e.message, 'error'); });
+  }
+
+  function renderKeyRow() {
+    $('keyRow').replaceChildren(stepper('คีย์ของเพลงที่จะเพิ่ม', signed(state.key), '−', '+', function (step) {
+      state.key = Math.max(-6, Math.min(6, state.key + step));
+      renderKeyRow();
+    }));
+  }
+
+  function renderHistory(list) {
+    toggle('historyCard', list.length > 0);
+    $('historyCount').textContent = list.length;
+    $('historyList').replaceChildren.apply($('historyList'), list.map(function (song) {
+      var row = el('div', 'queue-item');
+      var main = el('div', 'queue-main');
+      main.appendChild(el('div', 'queue-title', song.title));
+      main.appendChild(metaLine('queue-meta', [
+        song.artist || 'YouTube', song.owner_name, modeText(song), keyText(song.key)
+      ]));
+      row.appendChild(main);
+      row.appendChild(button('btn add-btn', 'ร้องอีก', function (btn) { singAgain(song, btn); }));
+      return row;
+    }));
+  }
+
+  function singAgain(song, btn) {
+    if (state.adding || !requireName()) return;
+    btn.disabled = true;
+    submitSong({
+      video_id: song.video_id,
+      title: song.title,
+      artist: song.artist,
+      duration_secs: song.duration_secs,
+      mode: song.mode,
+      key: song.key,
+      exact: true
+    }).catch(function () {}).then(function () { btn.disabled = false; });
+  }
+
+  function moveSong(item, up) {
+    post('/reorder', { client_id: store.cid, song_id: item.id, up: up })
+      .then(refreshState)
+      .catch(function (e) { toast(e.message, 'error'); });
+  }
+
   function renderQueue(queue) {
     $('queueCount').textContent = String(queue.length);
     if (!queue.length) {
@@ -584,7 +726,8 @@
     var main = el('div', 'queue-main');
     main.appendChild(el('div', 'queue-title', item.title));
     main.appendChild(metaLine('queue-meta', [
-      item.artist || 'YouTube', ownerText(item), modeText(item), item.duration_secs && fmtTime(item.duration_secs)
+      item.artist || 'YouTube', ownerText(item), modeText(item), item.duration_secs && fmtTime(item.duration_secs),
+      keyText(item.key), item.play_next ? 'เล่นถัดไป' : ''
     ]));
     var st = STATUS[item.status] || [item.status || 'รอคิว', 'status-queued'];
     var working = st[1] === 'status-working';
@@ -596,6 +739,16 @@
     if (working) status.appendChild(el('span', 'spinner'));
     main.appendChild(status);
     row.appendChild(main);
+    if (item.can_up || item.can_down) {
+      [[true, '▲', 'เลื่อนเพลงของฉันขึ้น', item.can_up], [false, '▼', 'เลื่อนเพลงของฉันลง', item.can_down]]
+        .forEach(function (move) {
+          var btn = button('icon-btn move-btn', move[1], function () { moveSong(item, move[0]); });
+          btn.title = move[2];
+          btn.setAttribute('aria-label', move[2]);
+          btn.disabled = !move[3];
+          row.appendChild(btn);
+        });
+    }
     if (item.is_mine) row.appendChild(removeButton(item, 'ลบเพลงนี้'));
     return row;
   }
@@ -781,11 +934,16 @@
 
   // Add a song to the queue in the selected mode; rejects with the reason.
   function submitSong(song) {
-    var mode = state.mode;
+    // A song sung again brings its own mode and key.
+    var body = Object.assign({ client_id: store.cid, name: store.name, mode: state.mode, key: state.key }, song);
     setAdding(true);
-    return post('/queue', Object.assign({ client_id: store.cid, name: store.name, mode: mode }, song))
+    return post('/queue', body)
       .then(function () {
-        toast(ADDED_MESSAGES[mode]);
+        toast(ADDED_MESSAGES[body.mode]);
+        if (!body.exact) {
+          state.key = 0;
+          renderKeyRow();
+        }
         return refreshState();
       })
       .catch(function (e) {
@@ -895,6 +1053,10 @@
   // ---------------- Boot ----------------
   updateUserChip();
   if (!store.name) openNameModal();
+  renderKeyRow();
+  CHEERS.forEach(function (cheer) {
+    $('cheerRow').appendChild(button('btn ghost', cheer[1], function () { sendCheer(cheer[0]); }));
+  });
   updateModeHint();
   updateSubmitLabel();
   refreshState();

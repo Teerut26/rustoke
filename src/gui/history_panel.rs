@@ -1,0 +1,100 @@
+//! Side panel: songs that were sung, to queue again.
+
+use eframe::egui::{self, Ui};
+use egui_phosphor::regular as icons;
+
+use super::View;
+use super::theme::*;
+use super::widgets::*;
+use crate::state::HistoryEntry;
+
+/// Newest entries listed.
+const SHOWN: usize = 100;
+
+#[derive(Default)]
+pub struct HistoryPanel {
+    status: Option<Status>,
+    /// Clearing was pressed once and waits for confirmation.
+    confirm_clear: bool,
+}
+
+impl HistoryPanel {
+    pub fn show(&mut self, ui: &mut Ui, view: &View) {
+        let entries = view.shared.history(SHOWN);
+        if entries.is_empty() {
+            ui.add_space(48.0);
+            ui.vertical_centered(|ui| {
+                ui.label(text(icons::CLOCK_COUNTER_CLOCKWISE, 32.0, DIM));
+                ui.label(heading("ยังไม่มีเพลงที่ร้อง", 15.0));
+            });
+            return;
+        }
+        ui.horizontal(|ui| {
+            let label = if self.confirm_clear {
+                "กดอีกครั้งเพื่อล้างทั้งหมด"
+            } else {
+                "ล้างประวัติ"
+            };
+            if ui.add(small_btn(label)).clicked() {
+                if self.confirm_clear {
+                    view.shared.clear_history();
+                    self.status = None;
+                }
+                self.confirm_clear = !self.confirm_clear;
+            }
+        });
+        if let Some(status) = &self.status {
+            status.show(ui);
+        }
+        ui.add_space(6.0);
+        egui::ScrollArea::vertical()
+            .id_salt("history_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                for entry in &entries {
+                    if row(ui, entry) {
+                        self.again(view, entry);
+                    }
+                }
+            });
+    }
+
+    fn again(&mut self, view: &View, entry: &HistoryEntry) {
+        self.confirm_clear = false;
+        let added = view
+            .shared
+            .enqueue_desktop(entry.meta(), entry.mode, entry.key);
+        self.status = Some(match added {
+            Ok(_) => Status::new("เพิ่มเข้าคิวแล้ว ✓", StatusKind::Ok),
+            Err(err) => Status::new(err, StatusKind::Error),
+        });
+    }
+}
+
+/// Returns true when "sing again" was clicked.
+fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
+    let mut clicked = false;
+    result_row(
+        ui,
+        40.0,
+        52.0,
+        |ui| {
+            truncated(ui, text(&entry.title, 13.5, TEXT)).on_hover_text(&entry.title);
+            let artist = artist_or_default(&entry.artist);
+            truncated(
+                ui,
+                text(format!("{artist} · {}", entry.owner_name), 12.0, MUTED),
+            );
+            let mut detail = entry.mode.short_label().to_string();
+            if entry.key != 0 {
+                detail.push_str(&format!(" · คีย์ {:+}", entry.key));
+            }
+            truncated(ui, text(detail, 12.0, DIM));
+        },
+        |ui| {
+            let button = icon_btn(icons::PLUS, 14.0, ACCENT, [30.0, 30.0]);
+            clicked = ui.add(button).on_hover_text("ร้องอีก").clicked();
+        },
+    );
+    clicked
+}

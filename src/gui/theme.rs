@@ -120,6 +120,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stage_symbols_have_glyphs() {
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.ctx().fonts_mut(|fonts| {
+                let font = FontId::proportional(32.0);
+                let icons = crate::gui::cheers::LOOK.map(|(icon, _)| icon);
+                for symbol in icons.into_iter().chain(["•"]) {
+                    assert!(fonts.has_glyphs(&font, symbol), "no glyph for {symbol:?}");
+                }
+            });
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
     fn latin_font_precedes_icon_font() {
         let mut fonts = egui::FontDefinitions::default();
         configure_fonts(&mut fonts);

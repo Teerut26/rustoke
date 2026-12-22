@@ -2,11 +2,14 @@
 
 use serde::Serialize;
 
-use super::Shared;
-use super::queue::rr_order;
+use super::queue::{Inner, owner_order, rr_order};
+use super::{DESKTOP_CLIENT_ID, HistoryEntry, Shared};
 use crate::installer::InstallDto;
 use crate::media::Deps;
 use crate::model::{PlayMode, Song, SongStatus};
+
+/// Sung songs listed on the phone.
+const WEB_HISTORY: usize = 30;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct StateDto {
@@ -15,6 +18,8 @@ pub struct StateDto {
     my_failed: Vec<FailedItemDto>,
     me: MeDto,
     server: ServerDto,
+    history: Vec<HistoryEntry>,
+    reactions_enabled: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -27,6 +32,14 @@ struct NowPlayingDto {
     mode: &'static str,
     duration_secs: f64,
     paused: bool,
+    /// The audio is loaded and can be controlled.
+    ready: bool,
+    key: i32,
+    speed: f32,
+    vocal_percent: u8,
+    cuts_vocals: bool,
+    synced_lyrics: bool,
+    lyrics_offset_ms: i64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -41,6 +54,11 @@ struct QueueItemDto {
     duration_secs: Option<f64>,
     progress_pct: Option<u8>,
     elapsed_secs: Option<u64>,
+    key: i32,
+    play_next: bool,
+    /// The owner can swap it with their previous / next song.
+    can_up: bool,
+    can_down: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -81,6 +99,12 @@ pub struct GuiQueueItem {
     pub duration_secs: Option<f64>,
     pub progress_pct: Option<u8>,
     pub elapsed_secs: Option<u64>,
+    pub key: i32,
+    pub play_next: bool,
+    /// Added on this machine, so its order can be changed here.
+    pub is_desktop: bool,
+    pub can_up: bool,
+    pub can_down: bool,
 }
 
 /// Queue contents for the desktop UI.
@@ -115,12 +139,26 @@ impl From<&Song> for GuiQueueItem {
             duration_secs: s.duration_secs,
             progress_pct,
             elapsed_secs,
+            key: s.key,
+            play_next: s.boost.is_some(),
+            is_desktop: s.owner_id == DESKTOP_CLIENT_ID,
+            can_up: false,
+            can_down: false,
         }
     }
 }
 
+/// Whether a song can swap with its owner's previous / next one.
+fn movable(inner: &Inner, song: &Song) -> (bool, bool) {
+    let mine = owner_order(inner, &song.owner_id);
+    match mine.iter().position(|&i| inner.pending[i].id == song.id) {
+        Some(at) => (at > 0, at + 1 < mine.len()),
+        None => (false, false),
+    }
+}
+
 impl QueueItemDto {
-    fn new(s: &Song, is_mine: bool) -> Self {
+    fn new(s: &Song, is_mine: bool, (can_up, can_down): (bool, bool)) -> Self {
         let (progress_pct, elapsed_secs) = progress_view(s);
         Self {
             id: s.id.clone(),
@@ -133,6 +171,10 @@ impl QueueItemDto {
             duration_secs: s.duration_secs,
             progress_pct,
             elapsed_secs,
+            key: s.key,
+            play_next: s.boost.is_some(),
+            can_up: is_mine && can_up,
+            can_down: is_mine && can_down,
         }
     }
 }
@@ -152,10 +194,17 @@ impl Shared {
             mode: s.mode.key(),
             duration_secs: snap.duration_secs.max(0.0),
             paused: snap.paused || !snap.has_track,
+            ready: snap.has_track,
+            key: snap.pitch_semitones.round() as i32,
+            speed: (snap.speed * 100.0).round() / 100.0,
+            vocal_percent: (snap.vocal_gain * 100.0).clamp(0.0, 100.0).round() as u8,
+            cuts_vocals: s.mode.cuts_vocals(),
+            synced_lyrics: !s.lyrics.synced.is_empty(),
+            lyrics_offset_ms: s.lyrics_offset_ms,
         });
         let queue = rr_order(&inner)
             .into_iter()
-            .map(|s| QueueItemDto::new(s, is_mine(s)))
+            .map(|s| QueueItemDto::new(s, is_mine(s), movable(&inner, s)))
             .collect();
         let my_failed = inner
             .pending
@@ -181,6 +230,8 @@ impl Shared {
             my_failed,
             me,
             server: self.server_dto(),
+            history: self.history(WEB_HISTORY),
+            reactions_enabled: self.reactions_enabled(),
         }
     }
 
@@ -202,7 +253,17 @@ impl Shared {
     pub fn queue_snapshot(&self) -> QueueSnapshot {
         let inner = self.inner.lock().unwrap();
         QueueSnapshot {
-            queue: rr_order(&inner).into_iter().map(Into::into).collect(),
+            queue: rr_order(&inner)
+                .into_iter()
+                .map(|song| {
+                    let (can_up, can_down) = movable(&inner, song);
+                    GuiQueueItem {
+                        can_up,
+                        can_down,
+                        ..song.into()
+                    }
+                })
+                .collect(),
             failed: inner
                 .pending
                 .iter()

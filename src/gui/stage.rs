@@ -32,13 +32,13 @@ pub fn show(
     picture: &VideoPicture,
     requests: &mut Requests,
 ) {
-    header(ui, song, requests);
+    header(ui, view, song, requests);
     ui.add_space(12.0);
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
         let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB";
-        let position = view.engine.position_secs;
+        let position = view.engine.position_secs - song.lyrics_offset_secs();
         lyrics_view(ui, &song.lyrics, position, MAIN_MAX_LINE, Some(hint));
     }
 }
@@ -53,7 +53,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
-        let position = view.engine.position_secs;
+        let position = view.engine.position_secs - song.lyrics_offset_secs();
         lyrics_view(ui, &song.lyrics, position, DISPLAY_MAX_LINE, None);
     }
 }
@@ -64,10 +64,11 @@ fn song_meta(song: &Song) -> String {
 }
 
 /// Song title and artist, with the lyrics button or video mode on the right.
-fn header(ui: &mut Ui, song: &Song, requests: &mut Requests) {
+fn header(ui: &mut Ui, view: &View, song: &Song, requests: &mut Requests) {
+    let timing = !song.mode.is_video() && !song.lyrics.synced.is_empty();
     split_row(
         ui,
-        180.0,
+        if timing { 390.0 } else { 180.0 },
         46.0,
         |ui| {
             truncated(ui, heading(&song.title, 18.0));
@@ -76,7 +77,9 @@ fn header(ui: &mut Ui, song: &Song, requests: &mut Requests) {
         |ui| {
             if song.mode.is_video() {
                 badge(ui, song.mode.short_label(), ACCENT);
-            } else if ui
+                return;
+            }
+            if ui
                 .add(small_btn(format!("{}  เนื้อเพลง", icons::MUSIC_NOTE)))
                 .on_hover_text("ค้นหา / โหลดเนื้อเพลงใหม่จาก LRCLIB")
                 .clicked()
@@ -88,8 +91,43 @@ fn header(ui: &mut Ui, song: &Song, requests: &mut Requests) {
                     duration_secs: song.duration_secs,
                 });
             }
+            if timing {
+                timing_buttons(ui, view, song);
+            }
         },
     );
+}
+
+/// Nudge lyrics that run ahead of or behind the music. Laid out right to left.
+fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
+    ui.add_space(8.0);
+    let offset = song.lyrics_offset_secs();
+    if ui
+        .add(small_btn("ช้าลง"))
+        .on_hover_text("ให้เนื้อเพลงขึ้นช้าลง 0.5 วินาที")
+        .clicked()
+    {
+        view.shared.shift_lyrics(&song.id, 1);
+    }
+    let label = if song.lyrics_offset_ms == 0 {
+        text("จังหวะเนื้อ", 12.0, MUTED)
+    } else {
+        text(format!("{offset:+.1} วิ"), 12.0, ACCENT)
+    };
+    if ui
+        .add(egui::Label::new(label).sense(Sense::click()))
+        .on_hover_text("กดเพื่อคืนค่าเดิม")
+        .clicked()
+    {
+        view.shared.shift_lyrics(&song.id, 0);
+    }
+    if ui
+        .add(small_btn("เร็วขึ้น"))
+        .on_hover_text("ให้เนื้อเพลงขึ้นเร็วขึ้น 0.5 วินาที")
+        .clicked()
+    {
+        view.shared.shift_lyrics(&song.id, -1);
+    }
 }
 
 /// Texture holding the newest video frame of the current song.
@@ -241,7 +279,25 @@ fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32
     let mut below = above + galley.size().y;
     paint(galley, above);
 
-    for index in (focus.saturating_sub(CONTEXT_LINES)..focus).rev() {
+    // The countdown takes the place of the lines already sung.
+    let countdown = lyrics.countdown(position_secs);
+    if let Some(count) = countdown {
+        let dots = vec!["•"; count.into()].join(" ");
+        painter.text(
+            pos2(rect.center().x, above - gap),
+            Align2::CENTER_BOTTOM,
+            format!("{dots}   {count}"),
+            bold(active_size),
+            ACCENT,
+        );
+    }
+
+    let context = if countdown.is_some() {
+        focus..focus
+    } else {
+        focus.saturating_sub(CONTEXT_LINES)..focus
+    };
+    for index in context.rev() {
         let galley = layout(index, FontId::proportional(context_size), DIM);
         above -= gap + galley.size().y;
         if above < rect.top() {

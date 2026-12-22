@@ -1,0 +1,147 @@
+//! Changes to songs that are already queued or playing: the owner's phone
+//! remote, lyric timing, and queue order.
+
+use super::queue::owner_order;
+use super::{Cmd, Shared};
+use crate::model::{LYRICS_STEP_MS, MAX_KEY, MAX_LYRICS_OFFSET_MS, Song};
+
+const SPEED_STEP: f32 = 0.05;
+const VOCAL_STEP: f32 = 0.10;
+
+/// One button of the phone remote. Steps are relative, so that quick taps on a
+/// page that has not refreshed yet still add up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Play,
+    Pause,
+    Restart,
+    Skip,
+    /// Semitones: -1 or +1.
+    Key(i32),
+    Speed(i32),
+    Vocal(i32),
+    /// Positive shows the lyrics later.
+    Lyrics(i32),
+}
+
+impl Control {
+    pub fn parse(action: &str, step: i32) -> Result<Self, String> {
+        let step = step.signum();
+        Ok(match action {
+            "play" => Control::Play,
+            "pause" => Control::Pause,
+            "restart" => Control::Restart,
+            "skip" => Control::Skip,
+            "key" => Control::Key(step),
+            "speed" => Control::Speed(step),
+            "vocal" => Control::Vocal(step),
+            "lyrics" => Control::Lyrics(step),
+            _ => return Err("ไม่รู้จักคำสั่งควบคุม".to_string()),
+        })
+    }
+}
+
+fn shift(song: &mut Song, steps: i32) {
+    song.lyrics_offset_ms = (song.lyrics_offset_ms + i64::from(steps) * LYRICS_STEP_MS)
+        .clamp(-MAX_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS);
+}
+
+impl Shared {
+    /// Run a phone command. Only the owner of the playing song may control it.
+    pub fn control(&self, client_id: &str, song_id: &str, command: Control) -> Result<(), String> {
+        // Held until the command is applied, so the song cannot change under it.
+        let mut inner = self.inner.lock().unwrap();
+        let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id) else {
+            return Err("เพลงนี้ไม่ได้กำลังเล่นแล้ว".to_string());
+        };
+        if client_id.is_empty() || song.owner_id != client_id {
+            return Err("ควบคุมได้เฉพาะตอนเพลงของคุณกำลังเล่น".to_string());
+        }
+        if command == Control::Skip {
+            let _ = self.cmd_tx.send(Cmd::Skip(Some(song.id.clone())));
+            return Ok(());
+        }
+        let now = self.engine.snapshot();
+        if !now.has_track {
+            return Err("กำลังโหลดเพลง รอสักครู่".to_string());
+        }
+        match command {
+            Control::Play => self.engine.play(),
+            Control::Pause => {
+                if !now.paused {
+                    self.engine.toggle_play();
+                }
+            }
+            Control::Restart => {
+                self.engine.seek(0.0);
+                self.engine.play();
+            }
+            Control::Key(step) => {
+                let key = (now.pitch_semitones.round() as i32 + step).clamp(-MAX_KEY, MAX_KEY);
+                self.engine.set_pitch(key as f32);
+            }
+            Control::Speed(step) => {
+                let speed = now.speed + step as f32 * SPEED_STEP;
+                self.engine.set_speed((speed * 100.0).round() / 100.0);
+            }
+            Control::Vocal(step) => {
+                if !song.mode.cuts_vocals() {
+                    return Err("เพลงนี้ปรับเสียงร้องนำไม่ได้".to_string());
+                }
+                let gain = now.vocal_gain + step as f32 * VOCAL_STEP;
+                self.engine.set_vocal_gain(gain.clamp(0.0, 1.0));
+            }
+            Control::Lyrics(step) => shift(song, step),
+            Control::Skip => {}
+        }
+        Ok(())
+    }
+
+    /// Desktop lyric timing buttons. `steps` of 0 resets.
+    pub fn shift_lyrics(&self, song_id: &str, steps: i32) {
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id) {
+            if steps == 0 {
+                song.lyrics_offset_ms = 0;
+            } else {
+                shift(song, steps);
+            }
+        }
+    }
+
+    /// Host only: play this song next, or cancel that. The latest one wins.
+    pub fn toggle_play_next(&self, song_id: &str) {
+        let mut guard = self.inner.lock().unwrap();
+        let inner = &mut *guard;
+        if let Some(song) = inner.pending.iter_mut().find(|s| s.id == song_id)
+            && song.boost.take().is_none()
+        {
+            inner.boost_seq += 1;
+            song.boost = Some(inner.boost_seq);
+        }
+        drop(guard);
+        self.notify.notify_one();
+    }
+
+    /// Swap a waiting song with the owner's previous (`up`) or next one. Other
+    /// people's turns do not move.
+    pub fn move_song(&self, client_id: &str, song_id: &str, up: bool) -> Result<(), String> {
+        let mut inner = self.inner.lock().unwrap();
+        let mine = owner_order(&inner, client_id);
+        let at = mine
+            .iter()
+            .position(|&i| inner.pending[i].id == song_id)
+            .ok_or_else(|| "ย้ายได้เฉพาะเพลงของคุณที่รออยู่ในคิว".to_string())?;
+        let other = if up { at.checked_sub(1) } else { Some(at + 1) };
+        let Some(&other) = other.and_then(|i| mine.get(i)) else {
+            return Err("ย้ายต่อไม่ได้แล้ว".to_string());
+        };
+        let first = inner.pending[mine[at]].added_seq;
+        let second = inner.pending[other].added_seq;
+        inner.pending[mine[at]].added_seq = second;
+        inner.pending[other].added_seq = first;
+        drop(inner);
+        self.notify.notify_one();
+        Ok(())
+    }
+}

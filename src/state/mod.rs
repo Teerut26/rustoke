@@ -1,12 +1,15 @@
 //! Application hub: everything the web server, desktop UI and background tasks
 //! share, plus the queue, preparation pipeline and playback scheduler.
 
+mod control;
 mod deps;
 mod director;
 mod dto;
+mod history;
 mod lyrics;
 mod pipeline;
 mod queue;
+mod reactions;
 mod youtube;
 
 use std::collections::HashMap;
@@ -25,10 +28,15 @@ use crate::media::Deps;
 use crate::video::VideoPlayer;
 use crate::youtube_auth;
 
+pub use control::Control;
 pub use deps::{dependency_check_task, refresh_dependencies};
 pub use director::director_loop;
 pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
+use history::History;
+pub use history::HistoryEntry;
 use queue::Inner;
+use reactions::Reactions;
+pub use reactions::{REACTION_LIFE, Reaction};
 use youtube::SearchCacheEntry;
 
 const TUNNEL_DISABLED_STATUS: &str = "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost";
@@ -38,8 +46,8 @@ pub const DESKTOP_OWNER_NAME: &str = "เครื่องหลัก";
 
 #[derive(Debug, Clone)]
 pub enum Cmd {
-    /// Skip the current song (desktop control).
-    Skip,
+    /// Skip the current song. With an id, only if that song is still playing.
+    Skip(Option<String>),
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +72,8 @@ pub struct Shared {
     /// Currently active separation model (changeable from the desktop GUI at runtime).
     demucs_model: Mutex<String>,
     inner: Mutex<Inner>,
+    history: Mutex<History>,
+    reactions: Mutex<Reactions>,
     pub engine: EngineHandle,
     pub http: reqwest::Client,
     /// Wakes the director when the queue changes.
@@ -119,6 +129,10 @@ impl Shared {
             config,
             demucs_model: Mutex::new(demucs_model),
             inner: Mutex::new(Inner::default()),
+            history: Mutex::new(History::load(
+                installer::app_data_dir().join("history.json"),
+            )),
+            reactions: Mutex::new(Reactions::new(!config::load_saved_reactions_off())),
             engine,
             http,
             notify: Notify::new(),
@@ -191,7 +205,26 @@ impl Shared {
 
     /// Skip the current song (desktop control).
     pub fn skip_current(&self) {
-        let _ = self.cmd_tx.send(Cmd::Skip);
+        let _ = self.cmd_tx.send(Cmd::Skip(None));
+    }
+
+    /// Sung songs, newest first, without the one still playing.
+    pub fn history(&self, limit: usize) -> Vec<HistoryEntry> {
+        let current = self
+            .inner
+            .lock()
+            .unwrap()
+            .current
+            .as_ref()
+            .map(|s| s.id.clone());
+        let mut entries = self.history.lock().unwrap().newest(limit + 1);
+        entries.retain(|e| current.as_ref() != Some(&e.id));
+        entries.truncate(limit);
+        entries
+    }
+
+    pub fn clear_history(&self) {
+        self.history.lock().unwrap().clear();
     }
 
     pub fn ffmpeg_program(&self) -> String {

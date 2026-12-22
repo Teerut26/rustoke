@@ -9,7 +9,7 @@ use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use super::widgets::*;
-use crate::model::{PlayMode, SearchResult};
+use crate::model::{MAX_KEY, PlayMode, SearchResult};
 use crate::state::{DESKTOP_OWNER_NAME, Shared};
 use crate::util::truncate_chars;
 use crate::youtube::is_youtube_url;
@@ -39,6 +39,8 @@ pub struct AddDialog {
     focus_input: bool,
     query: String,
     mode: PlayMode,
+    /// Key for the next song added.
+    key: i32,
     busy: bool,
     status: Option<Status>,
     results: Vec<SearchResult>,
@@ -56,6 +58,7 @@ impl AddDialog {
             focus_input: false,
             query: String::new(),
             mode: PlayMode::Karaoke,
+            key: 0,
             busy: false,
             status: None,
             results: Vec::new(),
@@ -114,6 +117,7 @@ impl AddDialog {
                     result: Ok(()),
                 } => {
                     self.added.insert(video_id);
+                    self.key = 0;
                     let message = match mode {
                         PlayMode::Karaoke => "เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง",
                         PlayMode::Video => "เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: พร้อมสตรีมวิดีโอ",
@@ -137,6 +141,7 @@ impl AddDialog {
                 } => {
                     self.query.clear();
                     self.results.clear();
+                    self.key = 0;
                     let message = if mode.is_video() {
                         "เพิ่มเข้าคิวแล้ว! โหมดวิดีโอจะสตรีมวิดีโอจาก YouTube..."
                     } else {
@@ -158,12 +163,13 @@ impl AddDialog {
             return;
         }
         let mode = self.mode;
+        let key = self.key;
         let hub = shared.clone();
         if is_youtube_url(&query) {
             self.set_status("กำลังตรวจสอบลิงก์ YouTube...", StatusKind::Info);
             self.spawn(ctx, shared, async move {
                 let result = match hub.resolve_link(&query).await {
-                    Ok(meta) => hub.enqueue_desktop(meta, mode).map(drop),
+                    Ok(meta) => hub.enqueue_desktop(meta, mode, key).map(drop),
                     Err(err) => Err(err),
                 };
                 Msg::LinkAdded { mode, result }
@@ -181,6 +187,7 @@ impl AddDialog {
 
     fn add_result(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, song: SearchResult) {
         let mode = self.mode;
+        let key = self.key;
         let title = truncate_chars(&song.title, 48);
         let message = if mode.is_video() {
             format!("กำลังค้นหาวิดีโอคาราโอเกะของ “{title}”...")
@@ -196,7 +203,7 @@ impl AddDialog {
             } else {
                 Ok(song)
             };
-            let result = meta.and_then(|meta| hub.enqueue_desktop(meta, mode).map(drop));
+            let result = meta.and_then(|meta| hub.enqueue_desktop(meta, mode, key).map(drop));
             Msg::Added {
                 video_id,
                 mode,
@@ -254,6 +261,7 @@ impl AddDialog {
 
         ui.add_space(6.0);
         self.mode_selector(ui);
+        self.key_selector(ui);
         if let Some(status) = &self.status {
             status.show(ui);
         }
@@ -298,6 +306,24 @@ impl AddDialog {
             "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ"
         };
         truncated(ui, text(hint, 12.0, MUTED));
+    }
+
+    fn key_selector(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.label(text("คีย์ของเพลงที่จะเพิ่ม", 12.5, MUTED));
+            if ui.add(small_btn(icons::MINUS)).clicked() {
+                self.key = (self.key - 1).max(-MAX_KEY);
+            }
+            let color = if self.key == 0 { TEXT } else { ACCENT };
+            centered_label(
+                ui,
+                32.0,
+                heading(format!("{:+}", self.key), 13.0).color(color),
+            );
+            if ui.add(small_btn(icons::PLUS)).clicked() {
+                self.key = (self.key + 1).min(MAX_KEY);
+            }
+        });
     }
 
     /// Returns true when the add button was clicked.

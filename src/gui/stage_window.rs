@@ -7,15 +7,23 @@ use eframe::egui::{
 };
 
 use super::View;
+use super::cheers;
 use super::qr_panel::QrPanel;
 use super::stage::{self, VideoPicture};
 use super::theme::*;
 use super::widgets::*;
+use crate::state::Reaction;
 
 const IDLE_QR_SIZE: f32 = 260.0;
 
 /// Show the window for this frame. Returns false once the user closes it.
-pub fn show(ctx: &egui::Context, view: &View, picture: &VideoPicture, qr: &mut QrPanel) -> bool {
+pub fn show(
+    ctx: &egui::Context,
+    view: &View,
+    picture: &VideoPicture,
+    qr: &mut QrPanel,
+    reactions: &[Reaction],
+) -> bool {
     let builder = ViewportBuilder::default()
         .with_title("Rustoke — จอคาราโอเกะ")
         .with_app_id("rustoke")
@@ -37,6 +45,7 @@ pub fn show(ctx: &egui::Context, view: &View, picture: &VideoPicture, qr: &mut Q
                     None => idle(ui, view, qr),
                 });
             });
+        cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);
         !ui.input(|i| i.viewport().close_requested())
     })
 }

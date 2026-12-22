@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::pipeline::prepare_song;
 use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
-use crate::model::{PlayMode, SearchResult, Song, SongStatus};
+use crate::model::{MAX_KEY, PlayMode, SearchResult, Song, SongStatus};
 use crate::youtube;
 
 const MAX_CLIENT_ID_LEN: usize = 128;
@@ -23,6 +23,7 @@ pub struct Inner {
     pub last_played: HashMap<String, u64>,
     pub play_seq: u64,
     pub add_seq: u64,
+    pub boost_seq: u64,
     /// Cancellation tokens of songs being prepared, by song id.
     pub jobs: HashMap<String, CancellationToken>,
 }
@@ -63,7 +64,7 @@ fn clip_or(raw: &str, max: usize, fallback: &str) -> String {
     }
 }
 
-fn clean_name(raw: &str) -> String {
+pub(super) fn clean_name(raw: &str) -> String {
     let name: String = raw
         .trim()
         .chars()
@@ -82,12 +83,13 @@ impl Shared {
         raw_name: &str,
         meta: SearchResult,
         mode: PlayMode,
+        key: i32,
     ) -> Result<String, String> {
         self.enqueue_with_limit(
             client_id,
             raw_name,
             meta,
-            mode,
+            (mode, key),
             Some(self.config.queue_limit),
         )
     }
@@ -98,8 +100,15 @@ impl Shared {
         self: &Arc<Self>,
         meta: SearchResult,
         mode: PlayMode,
+        key: i32,
     ) -> Result<String, String> {
-        self.enqueue_with_limit(DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, meta, mode, None)
+        self.enqueue_with_limit(
+            DESKTOP_CLIENT_ID,
+            DESKTOP_OWNER_NAME,
+            meta,
+            (mode, key),
+            None,
+        )
     }
 
     fn enqueue_with_limit(
@@ -107,7 +116,7 @@ impl Shared {
         client_id: &str,
         raw_name: &str,
         meta: SearchResult,
-        mode: PlayMode,
+        (mode, key): (PlayMode, i32),
         limit: Option<usize>,
     ) -> Result<String, String> {
         let client_id = client_id.trim();
@@ -143,6 +152,9 @@ impl Shared {
             instrumental_path: None,
             vocal_path: None,
             lyrics: Arc::default(),
+            key: key.clamp(-MAX_KEY, MAX_KEY),
+            lyrics_offset_ms: 0,
+            boost: None,
             progress_pct: None,
             prep_started: None,
         };
@@ -204,20 +216,34 @@ impl Shared {
     }
 }
 
-/// Non-failed pending songs in fair round-robin order (owners take turns; FIFO within owner).
+/// Indexes of an owner's waiting songs in the order they will be sung. Songs the
+/// host moved to the front are not part of it.
+pub fn owner_order(inner: &Inner, owner_id: &str) -> Vec<usize> {
+    let mut mine: Vec<usize> = (0..inner.pending.len())
+        .filter(|&i| {
+            let song = &inner.pending[i];
+            song.owner_id == owner_id && !song.status.is_failed() && song.boost.is_none()
+        })
+        .collect();
+    mine.sort_by_key(|&i| inner.pending[i].added_seq);
+    mine
+}
+
+/// Non-failed pending songs in playing order: the host's "play next" songs, then
+/// fair round-robin (owners take turns; FIFO within owner).
 pub fn rr_order(inner: &Inner) -> Vec<&Song> {
-    let mut remaining: Vec<&Song> = inner
+    let (mut out, mut remaining): (Vec<&Song>, Vec<&Song>) = inner
         .pending
         .iter()
         .filter(|s| !s.status.is_failed())
-        .collect();
+        .partition(|s| s.boost.is_some());
+    out.sort_by_key(|s| std::cmp::Reverse(s.boost));
     let mut last: HashMap<&str, u64> = inner
         .last_played
         .iter()
         .map(|(owner, seq)| (owner.as_str(), *seq))
         .collect();
     let mut seq = inner.play_seq;
-    let mut out = Vec::with_capacity(remaining.len());
     while let Some(next) = (0..remaining.len()).min_by_key(|&i| {
         let song = remaining[i];
         (
@@ -233,14 +259,21 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     out
 }
 
-/// Index of the ready song whose owner has waited longest.
+/// Index of the ready song to start: a "play next" song if there is one,
+/// otherwise the one whose owner has waited longest.
 pub fn pick_candidate(inner: &Inner) -> Option<usize> {
     inner
         .pending
         .iter()
         .enumerate()
         .filter(|(_, s)| s.status.is_ready())
-        .min_by_key(|(_, s)| (inner.last_played_seq(&s.owner_id), s.added_seq))
+        .min_by_key(|(_, s)| {
+            (
+                std::cmp::Reverse(s.boost),
+                inner.last_played_seq(&s.owner_id),
+                s.added_seq,
+            )
+        })
         .map(|(i, _)| i)
 }
 
@@ -265,6 +298,9 @@ mod tests {
             instrumental_path: None,
             vocal_path: None,
             lyrics: Arc::default(),
+            key: 0,
+            lyrics_offset_ms: 0,
+            boost: None,
             progress_pct: None,
             prep_started: None,
         }
@@ -330,6 +366,22 @@ mod tests {
         inner.play_seq = 5;
         let idx = pick_candidate(&inner).unwrap();
         assert_eq!(inner.pending[idx].id, "id-2"); // B played least recently
+    }
+
+    #[test]
+    fn play_next_jumps_the_round_without_changing_it() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "B", SongStatus::Ready),
+            song(3, "A", SongStatus::Ready),
+        ]);
+        inner.pending[2].boost = Some(1);
+        let order: Vec<&str> = rr_order(&inner).iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(order, vec!["id-3", "id-1", "id-2"]);
+        assert_eq!(inner.pending[pick_candidate(&inner).unwrap()].id, "id-3");
+        // Still preparing: do not leave the room in silence.
+        inner.pending[2].status = SongStatus::Downloading;
+        assert_eq!(inner.pending[pick_candidate(&inner).unwrap()].id, "id-1");
     }
 
     #[test]

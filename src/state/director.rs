@@ -23,13 +23,13 @@ pub async fn director_loop(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<
     while !shared.shutdown.is_cancelled() {
         tokio::select! {
             _ = shared.shutdown.cancelled() => break,
-            Some(Cmd::Skip) = rx.recv() => shared.finish_current(),
+            Some(Cmd::Skip(only)) = rx.recv() => shared.finish_current(only.as_deref()),
             _ = shared.notify.notified() => {}
             _ = tokio::time::sleep(TICK) => {}
         }
         shared.director_tick().await;
     }
-    shared.finish_current();
+    shared.finish_current(None);
 }
 
 impl Shared {
@@ -39,15 +39,23 @@ impl Shared {
     }
 
     /// Called when the current song ended naturally or was skipped.
-    fn finish_current(&self) {
-        let song = {
+    fn finish_current(&self, only: Option<&str>) {
+        let (song, last) = {
             let mut inner = self.inner.lock().unwrap();
-            let Some(song) = inner.current.take() else {
+            let Some(song) = inner
+                .current
+                .take_if(|song| only.is_none_or(|id| song.id == id))
+            else {
                 return;
             };
+            let last = self.engine.snapshot();
             self.stop_playback();
-            song
+            (song, last)
         };
+        if last.has_track {
+            let key = last.pitch_semitones.round() as i32;
+            self.history.lock().unwrap().set_key(&song.id, key);
+        }
         let _ = std::fs::remove_dir_all(&song.workdir);
         self.notify.notify_one();
     }
@@ -72,7 +80,7 @@ impl Shared {
     /// round-robin fairness order when idle.
     async fn director_tick(self: &Arc<Self>) {
         if self.engine.snapshot().ended {
-            self.finish_current();
+            self.finish_current(None);
         }
         let song = {
             let mut inner = self.inner.lock().unwrap();
@@ -131,6 +139,11 @@ impl Shared {
     }
 
     fn start_song(&self, song: &Song, streams: Option<VideoStreams>) {
+        if song.key != 0 {
+            self.engine.set_pitch(song.key as f32);
+            // Restart, so that not even the first moment plays in the old key.
+            self.engine.seek(0.0);
+        }
         match streams {
             Some(streams) => self.video.start(
                 self.ffmpeg_program(),
@@ -140,7 +153,11 @@ impl Shared {
             ),
             None => self.video.stop(),
         }
-        self.inner.lock().unwrap().mark_played(&song.owner_id);
+        // A song the host pushed forward does not use up its owner's turn.
+        if song.boost.is_none() {
+            self.inner.lock().unwrap().mark_played(&song.owner_id);
+        }
+        self.history.lock().unwrap().add(song);
         eprintln!(
             "[play] ▶ เริ่มเล่น \"{}\" — {} (เพิ่มโดย {} · โหมด {})",
             song.title,

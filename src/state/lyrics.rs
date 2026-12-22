@@ -31,6 +31,7 @@ impl Shared {
             .find(|s| s.id == song_id)
             .ok_or_else(|| SONG_GONE.to_string())?;
         song.lyrics = Arc::new(lyrics);
+        song.lyrics_offset_ms = 0;
         Ok(())
     }
 

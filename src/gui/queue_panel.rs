@@ -8,7 +8,7 @@ use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
 use crate::model::SongStatus;
-use crate::state::GuiQueueItem;
+use crate::state::{DESKTOP_CLIENT_ID, GuiQueueItem};
 
 pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
     let queue = &view.songs.queue;
@@ -59,7 +59,11 @@ fn queue_row(
     requests: &mut Requests,
 ) {
     let has_lyrics = number.is_some() && !item.mode.is_video();
-    let actions_width = if has_lyrics { 72.0 } else { 40.0 };
+    let actions_width = match (number, has_lyrics) {
+        (Some(_), true) => 104.0,
+        (Some(_), false) => 72.0,
+        (None, _) => 40.0,
+    };
     row_frame().show(ui, |ui| {
         ui.horizontal(|ui| {
             let marker = match number {
@@ -71,7 +75,7 @@ fn queue_row(
                 ui,
                 actions_width,
                 64.0,
-                |ui| song_details(ui, item),
+                |ui| song_details(ui, view, item),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     let size = [30.0, 30.0];
@@ -93,6 +97,18 @@ fn queue_row(
                             duration_secs: item.duration_secs,
                         });
                     }
+                    if number.is_some() {
+                        let color = if item.play_next { ACCENT } else { MUTED };
+                        let hint = if item.play_next {
+                            "ยกเลิกเล่นถัดไป"
+                        } else {
+                            "เล่นเพลงนี้ถัดไป"
+                        };
+                        let next = icon_btn(icons::ARROW_LINE_UP, 14.0, color, size);
+                        if ui.add(next).on_hover_text(hint).clicked() {
+                            view.shared.toggle_play_next(&item.id);
+                        }
+                    }
                 },
             );
         });
@@ -100,7 +116,7 @@ fn queue_row(
 }
 
 /// Title, artist and owner, then the status (or why the song failed).
-fn song_details(ui: &mut Ui, item: &GuiQueueItem) {
+fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     truncated(ui, text(&item.title, 13.5, TEXT)).on_hover_text(&item.title);
     let artist = artist_or_default(&item.artist);
     let meta = with_duration(
@@ -118,6 +134,37 @@ fn song_details(ui: &mut Ui, item: &GuiQueueItem) {
         badge(ui, &status, color);
         if item.mode.is_video() {
             badge(ui, item.mode.short_label(), MUTED);
+        }
+        if item.key != 0 {
+            badge(ui, &format!("คีย์ {:+}", item.key), MUTED);
+        }
+        if item.play_next {
+            badge(ui, "เล่นถัดไป", ACCENT);
+        }
+    });
+    // This machine's own songs can be reordered here, like on a phone.
+    if !item.is_desktop || !(item.can_up || item.can_down) {
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        for (icon, up, enabled, hint) in [
+            (icons::CARET_UP, true, item.can_up, "ร้องก่อนเพลงก่อนหน้าของฉัน"),
+            (
+                icons::CARET_DOWN,
+                false,
+                item.can_down,
+                "ร้องหลังเพลงถัดไปของฉัน",
+            ),
+        ] {
+            let button = small_btn(icon);
+            if ui
+                .add_enabled(enabled, button)
+                .on_hover_text(hint)
+                .clicked()
+            {
+                let _ = view.shared.move_song(DESKTOP_CLIENT_ID, &item.id, up);
+            }
         }
     });
 }

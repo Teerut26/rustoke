@@ -46,6 +46,19 @@ impl SongStatus {
 /// Lines light up this much early so they never look late.
 const LINE_LEAD_MS: i64 = 20;
 
+/// Largest key change, in semitones either way.
+pub const MAX_KEY: i32 = 6;
+/// One press of the lyric timing buttons.
+pub const LYRICS_STEP_MS: i64 = 500;
+pub const MAX_LYRICS_OFFSET_MS: i64 = 10_000;
+
+/// The countdown covers this much before a line.
+const COUNTDOWN_MS: i64 = 3_000;
+/// Silence worth counting in: the intro or a marked instrumental break.
+const BREAK_MS: i64 = 5_000;
+/// Without a break marker, only a very long gap counts.
+const LONG_GAP_MS: i64 = 12_000;
+
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
     /// Time-synced lines sorted by timestamp (milliseconds from song start).
@@ -67,6 +80,24 @@ impl Lyrics {
     pub fn secs_until_next_line(&self, position_secs: f64) -> Option<f64> {
         let next = self.synced.get(self.lines_started(position_secs))?;
         Some(((next.t_ms - LINE_LEAD_MS) as f64 / 1000.0 - position_secs).max(0.0))
+    }
+
+    /// 3, 2 or 1 just before singing resumes after the intro or a long break.
+    pub fn countdown(&self, position_secs: f64) -> Option<u8> {
+        let next = self.lines_started(position_secs);
+        let line = self.synced.get(next)?;
+        if line.text.trim().is_empty() {
+            return None;
+        }
+        let previous = next.checked_sub(1).map(|i| &self.synced[i]);
+        let (quiet_from, needed) = match previous {
+            None => (0, BREAK_MS),
+            Some(p) if p.text.trim().is_empty() => (p.t_ms, BREAK_MS),
+            Some(p) => (p.t_ms, LONG_GAP_MS),
+        };
+        let left = line.t_ms - LINE_LEAD_MS - (position_secs * 1000.0) as i64;
+        let counting = line.t_ms - quiet_from >= needed && (1..=COUNTDOWN_MS).contains(&left);
+        counting.then(|| ((left + 999) / 1000) as u8)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -167,10 +198,22 @@ pub struct Song {
     pub vocal_path: Option<PathBuf>,
     /// Shared so UI snapshots do not copy the whole text.
     pub lyrics: Arc<Lyrics>,
+    /// Key chosen when the song was added, in semitones.
+    pub key: i32,
+    /// Lyric timing correction; positive shows lines later.
+    pub lyrics_offset_ms: i64,
+    /// Set by the host to play this song next; the highest goes first.
+    pub boost: Option<u64>,
     /// Download progress (0-100) while `SongStatus::Downloading` is active.
     pub progress_pct: Option<u8>,
     /// When preparation started (used to show elapsed time in the UI/logs).
     pub prep_started: Option<Instant>,
+}
+
+impl Song {
+    pub fn lyrics_offset_secs(&self) -> f64 {
+        self.lyrics_offset_ms as f64 / 1000.0
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -221,6 +264,32 @@ mod tests {
         let wait = lyrics.secs_until_next_line(2.0).unwrap();
         assert!((wait - 0.98).abs() < 1e-9);
         assert_eq!(lyrics.secs_until_next_line(3.0), None);
+    }
+
+    #[test]
+    fn countdown_before_intro_and_breaks_only() {
+        let line = |t_ms, text: &str| LyricLine {
+            t_ms,
+            text: text.into(),
+        };
+        let lyrics = Lyrics {
+            synced: vec![
+                line(8_000, "one"),
+                line(11_000, "two"),
+                line(14_000, ""),
+                line(22_000, "three"),
+                line(40_000, "four"),
+            ],
+            plain: None,
+        };
+        assert_eq!(lyrics.countdown(4.0), None);
+        assert_eq!(lyrics.countdown(5.1), Some(3));
+        assert_eq!(lyrics.countdown(7.5), Some(1));
+        assert_eq!(lyrics.countdown(8.0), None);
+        // Lines that follow each other closely are not counted in.
+        assert_eq!(lyrics.countdown(10.0), None);
+        assert_eq!(lyrics.countdown(20.5), Some(2));
+        assert_eq!(lyrics.countdown(38.5), Some(2));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Desktop window (egui): stage, side panels and dialogs.
 
 mod add_dialog;
+mod cheers;
+mod history_panel;
 mod idle;
 mod lyrics_dialog;
 mod player_bar;
@@ -22,6 +24,7 @@ use crate::audio::{AudioHost, EngineSnapshot};
 use crate::model::Song;
 use crate::state::{QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
+use history_panel::HistoryPanel;
 use lyrics_dialog::{LyricsDialog, LyricsTarget};
 use qr_panel::QrPanel;
 use settings_panel::SettingsPanel;
@@ -39,6 +42,7 @@ enum Tab {
     Queue,
     Qr,
     Settings,
+    History,
 }
 
 /// Application state as seen by one frame.
@@ -64,6 +68,7 @@ pub struct RustokeApp {
     stage_window: bool,
     tab: Option<Tab>,
     qr: QrPanel,
+    history: HistoryPanel,
     settings: SettingsPanel,
     add: AddDialog,
     lyrics: Option<LyricsDialog>,
@@ -83,6 +88,7 @@ impl RustokeApp {
             stage_window: false,
             tab: None,
             qr: QrPanel::new(),
+            history: HistoryPanel::default(),
             settings: SettingsPanel::new(shared.demucs_model()),
             add: AddDialog::new(),
             lyrics: None,
@@ -125,6 +131,11 @@ impl RustokeApp {
                 for (icon, label, tab) in [
                     (icons::GEAR_SIX, "ตั้งค่า".to_string(), Tab::Settings),
                     (icons::QR_CODE, "มือถือ".to_string(), Tab::Qr),
+                    (
+                        icons::CLOCK_COUNTER_CLOCKWISE,
+                        "ประวัติ".to_string(),
+                        Tab::History,
+                    ),
                     (icons::QUEUE, format!("คิว {queue_len}"), Tab::Queue),
                 ] {
                     let active = self.tab == Some(tab);
@@ -152,6 +163,7 @@ impl RustokeApp {
             Tab::Queue => "คิวถัดไป",
             Tab::Qr => "เพิ่มเพลงจากมือถือ",
             Tab::Settings => "ตั้งค่า",
+            Tab::History => "ร้องแล้ว",
         };
         if title_row(ui, heading(title, 16.0), "ปิดแผง") {
             self.tab = None;
@@ -161,6 +173,7 @@ impl RustokeApp {
             Tab::Queue => queue_panel::show(ui, view, requests),
             Tab::Qr => self.qr.show(ui, view),
             Tab::Settings => self.settings.show(ui, view),
+            Tab::History => self.history.show(ui, view),
         }
     }
 }
@@ -179,6 +192,7 @@ impl eframe::App for RustokeApp {
             songs: shared.queue_snapshot(),
         };
         let current = view.songs.current.as_ref();
+        let reactions = shared.live_reactions();
         self.picture.update(&ctx, &shared, current);
         let mut requests = Requests::default();
 
@@ -209,7 +223,7 @@ impl eframe::App for RustokeApp {
                 .frame(Frame::new().fill(PANEL).inner_margin(Margin::same(20)))
                 .show(ui, |ui| self.side_panel(ui, tab, &view, &mut requests));
         }
-        egui::CentralPanel::default()
+        let stage = egui::CentralPanel::default()
             .frame(
                 Frame::new()
                     .fill(BG)
@@ -222,11 +236,15 @@ impl eframe::App for RustokeApp {
                     let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
                     idle::show(ui, &view, qr, &mut requests);
                 }
-            });
+            })
+            .response
+            .rect;
 
         if self.stage_window {
-            self.stage_window = stage_window::show(&ctx, &view, &self.picture, &mut self.qr);
+            self.stage_window =
+                stage_window::show(&ctx, &view, &self.picture, &mut self.qr, &reactions);
         }
+        cheers::paint(&ctx, stage, &reactions);
 
         if requests.open_add {
             self.add.open();
@@ -252,7 +270,10 @@ fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
         return IDLE_REPAINT;
     }
     current
-        .and_then(|song| song.lyrics.secs_until_next_line(engine.position_secs))
+        .and_then(|song| {
+            let position = engine.position_secs - song.lyrics_offset_secs();
+            song.lyrics.secs_until_next_line(position)
+        })
         .map(|secs| Duration::from_secs_f64(secs / engine.speed.max(0.1) as f64))
         .map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT))
 }

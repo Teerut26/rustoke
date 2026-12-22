@@ -95,6 +95,8 @@ struct SavedSettings {
     demucs_model: Option<String>,
     #[serde(default)]
     use_lan_link: bool,
+    #[serde(default)]
+    reactions_off: bool,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -161,6 +163,16 @@ fn load_use_lan_link_from(path: &Path) -> bool {
 pub fn save_use_lan_link(use_lan: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "use_lan_link", use_lan.into())
         .map_err(|e| format!("บันทึกการตั้งค่าลิงก์ไม่สำเร็จ: {e}"))
+}
+
+/// Whether the host turned phone cheers off.
+pub fn load_saved_reactions_off() -> bool {
+    read_settings(&saved_settings_path()).is_some_and(|s| s.reactions_off)
+}
+
+pub fn save_reactions_off(off: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "reactions_off", off.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าอีโมจิไม่สำเร็จ: {e}"))
 }
 
 /// Set one field of the settings file, keeping the others.

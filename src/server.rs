@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{PlayMode, SearchResult};
-use crate::state::{Shared, StateDto};
+use crate::state::{Control, Shared, StateDto};
 
 /// Serve the web remote until shutdown.
 pub async fn serve(shared: Arc<Shared>, listener: tokio::net::TcpListener) {
@@ -28,6 +28,9 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/search", post(api_search))
         .route("/api/queue", post(api_queue))
         .route("/api/remove", post(api_remove))
+        .route("/api/control", post(api_control))
+        .route("/api/reorder", post(api_reorder))
+        .route("/api/react", post(api_react))
         .route("/api/install/retry", post(api_install_retry))
         .route("/api/install/cancel", post(api_install_cancel))
         .with_state(shared)
@@ -76,6 +79,11 @@ struct QueueReq {
     artist: Option<String>,
     duration_secs: Option<f64>,
     mode: Option<String>,
+    /// Key to start the song in, in semitones.
+    key: Option<i32>,
+    /// Queue this very video (singing again), without searching for another.
+    #[serde(default)]
+    exact: bool,
 }
 
 #[derive(Deserialize)]
@@ -129,7 +137,7 @@ async fn api_queue(
     let client_id = req.client_id.unwrap_or_default();
     let name = req.name.unwrap_or_default();
     let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
-    let (meta, from_url) =
+    let (meta, exact) =
         if let Some(url) = req.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
             (shared.resolve_link(url).await.map_err(bad_request)?, true)
         } else if let Some(video_id) = req
@@ -145,14 +153,14 @@ async fn api_queue(
                     artist: req.artist.unwrap_or_else(|| "YouTube".to_string()),
                     duration_secs: req.duration_secs,
                 },
-                false,
+                req.exact,
             )
         } else {
             return Err(bad_request("ต้องระบุชื่อเพลงจากผลค้นหา หรือลิงก์ YouTube"));
         };
     // Video modes search YouTube with "karaoke" appended and stream the first
     // matching video. Pasted links are explicit and are kept as-is.
-    let meta = if mode.is_video() && !from_url {
+    let meta = if mode.is_video() && !exact {
         shared
             .resolve_karaoke_meta(&meta)
             .await
@@ -161,7 +169,7 @@ async fn api_queue(
         meta
     };
 
-    match shared.enqueue(&client_id, &name, meta, mode) {
+    match shared.enqueue(&client_id, &name, meta, mode, req.key.unwrap_or(0)) {
         Ok(id) => Ok(Json(QueueResp { ok: true, id })),
         Err(msg) => Err(bad_request(msg)),
     }
@@ -175,6 +183,60 @@ async fn api_remove(
         Ok(()) => Ok(Json(OkResp { ok: true })),
         Err(msg) => Err(bad_request(msg)),
     }
+}
+
+#[derive(Deserialize)]
+struct ControlReq {
+    client_id: String,
+    song_id: String,
+    action: String,
+    #[serde(default)]
+    step: i32,
+}
+
+async fn api_control(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<ControlReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    let command = Control::parse(&req.action, req.step).map_err(bad_request)?;
+    shared
+        .control(req.client_id.trim(), req.song_id.trim(), command)
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+#[derive(Deserialize)]
+struct ReorderReq {
+    client_id: String,
+    song_id: String,
+    up: bool,
+}
+
+async fn api_reorder(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<ReorderReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    shared
+        .move_song(req.client_id.trim(), req.song_id.trim(), req.up)
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+#[derive(Deserialize)]
+struct ReactReq {
+    client_id: String,
+    name: String,
+    kind: String,
+}
+
+async fn api_react(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<ReactReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    shared
+        .react(req.client_id.trim(), &req.name, &req.kind)
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
 }
 
 async fn api_install_retry(State(shared): State<Arc<Shared>>) -> Result<Json<OkResp>, ApiError> {
