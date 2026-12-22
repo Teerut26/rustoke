@@ -267,6 +267,7 @@ async fn separate(
             &program.to_string_lossy(),
             wav,
             &song.workdir,
+            media::sherpa_threads(shared.parallel_separations()),
             cancel,
         )
         .await

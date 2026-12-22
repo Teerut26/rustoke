@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::video::VideoQuality;
+
 pub const DEFAULT_PORT: u16 = 8787;
 pub const DEFAULT_QUEUE_LIMIT: usize = 3;
 pub const DEFAULT_SEARCH_LIMIT: usize = 8;
@@ -98,6 +100,8 @@ struct SavedSettings {
     #[serde(default)]
     reactions_off: bool,
     parallel_separations: Option<usize>,
+    /// Picture height.
+    video_quality: Option<u32>,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -202,6 +206,26 @@ pub fn save_parallel_separations(count: usize) -> Result<usize, String> {
     Ok(count)
 }
 
+/// Video size, as chosen in the desktop GUI.
+pub fn load_saved_video_quality() -> VideoQuality {
+    load_video_quality_from(&saved_settings_path())
+}
+
+fn load_video_quality_from(path: &Path) -> VideoQuality {
+    read_settings(path)
+        .and_then(|s| VideoQuality::from_height(s.video_quality?))
+        .unwrap_or_default()
+}
+
+pub fn save_video_quality(quality: VideoQuality) -> Result<(), String> {
+    write_setting(
+        &saved_settings_path(),
+        "video_quality",
+        quality.height().into(),
+    )
+    .map_err(|e| format!("บันทึกการตั้งค่าความละเอียดวิดีโอไม่สำเร็จ: {e}"))
+}
+
 /// Set one field of the settings file, keeping the others.
 fn write_setting(path: &Path, key: &str, value: serde_json::Value) -> std::io::Result<()> {
     let mut settings = std::fs::read_to_string(path)
@@ -230,7 +254,7 @@ pub fn help_text() -> &'static str {
 ตัวแปรสภาพแวดล้อม:
   RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_FFMPEG, RUSTOKE_DEMUCS,
   RUSTOKE_CLOUDFLARED, RUSTOKE_DEMUCS_MODEL, RUSTOKE_NO_TUNNEL=1,
-  RUSTOKE_DATA_DIR
+  RUSTOKE_DATA_DIR, RUSTOKE_RENDERER=wgpu|glow (บังคับระบบแสดงผล)
   โมเดลแยกเสียง: htdemucs, htdemucs_ft, ... (Demucs), spleeter-2stems,
   uvr-mdxnet-9482 (Sherpa-ONNX)
 "
@@ -398,6 +422,20 @@ mod tests {
         assert_eq!(load_demucs_model_from(&path).as_deref(), Some("htdemucs"));
         write_setting(&path, "use_lan_link", false.into()).unwrap();
         assert!(!load_use_lan_link_from(&path));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_video_quality_defaults_to_360p() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_video_quality_from(&path), VideoQuality::P360);
+        write_setting(&path, "video_quality", 720.into()).unwrap();
+        assert_eq!(load_video_quality_from(&path), VideoQuality::P720);
+        write_setting(&path, "video_quality", 999.into()).unwrap();
+        assert_eq!(load_video_quality_from(&path), VideoQuality::P360);
         let _ = std::fs::remove_file(&path);
     }
 

@@ -8,7 +8,7 @@ license = "GPL-2.0-or-later"
 [dependencies]
 axum = "0.8"
 cpal = "0.18"
-eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu_no_default_features", "x11", "wayland", "default_fonts"] }
 egui = "0.38"
 egui-phosphor = "0.15"
 flate2 = "1"
@@ -21,6 +21,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "fs", "signal", "io-util", "net"] }
 tokio-util = "0.7"
+# Only selects the graphics backends eframe uses; machines without them fall back to glow.
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "dx12", "vulkan"] }
 uuid = { version = "1", features = ["v4"] }
 
 # .deb metadata, used by packaging/build-linux.sh. ffmpeg is not listed: the app downloads it.
@@ -35,6 +37,13 @@ assets = [
     ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/rustoke.png", "644"],
     ["README.md", "usr/share/doc/rustoke/README.md", "644"],
 ]
+
+# Unoptimized pixel and audio loops are too slow to judge the app by with `cargo run`.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

@@ -1,4 +1,4 @@
-//! Side panel: separation model and YouTube login.
+//! Side panel: separation, video quality, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -6,6 +6,7 @@ use super::View;
 use super::theme::*;
 use super::widgets::*;
 use crate::config::{self, SPLEETER_2STEMS_MODEL, UVR_MDXNET_9482_MODEL};
+use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
 
 /// Selectable separation models (name, Thai description).
@@ -62,6 +63,32 @@ fn parallel_section(ui: &mut Ui, view: &View) {
     );
 }
 
+fn video_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ความละเอียดวิดีโอ", 14.0));
+    ui.add_space(4.0);
+    let current = view.shared.video_quality();
+    ui.horizontal(|ui| {
+        for quality in VideoQuality::ALL {
+            let label = format!("{}p", quality.height());
+            if ui.selectable_label(current == quality, label).clicked()
+                && current != quality
+                && let Err(error) = view.shared.set_video_quality(quality)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    ui.add_space(4.0);
+    wrapped(
+        ui,
+        text(
+            "720p คมชัดกว่าบนจอใหญ่ แต่ใช้อินเทอร์เน็ตและเครื่องทำงานมากกว่า · มีผลกับวิดีโอเพลงถัดไป",
+            12.0,
+            DIM,
+        ),
+    );
+}
+
 pub struct SettingsPanel {
     model_input: String,
     model_error: Option<String>,
@@ -85,6 +112,8 @@ impl SettingsPanel {
                 self.model_section(ui, view);
                 divider(ui, 16.0);
                 parallel_section(ui, view);
+                divider(ui, 16.0);
+                video_section(ui, view);
                 divider(ui, 16.0);
                 cheers_section(ui, view);
                 divider(ui, 16.0);

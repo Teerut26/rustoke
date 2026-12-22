@@ -4,16 +4,19 @@ use std::sync::Arc;
 
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Galley, Rect, Sense, Shape, TextureHandle,
-    TextureOptions, Ui, Vec2, emath::TSTransform, pos2, text::LayoutJob,
+    TextureId, TextureOptions, Ui, Vec2, emath::TSTransform, pos2, text::LayoutJob,
 };
+use eframe::egui_wgpu::RenderState;
 use egui_phosphor::regular as icons;
 
 use super::lyrics_dialog::LyricsTarget;
 use super::theme::*;
 use super::widgets::*;
+use super::yuv::YuvPicture;
 use super::{Requests, View};
 use crate::model::{Lyrics, Song};
 use crate::state::Shared;
+use crate::video::Picture;
 
 const VIDEO_ASPECT: f32 = 16.0 / 9.0;
 /// Most lyric lines shown on each side of the active one.
@@ -138,22 +141,38 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
 }
 
 /// Texture holding the newest video frame of the current song.
-#[derive(Default)]
 pub struct VideoPicture {
     song_id: Option<String>,
     seq: u64,
-    texture: Option<TextureHandle>,
+    /// What to paint; none until the song's first frame.
+    texture: Option<TextureId>,
+    /// Converts frames on the GPU; none when running on OpenGL.
+    yuv: Option<YuvPicture>,
+    rgb: Option<TextureHandle>,
 }
 
 impl VideoPicture {
+    pub fn new(gpu: Option<RenderState>) -> Self {
+        Self {
+            song_id: None,
+            seq: 0,
+            texture: None,
+            yuv: gpu.map(YuvPicture::new),
+            rgb: None,
+        }
+    }
+
+    pub fn accepts_yuv(&self) -> bool {
+        self.yuv.is_some()
+    }
+
     /// Upload the newest frame; forget the old picture when the song changes.
     pub fn update(&mut self, ctx: &egui::Context, shared: &Shared, current: Option<&Song>) {
         let song_id = current.map(|song| song.id.as_str());
         if self.song_id.as_deref() != song_id {
-            *self = Self {
-                song_id: song_id.map(str::to_string),
-                ..Self::default()
-            };
+            self.song_id = song_id.map(str::to_string);
+            self.seq = 0;
+            self.texture = None;
         }
         if !current.is_some_and(|song| song.mode.is_video()) {
             return;
@@ -162,13 +181,20 @@ impl VideoPicture {
             return;
         };
         self.seq = frame.seq;
-        match &mut self.texture {
-            Some(texture) => texture.set(frame.image, TextureOptions::LINEAR),
-            None => {
-                let name = "rustoke_video_frame";
-                self.texture = Some(ctx.load_texture(name, frame.image, TextureOptions::LINEAR));
+        self.texture = match (&frame.picture, &mut self.yuv, &mut self.rgb) {
+            (Picture::Yuv(yuv), Some(converter), _) => Some(converter.upload(yuv)),
+            // The decoder only produces YUV when there is a converter.
+            (Picture::Yuv(_), None, _) => None,
+            (Picture::Rgb(image), _, Some(texture)) => {
+                texture.set(image.clone(), TextureOptions::LINEAR);
+                Some(texture.id())
             }
-        }
+            (Picture::Rgb(image), _, rgb) => {
+                let name = "rustoke_video_frame";
+                let texture = ctx.load_texture(name, image.clone(), TextureOptions::LINEAR);
+                Some(rgb.insert(texture).id())
+            }
+        };
     }
 
     fn show(&self, ui: &mut Ui, error: Option<&str>) {
@@ -182,8 +208,8 @@ impl VideoPicture {
         let size = Vec2::new(width, width / VIDEO_ASPECT);
         ui.add_space((available.y - size.y) / 2.0);
         ui.vertical_centered(|ui| {
-            if let Some(texture) = &self.texture {
-                ui.image((texture.id(), size));
+            if let Some(texture) = self.texture {
+                ui.image((texture, size));
                 if let Some(error) = error {
                     ui.add_space(6.0);
                     wrapped(ui, warning(&format!("วิดีโอ: {error}"), 12.5));

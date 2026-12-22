@@ -179,6 +179,18 @@ pub async fn separate_vocals(
     Ok((instrumental_dst, vocals_dst))
 }
 
+/// Threads for one Sherpa-ONNX separation when `parallel` songs may be separated
+/// at once. A third thread makes the models slower, not faster, and half of the
+/// cores stay free for playback.
+pub fn sherpa_threads(parallel: usize) -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    threads_for(cores, parallel)
+}
+
+fn threads_for(cores: usize, parallel: usize) -> usize {
+    (cores / 2 / parallel.max(1)).clamp(1, 2)
+}
+
 /// Run Sherpa-ONNX two-stem separation (Spleeter 2-stems or UVR MDX-Net) and place
 /// `vocals.wav` and `instrumental.wav` at the root of `workdir`.
 pub async fn separate_vocals_sherpa(
@@ -186,6 +198,7 @@ pub async fn separate_vocals_sherpa(
     sherpa_program: &str,
     input_wav: &Path,
     workdir: &Path,
+    threads: usize,
     cancel: &CancellationToken,
 ) -> Result<(PathBuf, PathBuf), CmdError> {
     let vocals_dst = workdir.join("vocals.wav");
@@ -212,7 +225,7 @@ pub async fn separate_vocals_sherpa(
             ));
         }
     }
-    args.push("--num-threads=1".into());
+    args.push(format!("--num-threads={threads}"));
     args.push(format!("--input-wav={}", input_wav.to_string_lossy()));
     args.push(format!(
         "--output-vocals-wav={}",
@@ -272,5 +285,19 @@ pub async fn check_dependencies(
         demucs,
         sherpa: installer::sherpa_available(),
         cloudflared,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn separation_threads_leave_cores_for_playback() {
+        assert_eq!(threads_for(8, 1), 2);
+        assert_eq!(threads_for(8, 2), 2);
+        assert_eq!(threads_for(8, 4), 1);
+        assert_eq!(threads_for(2, 2), 1);
+        assert_eq!(threads_for(1, 0), 1);
     }
 }

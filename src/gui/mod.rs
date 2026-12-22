@@ -13,6 +13,8 @@ mod stage;
 mod stage_window;
 mod theme;
 mod widgets;
+mod window;
+mod yuv;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,6 +33,7 @@ use settings_panel::SettingsPanel;
 use stage::VideoPicture;
 use theme::*;
 use widgets::*;
+pub use window::run;
 
 /// Repaint intervals. Input, finished background work and new video frames
 /// repaint immediately; these only cover clocks and changes made by others.
@@ -62,7 +65,7 @@ struct Requests {
     open_lyrics: Option<LyricsTarget>,
 }
 
-pub struct RustokeApp {
+struct RustokeApp {
     shared: Arc<Shared>,
     _audio: AudioHost,
     fullscreen: bool,
@@ -78,12 +81,15 @@ pub struct RustokeApp {
 }
 
 impl RustokeApp {
-    pub fn new(ctx: &egui::Context, shared: Arc<Shared>, audio: AudioHost) -> Self {
+    fn new(cc: &eframe::CreationContext, shared: Arc<Shared>, audio: AudioHost) -> Self {
+        let ctx = &cc.egui_ctx;
         theme::setup(ctx);
         let waker = ctx.clone();
         shared
             .video
             .set_frame_waker(move || waker.request_repaint());
+        let picture = VideoPicture::new(cc.wgpu_render_state.clone());
+        shared.video.set_yuv(picture.accepts_yuv());
         Self {
             _audio: audio,
             fullscreen: false,
@@ -94,7 +100,7 @@ impl RustokeApp {
             settings: SettingsPanel::new(shared.demucs_model()),
             add: AddDialog::new(),
             lyrics: None,
-            picture: VideoPicture::default(),
+            picture,
             shared,
         }
     }

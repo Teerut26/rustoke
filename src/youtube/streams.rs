@@ -7,6 +7,8 @@ use innertube_rs::endpoints::player::{resolve_stream_url_full, select_format};
 use innertube_rs::models::video::PlayerResponse;
 use innertube_rs::{FormatFilter, FormatType, Innertube, QualityPreference, StreamingFormat};
 
+use crate::video::VideoQuality;
+
 use super::{STREAM_CLIENTS, fetch_player_response, map_innertube_error};
 
 /// Resolve a playable audio stream URL + container extension from a player response.
@@ -53,6 +55,7 @@ fn audio_ext_for_mime(mime: &str) -> &'static str {
 pub struct VideoStreams {
     pub audio_url: String,
     pub video_url: String,
+    pub quality: VideoQuality,
     /// User-Agent of the InnerTube client that issued the stream URLs.
     pub user_agent: String,
 }
@@ -78,8 +81,12 @@ fn user_agent_for_stream_url(url: &str) -> &'static str {
     }
 }
 
-/// Pick a video-only stream suitable for in-app playback (H.264/MP4, <= 720p preferred).
-fn select_video_format(info: &PlayerResponse) -> Result<&StreamingFormat, String> {
+/// Pick a video-only stream suitable for in-app playback (MP4, no
+/// larger than the chosen quality when possible).
+fn select_video_format(
+    info: &PlayerResponse,
+    quality: VideoQuality,
+) -> Result<&StreamingFormat, String> {
     let streaming_data = info
         .streaming_data
         .as_ref()
@@ -102,17 +109,18 @@ fn select_video_format(info: &PlayerResponse) -> Result<&StreamingFormat, String
         .into_iter()
         .find(|group| !group.is_empty())
         .ok_or_else(|| "ไม่พบฟอร์แมตวิดีโอจาก YouTube".to_string())?;
-    // Prefer the highest available up to 720p (fast to decode), otherwise the
-    // smallest one above it.
+    // Prefer the highest available up to the chosen quality, otherwise the
+    // smallest one above it. Nearly every machine decodes H.264 in hardware.
+    let is_h264 = |f: &StreamingFormat| f.mime_type.contains("avc1");
     let capped = candidates
         .iter()
-        .filter(|f| f.height.unwrap_or(0) <= 720)
-        .max_by_key(|f| (f.height.unwrap_or(0), f.bitrate));
+        .filter(|f| f.height.unwrap_or(0) <= quality.height())
+        .max_by_key(|f| (f.height.unwrap_or(0), is_h264(f), f.bitrate));
     capped
         .or_else(|| {
             candidates
                 .iter()
-                .min_by_key(|f| (f.height.unwrap_or(u32::MAX), f.bitrate))
+                .min_by_key(|f| (f.height.unwrap_or(u32::MAX), !is_h264(f), f.bitrate))
         })
         .copied()
         .ok_or_else(|| "ไม่พบฟอร์แมตวิดีโอจาก YouTube".to_string())
@@ -121,14 +129,16 @@ fn select_video_format(info: &PlayerResponse) -> Result<&StreamingFormat, String
 fn resolve_video_streams_from_response(
     client: &Innertube,
     info: &PlayerResponse,
+    quality: VideoQuality,
 ) -> Result<VideoStreams, String> {
     let (audio_url, _ext) = resolve_audio_stream(client, info)?;
-    let video_format = select_video_format(info)?;
+    let video_format = select_video_format(info, quality)?;
     let video_url = stream_url(client, video_format)?;
     let user_agent = user_agent_for_stream_url(&audio_url).to_string();
     Ok(VideoStreams {
         audio_url,
         video_url,
+        quality,
         user_agent,
     })
 }
@@ -167,6 +177,7 @@ async fn probe_open_range(http: &reqwest::Client, url: &str) -> bool {
 pub async fn resolve_video_streams_skipping(
     client: &Innertube,
     video_id: &str,
+    quality: VideoQuality,
     skip_urls: &[String],
 ) -> Result<VideoStreams, String> {
     let http = &client.session.http_client;
@@ -175,7 +186,7 @@ pub async fn resolve_video_streams_skipping(
     for client_name in STREAM_CLIENTS {
         let result = fetch_player_response(client, video_id, client_name)
             .await
-            .and_then(|info| resolve_video_streams_from_response(client, &info));
+            .and_then(|info| resolve_video_streams_from_response(client, &info, quality));
         let streams = match result {
             Ok(streams) => streams,
             Err(e) => {

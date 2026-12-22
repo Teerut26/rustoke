@@ -26,7 +26,7 @@ use crate::audio::EngineHandle;
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::media::Deps;
-use crate::video::VideoPlayer;
+use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
 
 pub use control::Control;
@@ -94,6 +94,7 @@ pub struct Shared {
     pub yt_account_client: AsyncMutex<Option<Arc<Innertube>>>,
     pub tunnel: Mutex<TunnelState>,
     pub video: VideoPlayer,
+    video_quality: Mutex<VideoQuality>,
     /// Wakes the tunnel supervisor after tools were (re)installed.
     pub tools_changed: Notify,
     runtime: OnceLock<tokio::runtime::Handle>,
@@ -147,6 +148,7 @@ impl Shared {
             yt_account_client: AsyncMutex::new(None),
             tunnel: Mutex::new(tunnel),
             video: VideoPlayer::default(),
+            video_quality: Mutex::new(config::load_saved_video_quality()),
             tools_changed: Notify::new(),
             runtime: OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
@@ -206,6 +208,17 @@ impl Shared {
     pub fn set_parallel_separations(&self, count: usize) -> Result<(), String> {
         let saved = config::save_parallel_separations(count)?;
         self.demucs_limit.set_limit(saved);
+        Ok(())
+    }
+
+    pub fn video_quality(&self) -> VideoQuality {
+        *self.video_quality.lock().unwrap()
+    }
+
+    /// Persist the picture size. Applies from the next video.
+    pub fn set_video_quality(&self, quality: VideoQuality) -> Result<(), String> {
+        config::save_video_quality(quality)?;
+        *self.video_quality.lock().unwrap() = quality;
         Ok(())
     }
 

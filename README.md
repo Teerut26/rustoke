@@ -9,6 +9,7 @@
 ## ฟีเจอร์
 
 - **จอคาราโอเกะ (egui)**: ชื่อเพลง, ศิลปิน, ผู้เพิ่ม, คิวถัดไป, เนื้อเพลงซิงค์ไฮไลต์บรรทัดปัจจุบัน, แถบเวลา/seek
+- **วิดีโอบน GPU**: แสดงผลและแปลงสีวิดีโอด้วย wgpu, ถอดรหัสด้วยฮาร์ดแวร์เมื่อเครื่องรองรับ, เลือก 360p/720p ได้ในหน้าตั้งค่า
 - **เพิ่มเพลงจากโปรแกรมหลักได้เลย**: กดปุ่ม “＋ เพิ่มเพลง” บนหน้าจอหลัก (หรือปุ่มบนหน้า “พร้อมร้องเพลง”) เพื่อค้นหา YouTube หรือวางลิงก์แล้วเพิ่มเข้าคิวทันที โดยไม่ต้องใช้มือถือ (เครื่องหลักเพิ่มได้ไม่จำกัดจำนวน)
 - **แผงควบคุม**: เล่น/หยุดชั่วคราว, เริ่มใหม่, ข้ามเพลง, ปรับคีย์ −6…+6 ครึ่งเสียง, ความเร็ว 0.50x–1.50x, สลับ **คาราโอเกะ (ตัดเสียงร้อง)** / **เสียงต้นฉบับ**, ปรับระดับเสียงร้องและเสียงรวม
 - **เลือกโหมดต่อเพลงตอนเพิ่มเข้าคิว** (ทั้งหน้าจอหลักและเว็บมือถือ):
@@ -158,6 +159,7 @@ cargo build --release
 | `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
 | `RUSTOKE_DEMUCS_MODEL` | `spleeter-2stems` | ชื่อโมเดลแยกเสียง: `spleeter-2stems`, `uvr-mdxnet-9482` (Sherpa-ONNX) หรือชื่อโมเดล Demucs เช่น `htdemucs` (ถ้าตั้งไว้จะมากกว่าค่าที่เลือกและบันทึกจาก GUI) |
 | `RUSTOKE_NO_TUNNEL` | – | `1` = ปิด tunnel เหมือน `--no-tunnel` |
+| `RUSTOKE_RENDERER` | อัตโนมัติ | บังคับระบบแสดงผล `wgpu` หรือ `glow` (OpenGL) — ปกติใช้ wgpu (Metal/Vulkan/DX12) และสลับไป OpenGL เองเมื่อการ์ดจอไม่รองรับ |
 | `RUSTOKE_DATA_DIR` | ตามระบบปฏิบัติการ | ตำแหน่งโฟลเดอร์ข้อมูลแอป/เครื่องมือที่ติดตั้งอัตโนมัติ |
 | `RUSTOKE_NULL_AUDIO` | – | `1` = ใช้เสียงจำลอง (ไม่ต้องมีอุปกรณ์เสียง) สำหรับทดสอบ/เซิร์ฟเวอร์ |
 
@@ -243,7 +245,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน cpal/null audio (`output.rs`, `consumer.rs`), decode/resample (`decode.rs`), `snapshot.rs` |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
-| `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), หน้าว่าง (`idle.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), หน้าต่างย่อย (`*_dialog.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
+| `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), หน้าว่าง (`idle.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), หน้าต่างย่อย (`*_dialog.rs`), เปิดหน้าต่าง/เลือก wgpu หรือ OpenGL (`window.rs`), แปลงสีวิดีโอบน GPU (`yuv.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
 | `src/util.rs` | helper เล็ก ๆ ที่ใช้ร่วมกัน (ตัด ANSI, หาไฟล์, ตัดข้อความ) |
 | `web/src/` | หน้าเว็บรีโมตมือถือ: React + TypeScript + Vite + Lucide (แสดงผลอย่างเดียว) |
 | `web/wasm/` | ตรรกะของเว็บรีโมต (สถานะ, เรียก API, ข้อความ) เป็น Rust คอมไพล์เป็น WASM |

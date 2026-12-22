@@ -234,16 +234,18 @@ impl Shared {
         video_id: &str,
         skip_urls: &[String],
     ) -> Result<VideoStreams, String> {
+        let quality = self.video_quality();
+        let resolve = async |client: &Innertube| {
+            youtube::resolve_video_streams_skipping(client, video_id, quality, skip_urls).await
+        };
         let client = self.anonymous_client().await?;
-        let error =
-            match youtube::resolve_video_streams_skipping(&client, video_id, skip_urls).await {
-                Ok(streams) => return Ok(streams),
-                Err(e) => e,
-            };
+        let error = match resolve(&client).await {
+            Ok(streams) => return Ok(streams),
+            Err(e) => e,
+        };
         if youtube::is_login_error(&error)
             && let Some(account) = self.account_client().await
-            && let Ok(streams) =
-                youtube::resolve_video_streams_skipping(&account, video_id, skip_urls).await
+            && let Ok(streams) = resolve(&account).await
         {
             return Ok(streams);
         }

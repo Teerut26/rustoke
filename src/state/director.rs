@@ -12,6 +12,7 @@ use crate::audio::{EngineHandle, StereoFrame, parse_pcm_f32le_stereo};
 use crate::installer;
 use crate::media::run_command;
 use crate::model::{PlayMode, Song, SongStatus};
+use crate::video::VideoSource;
 use crate::youtube::VideoStreams;
 
 const TICK: Duration = Duration::from_millis(120);
@@ -147,8 +148,11 @@ impl Shared {
         match streams {
             Some(streams) => self.video.start(
                 self.ffmpeg_program(),
-                streams.video_url,
-                streams.user_agent,
+                VideoSource {
+                    url: streams.video_url,
+                    user_agent: streams.user_agent,
+                    quality: streams.quality,
+                },
                 self.engine.clone(),
             ),
             None => self.video.stop(),

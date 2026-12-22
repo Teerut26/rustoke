@@ -19,9 +19,7 @@ mod video;
 mod youtube;
 mod youtube_auth;
 
-use audio::AudioHost;
 use config::Config;
-use gui::RustokeApp;
 use state::{Cmd, Shared};
 use tokio::sync::mpsc;
 
@@ -89,7 +87,7 @@ fn run(cfg: Config) -> Result<(), String> {
         return Ok(());
     }
 
-    let result = run_window(shared.clone(), audio_host);
+    let result = gui::run(shared.clone(), audio_host);
     shared.request_shutdown();
     shared.cleanup_cache_root();
     let _ = done_rx.recv_timeout(Duration::from_secs(3));
@@ -148,27 +146,6 @@ fn print_headless_info(shared: &Shared) {
     } else {
         println!("Tunnel: กำลังเชื่อมต่อ Cloudflare Quick Tunnel (URL จะแสดงเมื่อพร้อม)");
     }
-}
-
-fn run_window(shared: Arc<Shared>, audio_host: AudioHost) -> eframe::Result {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1320.0, 840.0])
-            .with_min_inner_size([1020.0, 700.0])
-            .with_title("Rustoke — คาราโอเกะ")
-            // Matches packaging/rustoke.desktop so Linux docks show the right icon.
-            .with_app_id("rustoke")
-            .with_icon(
-                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png"))
-                    .unwrap_or_default(),
-            ),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "Rustoke",
-        options,
-        Box::new(move |cc| Ok(Box::new(RustokeApp::new(&cc.egui_ctx, shared, audio_host)))),
-    )
 }
 
 /// Wait for Ctrl+C (or SIGTERM on Unix).

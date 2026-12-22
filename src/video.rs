@@ -19,10 +19,7 @@ use eframe::egui::ColorImage;
 
 use crate::audio::EngineHandle;
 
-const VIDEO_WIDTH: usize = 640;
-const VIDEO_HEIGHT: usize = 360;
 const VIDEO_FPS: f64 = 30.0;
-const FRAME_BYTES: usize = VIDEO_WIDTH * VIDEO_HEIGHT * 3;
 /// Decoded frames buffered ahead of the audio clock to absorb network/decode jitter.
 const DECODE_BUFFER_FRAMES: usize = 8;
 /// A frame is shown once its timestamp is within this window of the audio clock.
@@ -38,11 +35,118 @@ const PAUSED_WAIT: Duration = Duration::from_millis(12);
 /// Work limit before the audio clock is sampled again.
 const MAX_FRAMES_PER_TICK: usize = 90;
 
+/// Picture size chosen in the settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VideoQuality {
+    #[default]
+    P360,
+    P720,
+}
+
+impl VideoQuality {
+    pub const ALL: [Self; 2] = [Self::P360, Self::P720];
+
+    pub fn height(self) -> u32 {
+        match self {
+            Self::P360 => 360,
+            Self::P720 => 720,
+        }
+    }
+
+    pub fn from_height(height: u32) -> Option<Self> {
+        Self::ALL.into_iter().find(|q| q.height() == height)
+    }
+
+    fn frame_size(self) -> [usize; 2] {
+        let height = self.height() as usize;
+        [height * 16 / 9, height]
+    }
+}
+
+/// Planar YUV 4:2:0 (BT.709, limited range) exactly as ffmpeg writes it.
+pub struct YuvFrame {
+    pub size: [usize; 2],
+    data: Vec<u8>,
+}
+
+impl YuvFrame {
+    /// Sizes of the Y, U and V planes. Frame sizes are always even.
+    pub fn plane_sizes([width, height]: [usize; 2]) -> [[usize; 2]; 3] {
+        let chroma = [width / 2, height / 2];
+        [[width, height], chroma, chroma]
+    }
+
+    /// Each plane's bytes and size.
+    pub fn planes(&self) -> [(&[u8], [usize; 2]); 3] {
+        let mut rest = self.data.as_slice();
+        Self::plane_sizes(self.size).map(|size| {
+            let (plane, tail) = rest.split_at(size[0] * size[1]);
+            rest = tail;
+            (plane, size)
+        })
+    }
+}
+
+/// Ready for upload, so the UI thread never touches pixels.
+#[derive(Clone)]
+pub enum Picture {
+    /// Converted to RGB on the GPU.
+    Yuv(Arc<YuvFrame>),
+    /// For the OpenGL fallback.
+    Rgb(Arc<ColorImage>),
+}
+
+/// What ffmpeg is asked to write.
+#[derive(Clone, Copy)]
+struct FrameFormat {
+    size: [usize; 2],
+    yuv: bool,
+}
+
+impl FrameFormat {
+    fn bytes(self) -> usize {
+        let pixels = self.size[0] * self.size[1];
+        if self.yuv { pixels * 3 / 2 } else { pixels * 3 }
+    }
+
+    fn read(self, input: &mut impl Read) -> std::io::Result<Picture> {
+        let mut data = vec![0u8; self.bytes()];
+        input.read_exact(&mut data)?;
+        Ok(if self.yuv {
+            Picture::Yuv(Arc::new(YuvFrame {
+                size: self.size,
+                data,
+            }))
+        } else {
+            Picture::Rgb(Arc::new(ColorImage::from_rgb(self.size, &data)))
+        })
+    }
+
+    /// Fit the picture into the frame, in the colours the shader expects.
+    fn filter(self) -> String {
+        let [w, h] = self.size;
+        let colors = if self.yuv {
+            ":out_color_matrix=bt709:out_range=tv"
+        } else {
+            ""
+        };
+        format!(
+            "scale={w}:{h}:force_original_aspect_ratio=decrease{colors},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
+        )
+    }
+}
+
 #[derive(Clone)]
 pub struct VideoFrame {
     pub seq: u64,
-    /// Already converted for upload, so the UI thread never touches pixels.
-    pub image: Arc<ColorImage>,
+    pub picture: Picture,
+}
+
+/// Where a video comes from.
+pub struct VideoSource {
+    pub url: String,
+    pub user_agent: String,
+    pub quality: VideoQuality,
 }
 
 #[derive(Default)]
@@ -64,6 +168,7 @@ struct PlayerCtl {
 pub struct VideoPlayer {
     shared: Arc<Mutex<VideoShared>>,
     waker: Arc<OnceLock<FrameWaker>>,
+    yuv: AtomicBool,
     ctl: Mutex<PlayerCtl>,
 }
 
@@ -74,9 +179,14 @@ impl VideoPlayer {
         let _ = self.waker.set(Box::new(waker));
     }
 
-    /// Start streaming a video URL and syncing frames to `engine`'s position.
+    /// Whether the UI can show YUV frames. Applies to the next video.
+    pub fn set_yuv(&self, yuv: bool) {
+        self.yuv.store(yuv, Ordering::Relaxed);
+    }
+
+    /// Start streaming a video and syncing frames to `engine`'s position.
     /// Stops any previous video first.
-    pub fn start(&self, ffmpeg: String, url: String, user_agent: String, engine: EngineHandle) {
+    pub fn start(&self, ffmpeg: String, source: VideoSource, engine: EngineHandle) {
         self.stop();
         let stop = Arc::new(AtomicBool::new(false));
         let session = Session {
@@ -84,8 +194,11 @@ impl VideoPlayer {
             waker: self.waker.clone(),
             stop: stop.clone(),
             ffmpeg,
-            url,
-            user_agent,
+            format: FrameFormat {
+                size: source.quality.frame_size(),
+                yuv: self.yuv.load(Ordering::Relaxed),
+            },
+            source,
             engine,
         };
         let handle = thread::Builder::new()
@@ -126,7 +239,7 @@ impl VideoPlayer {
 /// I/O and can react to seeks immediately by stopping/replacing the decoder.
 struct Decoder {
     child: Child,
-    rx: Receiver<ColorImage>,
+    rx: Receiver<Picture>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -144,22 +257,23 @@ impl Decoder {
 
 fn spawn_decoder(
     ffmpeg: &str,
-    url: &str,
-    user_agent: &str,
+    source: &VideoSource,
+    format: FrameFormat,
     start_secs: f64,
+    hardware: bool,
 ) -> Result<Decoder, String> {
-    let vf = format!(
-        "scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2",
-        w = VIDEO_WIDTH,
-        h = VIDEO_HEIGHT
-    );
     let mut cmd = Command::new(ffmpeg);
-    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin"])
-        .args(["-user_agent", user_agent])
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin"]);
+    if hardware {
+        // ffmpeg decodes in software by itself when nothing suitable is found.
+        cmd.args(["-hwaccel", "auto"]);
+    }
+    let pix_fmt = if format.yuv { "yuv420p" } else { "rgb24" };
+    cmd.args(["-user_agent", &source.user_agent])
         .args(["-ss", &format!("{:.3}", start_secs.max(0.0))])
-        .args(["-i", url, "-an", "-vf", &vf])
+        .args(["-i", &source.url, "-an", "-vf", &format.filter()])
         .args(["-r", &VIDEO_FPS.to_string()])
-        .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"])
+        .args(["-f", "rawvideo", "-pix_fmt", pix_fmt, "pipe:1"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -170,15 +284,13 @@ fn spawn_decoder(
         .stdout
         .take()
         .ok_or_else(|| "อ่านข้อมูลวิดีโอจาก ffmpeg ไม่สำเร็จ".to_string())?;
-    let (tx, rx) = mpsc::sync_channel::<ColorImage>(DECODE_BUFFER_FRAMES);
+    let (tx, rx) = mpsc::sync_channel::<Picture>(DECODE_BUFFER_FRAMES);
     let handle = match thread::Builder::new()
         .name("rustoke-video-decoder".to_string())
         .spawn(move || {
-            let mut buf = vec![0u8; FRAME_BYTES];
             // Ends on EOF, a dead decoder, or when the receiver is dropped.
-            while stdout.read_exact(&mut buf).is_ok() {
-                let image = ColorImage::from_rgb([VIDEO_WIDTH, VIDEO_HEIGHT], &buf);
-                if tx.send(image).is_err() {
+            while let Ok(picture) = format.read(&mut stdout) {
+                if tx.send(picture).is_err() {
                     return;
                 }
             }
@@ -203,8 +315,8 @@ struct Session {
     waker: Arc<OnceLock<FrameWaker>>,
     stop: Arc<AtomicBool>,
     ffmpeg: String,
-    url: String,
-    user_agent: String,
+    source: VideoSource,
+    format: FrameFormat,
     engine: EngineHandle,
 }
 
@@ -226,13 +338,13 @@ impl Session {
         self.stop.load(Ordering::SeqCst)
     }
 
-    fn publish_frame(&self, image: ColorImage) {
+    fn publish_frame(&self, picture: Picture) {
         {
             let mut sh = self.shared.lock().unwrap();
             sh.seq += 1;
             sh.frame = Some(VideoFrame {
                 seq: sh.seq,
-                image: Arc::new(image),
+                picture,
             });
             sh.error = None;
         }
@@ -254,7 +366,9 @@ impl Session {
     fn run(self) {
         let mut active: Option<ActiveDecoder> = None;
         // Decoded frame waiting for the audio clock to reach its timestamp.
-        let mut pending: Option<(f64, ColorImage)> = None;
+        let mut pending: Option<(f64, Picture)> = None;
+        // Turned off if the graphics driver cannot decode this video.
+        let mut hardware = true;
 
         while !self.stopped() {
             let snap = self.engine.snapshot();
@@ -279,43 +393,52 @@ impl Session {
                 if self.stopped() {
                     break;
                 }
-                if let Some((due, image)) = pending.take() {
+                if let Some((due, picture)) = pending.take() {
                     if due > pos + FRAME_EARLY_TOLERANCE {
                         // Due in the future: wait near its timestamp.
                         if !snap.paused {
                             wait = Duration::from_secs_f64((due - pos).clamp(0.002, 0.006));
                         }
-                        pending = Some((due, image));
+                        pending = Some((due, picture));
                         break;
                     }
                     // Frames that are too old (seek / decode lag) are dropped to
                     // catch up quickly.
                     if due >= pos - FRAME_LATE_TOLERANCE {
-                        self.publish_frame(image);
+                        self.publish_frame(picture);
                     }
                     continue;
                 }
 
                 let dec = match &mut active {
                     Some(dec) => dec,
-                    None => match spawn_decoder(&self.ffmpeg, &self.url, &self.user_agent, pos) {
-                        Ok(decoder) => active.insert(ActiveDecoder {
-                            decoder,
-                            start_secs: pos,
-                            received: 0,
-                        }),
-                        Err(e) => {
-                            self.report_error(e);
-                            return;
+                    None => {
+                        match spawn_decoder(&self.ffmpeg, &self.source, self.format, pos, hardware)
+                        {
+                            Ok(decoder) => active.insert(ActiveDecoder {
+                                decoder,
+                                start_secs: pos,
+                                received: 0,
+                            }),
+                            Err(e) => {
+                                self.report_error(e);
+                                return;
+                            }
                         }
-                    },
+                    }
                 };
                 match dec.decoder.rx.try_recv() {
-                    Ok(image) => {
-                        pending = Some((dec.next_frame_time(), image));
+                    Ok(picture) => {
+                        pending = Some((dec.next_frame_time(), picture));
                         dec.received += 1;
                     }
                     Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) if hardware && dec.received == 0 => {
+                        hardware = false;
+                        if let Some(dec) = active.take() {
+                            dec.decoder.stop();
+                        }
+                    }
                     Err(TryRecvError::Disconnected) => {
                         // Decoder reached EOF or died. Report an error only if the
                         // track still has a substantial way to go.
@@ -340,5 +463,37 @@ impl Session {
         if let Some(dec) = active {
             dec.decoder.stop();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn yuv_frames_split_into_planes() {
+        let format = FrameFormat {
+            size: [4, 2],
+            yuv: true,
+        };
+        let bytes: Vec<u8> = (0..12).collect();
+        let Ok(Picture::Yuv(frame)) = format.read(&mut bytes.as_slice()) else {
+            panic!("expected a YUV frame");
+        };
+        let [y, u, v] = frame.planes();
+        assert_eq!(y, (&bytes[..8], [4, 2]));
+        assert_eq!(u, (&bytes[8..10], [2, 1]));
+        assert_eq!(v, (&bytes[10..], [2, 1]));
+        // A cut-off frame is the end of the video.
+        assert!(format.read(&mut &bytes[..11]).is_err());
+    }
+
+    #[test]
+    fn quality_round_trips_through_its_height() {
+        for quality in VideoQuality::ALL {
+            assert_eq!(VideoQuality::from_height(quality.height()), Some(quality));
+        }
+        assert_eq!(VideoQuality::from_height(480), None);
+        assert_eq!(VideoQuality::P720.frame_size(), [1280, 720]);
     }
 }
