@@ -1,7 +1,7 @@
 # Graph Report - rustoke  (2026-12-23)
 
 ## Corpus Check
-- 102 files · ~67,401 words
+- 102 files · ~67,418 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -181,8 +181,8 @@ Cohesion: 0.15
 Nodes (22): check_dependencies(), CmdError, Deps, move_file(), CancellationToken, Duration, Option, Path (+14 more)
 
 ### Community 12 - "theme.rs"
-Cohesion: 0.17
-Nodes (16): egui, FontDefinitions, FontFamily, FontId, paint(), Context, Rect, alpha() (+8 more)
+Cohesion: 0.14
+Nodes (19): egui, FontDefinitions, FontFamily, FontId, paint(), Context, Rect, alpha() (+11 more)
 
 ### Community 17 - "LyricsDialog"
 Cohesion: 0.19
@@ -285,12 +285,12 @@ Cohesion: 0.14
 Nodes (21): Link, Link<'a>, qr_image_has_quiet_zone_and_finder_pattern(), qr_pixels(), QrPanel, ColorImage, Option, Self (+13 more)
 
 ### Community 55 - "install_card"
-Cohesion: 0.20
-Nodes (20): add_here(), install_card(), missing_dependencies(), notice_card(), notices(), option_card(), queue_summary(), Arc (+12 more)
+Cohesion: 0.21
+Nodes (19): add_here(), install_card(), missing_dependencies(), notice_card(), notices(), option_card(), queue_summary(), Arc (+11 more)
 
 ### Community 56 - "text"
-Cohesion: 0.15
-Nodes (26): Button, Ui, candidate_row(), Ui, Requests, empty_queue(), queue_row(), Color32 (+18 more)
+Cohesion: 0.16
+Nodes (24): Button, Ui, candidate_row(), Ui, Requests, empty_queue(), queue_row(), Color32 (+16 more)
 
 ### Community 57 - "install"
 Cohesion: 0.20
@@ -440,10 +440,10 @@ Nodes (8): a_full_quota_disables_results(), added_songs_can_be_added_again(), do
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `String` connect `String` to `output.rs`, `Shared`, `player_bar.rs`, `config.rs`, `queue.rs`, `server.rs`, `installer/mod.rs`, `media.rs`, `LyricsDialog`, `download.rs`, `process.rs`, `SnapshotShared`, `youtube_auth/mod.rs`, `video.rs`, `EngineState`, `youtube.rs`, `install`, `paths.rs`, `.open_video_streams`, `widgets.rs`, `youtube/mod.rs`, `VideoQuality`, `Query`, `Lyrics`, `EngineHandle`, `heading`, `demucs.rs`, `stage.rs`, `QrPanel`, `install_card`, `text`, `spawn_reader`, `YuvPicture`, `Limiter`, `window.rs`, `control.rs`, `App`, `text.rs`, `AddDialog`, `VideoPlayer`, `api.rs`, `Reactions`, `Model`, `decode.rs`, `build.rs`, `LyricLine`, `History`, `Session`, `install_runtime`, `matching.rs`, `tunnel.rs`, `shortlist`, `YuvFrame`, `super`, `genie.rs`, `musixmatch.rs`, `Item`, `search`, `.reload_song_lyrics`, `Cmd`?**
-  _High betweenness centrality (0.601) - this node is a cross-community bridge._
+- **Why does `String` connect `String` to `output.rs`, `Shared`, `player_bar.rs`, `config.rs`, `queue.rs`, `server.rs`, `installer/mod.rs`, `media.rs`, `theme.rs`, `LyricsDialog`, `download.rs`, `process.rs`, `SnapshotShared`, `youtube_auth/mod.rs`, `video.rs`, `EngineState`, `youtube.rs`, `install`, `paths.rs`, `.open_video_streams`, `widgets.rs`, `youtube/mod.rs`, `VideoQuality`, `Query`, `Lyrics`, `EngineHandle`, `heading`, `demucs.rs`, `stage.rs`, `QrPanel`, `text`, `spawn_reader`, `YuvPicture`, `Limiter`, `window.rs`, `control.rs`, `App`, `text.rs`, `AddDialog`, `VideoPlayer`, `api.rs`, `Reactions`, `Model`, `decode.rs`, `build.rs`, `LyricLine`, `History`, `Session`, `install_runtime`, `matching.rs`, `tunnel.rs`, `shortlist`, `YuvFrame`, `super`, `genie.rs`, `musixmatch.rs`, `Item`, `search`, `.reload_song_lyrics`, `Cmd`?**
+  _High betweenness centrality (0.598) - this node is a cross-community bridge._
 - **Why does `SnapshotShared` connect `SnapshotShared` to `output.rs`, `EngineState`, `EngineHandle`, `consumer.rs`, `String`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+  _High betweenness centrality (0.049) - this node is a cross-community bridge._
 - **Why does `Shared` connect `Shared` to `config.rs`, `queue.rs`, `youtube.rs`, `VideoPlayer`, `installer/mod.rs`, `Reactions`, `VideoQuality`, `History`, `EngineHandle`, `.spawn_bg`, `Limiter`, `String`, `Cmd`?**
   _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **Are the 37 inferred relationships involving `text()` (e.g. with `.contents()` and `.key_selector()`) actually correct?**

@@ -1145,6 +1145,39 @@
       "source_location": "L123"
     },
     {
+      "id": "src_gui_widgets_badge",
+      "label": "badge()",
+      "_origin": "ast",
+      "community": 12,
+      "community_name": "theme.rs",
+      "file_type": "code",
+      "norm_label": "badge()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L235"
+    },
+    {
+      "id": "src_gui_widgets_primary_btn",
+      "label": "primary_btn()",
+      "_origin": "ast",
+      "community": 12,
+      "community_name": "theme.rs",
+      "file_type": "code",
+      "norm_label": "primary_btn()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L99"
+    },
+    {
+      "id": "src_gui_widgets_rs_color32",
+      "label": "Color32",
+      "_origin": "ast",
+      "community": 12,
+      "community_name": "theme.rs",
+      "file_type": "code",
+      "norm_label": "color32",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_gui_lyrics_dialog",
       "label": "lyrics_dialog.rs",
       "_origin": "ast",
@@ -7610,7 +7643,7 @@
       "file_type": "code",
       "norm_label": "right_click_focuses_the_field_for_pasting()",
       "source_file": "src/gui/widgets.rs",
-      "source_location": "L627"
+      "source_location": "L630"
     },
     {
       "id": "src_gui_widgets_right_click_menu_copies_the_selection",
@@ -12166,17 +12199,6 @@
       "source_location": "L250"
     },
     {
-      "id": "src_gui_widgets_primary_btn",
-      "label": "primary_btn()",
-      "_origin": "ast",
-      "community": 55,
-      "community_name": "install_card",
-      "file_type": "code",
-      "norm_label": "primary_btn()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L99"
-    },
-    {
       "id": "src_gui_widgets_rs_frame",
       "label": "Frame",
       "_origin": "ast",
@@ -12419,17 +12441,6 @@
       "source_location": "L172"
     },
     {
-      "id": "src_gui_widgets_badge",
-      "label": "badge()",
-      "_origin": "ast",
-      "community": 56,
-      "community_name": "text",
-      "file_type": "code",
-      "norm_label": "badge()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L235"
-    },
-    {
       "id": "src_gui_widgets_choice_btn",
       "label": "choice_btn()",
       "_origin": "ast",
@@ -12439,17 +12450,6 @@
       "norm_label": "choice_btn()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L146"
-    },
-    {
-      "id": "src_gui_widgets_rs_color32",
-      "label": "Color32",
-      "_origin": "ast",
-      "community": 56,
-      "community_name": "text",
-      "file_type": "code",
-      "norm_label": "color32",
-      "source_file": "",
-      "source_location": ""
     },
     {
       "id": "src_gui_widgets_rs_into",
@@ -23813,7 +23813,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui/widgets.rs",
-      "source_location": "L628",
+      "source_location": "L631",
       "weight": 1.0
     },
     {
@@ -23825,7 +23825,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui/widgets.rs",
-      "source_location": "L629",
+      "source_location": "L632",
       "weight": 1.0
     },
     {
@@ -23837,7 +23837,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/gui/widgets.rs",
-      "source_location": "L630",
+      "source_location": "L633",
       "weight": 1.0
     },
     {
@@ -62073,17 +62073,6 @@
     },
     {
       "source": "src_gui_widgets",
-      "target": "src_gui_widgets_right_click_focuses_the_field_for_pasting",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L627",
-      "weight": 1.0
-    },
-    {
-      "source": "src_gui_widgets",
       "target": "src_gui_widgets_status",
       "relation": "contains",
       "_origin": "ast",
@@ -62091,6 +62080,17 @@
       "confidence_score": 1.0,
       "source_file": "src/gui/widgets.rs",
       "source_location": "L63",
+      "weight": 1.0
+    },
+    {
+      "source": "src_gui_widgets",
+      "target": "src_gui_widgets_right_click_focuses_the_field_for_pasting",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L630",
       "weight": 1.0
     },
     {

@@ -298,7 +298,11 @@ fn login_code_card(ui: &mut Ui, code: &str, url: &str) {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             ui.label(text(url, 12.0, ACCENT).monospace());
-            if ui.add(small_btn("เปิด")).clicked() {
+            let open = ui
+                .add(small_btn("เปิด + คัดลอกโค้ด"))
+                .on_hover_text("เปิดหน้า Google ในเบราว์เซอร์ และคัดลอกโค้ดไว้ให้วางได้ทันที");
+            if open.clicked() {
+                ui.ctx().copy_text(code.to_string());
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
             }
             if ui.add(small_btn("คัดลอกลิงก์")).clicked() {
@@ -322,4 +326,53 @@ fn login_code_card(ui: &mut Ui, code: &str, url: &str) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event, Modifiers, OutputCommand, PointerButton, Pos2, RawInput};
+
+    #[test]
+    fn opening_the_login_page_also_copies_the_code() {
+        const URL: &str = "https://www.google.com/device";
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        let mut time = 0.0;
+        let mut frame = |events| {
+            time += 0.05;
+            let input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, [320.0, 400.0].into())),
+                time: Some(time),
+                events,
+                ..RawInput::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| login_code_card(ui, "ABC-DEF", URL));
+            out.textures_delta.clear();
+            out.platform_output.commands
+        };
+        // Click all over the card until the page opens.
+        for y in (0..200).step_by(8) {
+            for x in (10..310).step_by(20) {
+                let pos = Pos2::new(x as f32, y as f32);
+                let button = |pressed| Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::default(),
+                };
+                frame(vec![Event::PointerMoved(pos)]);
+                frame(vec![button(true)]);
+                let commands = frame(vec![button(false)]);
+                let opened = commands
+                    .iter()
+                    .any(|c| matches!(c, OutputCommand::OpenUrl(open) if open.url == URL));
+                if opened {
+                    assert!(commands.contains(&OutputCommand::CopyText("ABC-DEF".into())));
+                    return;
+                }
+            }
+        }
+        panic!("no button opens the login page");
+    }
 }

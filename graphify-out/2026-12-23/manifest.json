@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/gui/widgets.rs": {
-    "mtime": 1797961359.860116,
-    "seen": 1797961404.231332,
-    "ast_hash": "1c962c10aae6605f4346f09d7dac3c81",
+    "mtime": 1797961525.1449594,
+    "seen": 1797961528.402658,
+    "ast_hash": "65ac6f4af94c4abe4bcc4da71764b99c",
     "semantic_hash": ""
   },
   "src/installer/cloudflared.rs": {
