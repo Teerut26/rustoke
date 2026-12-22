@@ -8,6 +8,7 @@ mod qr_panel;
 mod queue_panel;
 mod settings_panel;
 mod stage;
+mod stage_window;
 mod theme;
 mod widgets;
 
@@ -59,6 +60,8 @@ pub struct RustokeApp {
     shared: Arc<Shared>,
     _audio: AudioHost,
     fullscreen: bool,
+    /// The separate karaoke window is open.
+    stage_window: bool,
     tab: Option<Tab>,
     qr: QrPanel,
     settings: SettingsPanel,
@@ -77,6 +80,7 @@ impl RustokeApp {
         Self {
             _audio: audio,
             fullscreen: false,
+            stage_window: false,
             tab: None,
             qr: QrPanel::new(),
             settings: SettingsPanel::new(shared.demucs_model()),
@@ -128,6 +132,16 @@ impl RustokeApp {
                     if ui.add(button).clicked() {
                         self.tab = (!active).then_some(tab);
                     }
+                }
+                let label = format!("{}  จอแยก", icons::MONITOR);
+                if ui
+                    .add(tab_btn(label, self.stage_window))
+                    .on_hover_text(
+                        "เปิด/ปิดหน้าต่างคาราโอเกะ สำหรับลากไปจอที่สอง (ดับเบิลคลิกหรือ F11 เพื่อเต็มจอ)",
+                    )
+                    .clicked()
+                {
+                    self.stage_window = !self.stage_window;
                 }
             });
         });
@@ -209,6 +223,10 @@ impl eframe::App for RustokeApp {
                     idle::show(ui, &view, qr, &mut requests);
                 }
             });
+
+        if self.stage_window {
+            self.stage_window = stage_window::show(&ctx, &view, &self.picture, &mut self.qr);
+        }
 
         if requests.open_add {
             self.add.open();

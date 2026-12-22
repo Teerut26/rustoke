@@ -75,12 +75,17 @@ impl QrPanel {
     /// Small version for the start screen: the switch and the code or a spinner.
     pub fn show_compact(&mut self, ui: &mut Ui, server: &ServerDto) {
         self.link_switch(ui);
+        self.show_code(ui, server, CARD_QR_SIZE);
+    }
+
+    /// Only the code, or a spinner while the link is not ready.
+    pub fn show_code(&mut self, ui: &mut Ui, server: &ServerDto, size: f32) {
         match Link::of(server, self.use_lan) {
             Link::Tunnel(url) | Link::Lan(url) | Link::Fallback(url) => {
-                self.qr_image(ui, url, CARD_QR_SIZE)
+                self.qr_image(ui, url, size)
             }
             Link::Connecting => {
-                let size = Vec2::splat(CARD_QR_SIZE);
+                let size = Vec2::splat(size);
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
                 egui::Spinner::new()
                     .paint_at(ui, egui::Rect::from_center_size(rect.center(), size / 5.0));

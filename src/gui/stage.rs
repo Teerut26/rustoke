@@ -18,6 +18,10 @@ use crate::state::Shared;
 const VIDEO_ASPECT: f32 = 16.0 / 9.0;
 /// Most lyric lines shown on each side of the active one.
 const CONTEXT_LINES: usize = 3;
+/// Largest active lyric line in the main window and in the separate window,
+/// which is often shown much bigger.
+const MAIN_MAX_LINE: f32 = 72.0;
+const DISPLAY_MAX_LINE: f32 = 160.0;
 /// How far a long lyric line may shrink before it wraps.
 const MIN_LINE_SCALE: f32 = 0.6;
 
@@ -33,8 +37,30 @@ pub fn show(
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
-        lyrics_view(ui, &song.lyrics, view.engine.position_secs);
+        let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB";
+        let position = view.engine.position_secs;
+        lyrics_view(ui, &song.lyrics, position, MAIN_MAX_LINE, Some(hint));
     }
+}
+
+/// The stage without controls, for the separate karaoke window.
+pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPicture) {
+    ui.vertical_centered(|ui| {
+        truncated(ui, heading(&song.title, 26.0));
+        truncated(ui, text(song_meta(song), 17.0, MUTED));
+    });
+    ui.add_space(12.0);
+    if song.mode.is_video() {
+        picture.show(ui, view.shared.video.error().as_deref());
+    } else {
+        let position = view.engine.position_secs;
+        lyrics_view(ui, &song.lyrics, position, DISPLAY_MAX_LINE, None);
+    }
+}
+
+fn song_meta(song: &Song) -> String {
+    let artist = artist_or_default(&song.artist);
+    format!("{artist} · เพิ่มโดย {}", song.owner_name)
 }
 
 /// Song title and artist, with the lyrics button or video mode on the right.
@@ -45,9 +71,7 @@ fn header(ui: &mut Ui, song: &Song, requests: &mut Requests) {
         46.0,
         |ui| {
             truncated(ui, heading(&song.title, 18.0));
-            let artist = artist_or_default(&song.artist);
-            let meta = format!("{artist} · เพิ่มโดย {}", song.owner_name);
-            truncated(ui, text(meta, 13.0, MUTED));
+            truncated(ui, text(song_meta(song), 13.0, MUTED));
         },
         |ui| {
             if song.mode.is_video() {
@@ -135,10 +159,23 @@ impl VideoPicture {
     }
 }
 
-fn lyrics_view(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
+/// `missing_hint` tells the operator how to load lyrics when there are none.
+fn lyrics_view(
+    ui: &mut Ui,
+    lyrics: &Lyrics,
+    position_secs: f64,
+    max_line: f32,
+    missing_hint: Option<&str>,
+) {
     if !lyrics.synced.is_empty() {
-        synced_lyrics(ui, lyrics, position_secs);
+        synced_lyrics(ui, lyrics, position_secs, max_line);
     } else if let Some(plain) = lyrics.plain.as_deref().filter(|p| !p.trim().is_empty()) {
+        // Plain lyrics grow with the window only in the separate window.
+        let size = if max_line > MAIN_MAX_LINE {
+            (ui.available_height() * 0.04).clamp(20.0, 48.0)
+        } else {
+            20.0
+        };
         egui::ScrollArea::vertical()
             .id_salt("plain_lyrics")
             .auto_shrink([false, false])
@@ -148,7 +185,7 @@ fn lyrics_view(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
                         if line.trim().is_empty() {
                             ui.add_space(12.0);
                         } else {
-                            wrapped(ui, text(line, 20.0, TEXT));
+                            wrapped(ui, text(line, size, TEXT));
                         }
                     }
                 });
@@ -157,20 +194,19 @@ fn lyrics_view(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
         centered_block(ui, "no_lyrics", 480.0, |ui| {
             ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));
             ui.label(heading("ไม่พบเนื้อเพลงสำหรับเพลงนี้", 18.0));
-            wrapped(
-                ui,
-                text("กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB", 13.0, MUTED),
-            );
+            if let Some(hint) = missing_hint {
+                wrapped(ui, text(hint, 13.0, MUTED));
+            }
         });
     }
 }
 
 /// The line being sung in the middle of the stage, with as many lines before
 /// and after it as fit. Text grows with the window.
-fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
+fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32) {
     let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
     let painter = ui.painter_at(rect);
-    let active_size = (rect.height() * 0.09).clamp(30.0, 72.0);
+    let active_size = (rect.height() * 0.09).clamp(30.0, max_line);
     let context_size = active_size * 0.56;
     let gap = active_size * 0.5;
 
