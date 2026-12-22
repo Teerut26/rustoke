@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use innertube_rs::constants::clients;
-use innertube_rs::{Innertube, OAuth2, OAuth2ClientID, SessionOptions};
+use innertube_rs::{Innertube, OAuth2, OAuth2ClientID, Session, SessionOptions};
 use tokio_util::sync::CancellationToken;
 
 use crate::state::Shared;
@@ -341,6 +341,31 @@ impl Shared {
             return Ok(client.clone());
         }
         let client = Arc::new(Innertube::new().await.map_err(map_innertube_error)?);
+        *guard = Some(client.clone());
+        Ok(client)
+    }
+
+    /// Replace the anonymous session after YouTube refused its streams. YouTube
+    /// decides that per session, so asking again with the same one never helps.
+    /// Returns the current client if another song already replaced `refused`.
+    pub async fn renew_youtube_client(
+        &self,
+        refused: &Arc<Innertube>,
+    ) -> Result<Arc<Innertube>, String> {
+        let mut guard = self.yt_client.lock().await;
+        if let Some(client) = guard.as_ref()
+            && !Arc::ptr_eq(client, refused)
+        {
+            return Ok(client.clone());
+        }
+        let session = Session::create(SessionOptions::default())
+            .await
+            .map_err(map_innertube_error)?;
+        // The player script is the same for every session.
+        let client = Arc::new(Innertube {
+            session: Arc::new(session),
+            player: refused.player.clone(),
+        });
         *guard = Some(client.clone());
         Ok(client)
     }

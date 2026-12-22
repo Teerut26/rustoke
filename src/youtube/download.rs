@@ -62,9 +62,14 @@ pub type StageCallback<'a> = &'a (dyn Fn(DownloadStage) + Send + Sync);
 /// (HTTP 403/429) rather than a local problem.
 pub fn is_download_blocked_error(text: &str) -> bool {
     let t = text.to_lowercase();
-    ["http 403", "http 429", "ปฏิเสธการดาวน์โหลดเสียง"]
-        .iter()
-        .any(|needle| t.contains(needle))
+    [
+        "http 403",
+        "http 429",
+        "403 forbidden",
+        "ปฏิเสธการดาวน์โหลดเสียง",
+    ]
+    .iter()
+    .any(|needle| t.contains(needle))
 }
 
 fn is_retryable_download_error(text: &str) -> bool {
@@ -132,7 +137,15 @@ impl Transfer<'_> {
     /// retrying single-connection download.
     async fn run(&self) -> Result<(), String> {
         let _ = fs::remove_file(&self.raw_path).await;
-        let size = probe_stream(self.http, self.url, self.cancel).await?;
+        let size = probe_stream(self.http, self.url, 0, self.cancel).await?;
+        // A refused session still serves about the first 1 MiB, so only the last
+        // byte tells whether the whole file can be read.
+        if let Some(last) = size.and_then(|size| size.checked_sub(1))
+            && let Err(e) = probe_stream(self.http, self.url, last, self.cancel).await
+            && is_download_blocked_error(&e)
+        {
+            return Err(e);
+        }
         if let Some(size) = size.filter(|s| (PARALLEL_MIN_BYTES..=MAX_AUDIO_BYTES).contains(s)) {
             match self.download_parallel(size).await {
                 Ok(()) => return Ok(()),
@@ -407,23 +420,27 @@ fn parse_total_from_content_range(headers: &reqwest::header::HeaderMap) -> Optio
     value.rsplit('/').next()?.trim().parse().ok()
 }
 
-/// Probe a stream URL with a 1-byte range request.
+/// Probe a stream URL with a 1-byte range request at `offset`.
 /// Returns `Ok(Some(total))` when byte ranges are supported, `Ok(None)` when
-/// the server ignores ranges, and `Err` after repeated rejections.
+/// the server ignores ranges, and `Err` when it refuses (HTTP 403, which does
+/// not change on a retry) or keeps failing.
 async fn probe_stream(
     http: &reqwest::Client,
     url: &str,
+    offset: u64,
     cancel: &CancellationToken,
 ) -> Result<Option<u64>, String> {
     let mut attempt = 1;
     loop {
-        let request = http.get(url).header("Range", "bytes=0-0").send();
+        let range = format!("bytes={offset}-{offset}");
+        let request = http.get(url).header("Range", range).send();
         let response = or_cancelled(cancel, tokio::time::timeout(CONNECT_TIMEOUT, request)).await?;
         let error = match response {
             Ok(Ok(resp)) => match resp.status().as_u16() {
                 206 => return Ok(parse_total_from_content_range(resp.headers())),
                 200 => return Ok(None),
-                status @ (403 | 429) => format!("YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP {status})"),
+                403 => return Err("YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP 403)".to_string()),
+                429 => "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP 429)".to_string(),
                 status => {
                     let error = format!("ตรวจสอบลิงก์เสียง YouTube ไม่สำเร็จ (HTTP {status})");
                     if status < 500 {
@@ -487,13 +504,15 @@ async fn download_raw_audio(
     cancel: &CancellationToken,
     on_stage: Option<StageCallback<'_>>,
 ) -> Result<PathBuf, String> {
-    let (info, meta) = fetch_video(client, video_id).await?;
+    let (info, meta, used_client) = fetch_video(client, video_id).await?;
     if let Some(error) = too_long_error(meta.duration_secs) {
         return Err(error);
     }
 
     let mut source = resolve_audio_stream(client, &info);
-    let mut fallbacks = STREAM_CLIENTS.iter();
+    let mut fallbacks = STREAM_CLIENTS.iter().filter(|name| **name != used_client);
+    // Reported in preference to later errors: it is the one a new session fixes.
+    let mut refused = None;
     loop {
         check_cancelled(cancel)?;
         let error = match source {
@@ -517,8 +536,11 @@ async fn download_raw_audio(
             Err(e) => e,
         };
         eprintln!("[youtube] ใช้ลิงก์เสียงนี้ไม่ได้: {error}");
+        if refused.is_none() && is_download_blocked_error(&error) {
+            refused = Some(error.clone());
+        }
         let Some(client_name) = fallbacks.next() else {
-            return Err(error);
+            return Err(refused.unwrap_or(error));
         };
         eprintln!("[youtube] ลองดึงลิงก์เสียงด้วยไคลเอนต์ {client_name}");
         source = fetch_player_response(client, video_id, client_name)
@@ -580,6 +602,9 @@ mod tests {
         assert!(is_download_blocked_error(
             "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP 429)"
         ));
+        assert!(is_download_blocked_error(
+            "Error opening input: Server returned 403 Forbidden (access denied)"
+        ));
         assert!(!is_download_blocked_error("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา"));
         assert!(is_retryable_download_error(
             "ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป"
@@ -623,6 +648,37 @@ mod tests {
             Some(_) => StatusCode::NOT_FOUND.into_response(),
             None => ranged(headers).await,
         }
+    }
+
+    /// Serves only the start of the file, like YouTube does for refused sessions.
+    async fn gated(headers: HeaderMap) -> Response {
+        match headers.get("range").and_then(|v| v.to_str().ok()) {
+            Some("bytes=0-0") => ranged(headers).await,
+            _ => StatusCode::FORBIDDEN.into_response(),
+        }
+    }
+
+    #[tokio::test]
+    async fn gated_stream_is_refused_before_downloading() {
+        let app = Router::new().route("/gated", get(gated));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let started = std::sync::atomic::AtomicBool::new(false);
+        let on_stage = |_| started.store(true, Ordering::Relaxed);
+        let transfer = Transfer {
+            http: &reqwest::Client::new(),
+            url: &format!("http://{addr}/gated"),
+            raw_path: std::env::temp_dir().join(format!("rustoke-{}", uuid::Uuid::new_v4())),
+            cancel: &CancellationToken::new(),
+            on_stage: Some(&on_stage),
+            started: Instant::now(),
+        };
+        assert!(is_download_blocked_error(
+            &transfer.run().await.unwrap_err()
+        ));
+        assert!(!started.load(Ordering::Relaxed));
+        server.abort();
     }
 
     #[tokio::test]

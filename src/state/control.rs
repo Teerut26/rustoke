@@ -152,10 +152,13 @@ impl Shared {
         let Some(&other) = other.and_then(|i| mine.get(i)) else {
             return Err("ย้ายต่อไม่ได้แล้ว".to_string());
         };
-        let first = inner.pending[mine[at]].added_seq;
-        let second = inner.pending[other].added_seq;
-        inner.pending[mine[at]].added_seq = second;
-        inner.pending[other].added_seq = first;
+        let place = |song: &Song| (song.deferred, song.added_seq);
+        let first = place(&inner.pending[mine[at]]);
+        let second = place(&inner.pending[other]);
+        for (i, (deferred, added_seq)) in [(mine[at], second), (other, first)] {
+            inner.pending[i].deferred = deferred;
+            inner.pending[i].added_seq = added_seq;
+        }
         drop(inner);
         self.notify.notify_one();
         Ok(())

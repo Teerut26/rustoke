@@ -15,6 +15,7 @@ use crate::lyrics;
 use crate::lyrics_sync;
 use crate::media;
 use crate::model::{Lyrics, PlayMode, Song, SongStatus};
+use crate::youtube;
 
 const CANCELLED_MSG: &str = "__cancelled__";
 
@@ -113,8 +114,9 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
     );
 
     // Video mode without vocal removal streams directly from YouTube: nothing
-    // to download or separate before it can play.
-    let result = if song.mode == PlayMode::Video {
+    // to download or separate before it can play. A song whose picture was
+    // refused still has its separated files.
+    let result = if song.mode == PlayMode::Video || song.instrumental_path.is_some() {
         Ok(None)
     } else {
         run_pipeline(&shared, &song, &cancel).await.map(Some)
@@ -123,6 +125,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
     shared.inner.lock().unwrap().jobs.remove(&song_id);
 
     let cancelled = cancel.is_cancelled() || shared.shutdown.is_cancelled();
+    let mut retry = None;
     let keep_files = match result {
         _ if cancelled => {
             song_log(
@@ -132,10 +135,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
             false
         }
         Ok(None) => {
-            song_log(
-                &song_id,
-                "โหมดวิดีโอ (ไม่ตัดเสียง): ไม่ต้องดาวน์โหลด/แยกเสียง — พร้อมเล่นทันที",
-            );
+            song_log(&song_id, "โหมดวิดีโอ: ไม่ต้องดาวน์โหลด/แยกเสียง — พร้อมเล่นทันที");
             shared.update_song(&song_id, |s| {
                 s.status = SongStatus::Ready;
                 s.prep_started = None;
@@ -171,12 +171,20 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
                     song.title
                 ),
             );
-            shared.set_stage(&song_id, SongStatus::Failed(message));
+            if youtube::is_download_blocked_error(&message) {
+                retry = shared.inner.lock().unwrap().defer(&song_id);
+            }
+            if retry.is_none() {
+                shared.set_stage(&song_id, SongStatus::Failed(message));
+            }
             false
         }
     };
     if !keep_files {
         let _ = std::fs::remove_dir_all(&song.workdir);
+    }
+    if let Some(token) = retry {
+        shared.retry_deferred(&song_id, token);
     }
     shared.notify.notify_one();
 }

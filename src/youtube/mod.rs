@@ -343,16 +343,19 @@ fn video_metadata(video_id: &str, info: &PlayerResponse) -> Result<SearchResult,
     })
 }
 
-/// Fetch a playable player response, trying each client until one works.
+/// Fetch a playable player response, trying each client until one works. Also
+/// returns the name of that client.
 async fn fetch_video(
     client: &Innertube,
     video_id: &str,
-) -> Result<(PlayerResponse, SearchResult), String> {
+) -> Result<(PlayerResponse, SearchResult, &'static str), String> {
     let mut last_err = "ไม่พบข้อมูลวิดีโอ YouTube".to_string();
     for client_name in STREAM_CLIENTS {
         let result = fetch_player_response(client, video_id, client_name)
             .await
-            .and_then(|info| video_metadata(video_id, &info).map(|meta| (info, meta)));
+            .and_then(|info| {
+                video_metadata(video_id, &info).map(|meta| (info, meta, *client_name))
+            });
         match result {
             Ok(found) => return Ok(found),
             // Other anonymous clients hit the same gate.
@@ -366,7 +369,7 @@ async fn fetch_video(
 pub async fn resolve_url(client: &Innertube, url: &str) -> Result<SearchResult, String> {
     let video_id = video_id_from_url(url)
         .ok_or_else(|| "รองรับเฉพาะลิงก์ YouTube (youtube.com / youtu.be) เท่านั้น".to_string())?;
-    let (_, meta) = fetch_video(client, &video_id).await?;
+    let (_, meta, _) = fetch_video(client, &video_id).await?;
     Ok(meta)
 }
 

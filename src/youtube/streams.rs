@@ -147,7 +147,7 @@ fn resolve_video_streams_from_response(
 /// request (`Range: bytes=0-`). YouTube now serves some client URLs only for
 /// bounded ranges (e.g. ~1 MiB chunks) and rejects plain/open-ended requests
 /// with HTTP 403, which breaks ffmpeg's HTTP input. Such URLs are skipped in
-/// favour of the next client.
+/// favour of the next client. A 403 does not change on a retry.
 async fn probe_open_range(http: &reqwest::Client, url: &str) -> bool {
     for attempt in 0..2 {
         let result = tokio::time::timeout(
@@ -158,7 +158,7 @@ async fn probe_open_range(http: &reqwest::Client, url: &str) -> bool {
         if let Ok(Ok(resp)) = result {
             match resp.status().as_u16() {
                 200 | 206 => return true,
-                403 | 429 | 500.. => {}
+                429 | 500.. => {}
                 _ => return false,
             }
         }
@@ -173,7 +173,8 @@ async fn probe_open_range(http: &reqwest::Client, url: &str) -> bool {
 /// InnerTube client in turn. Candidates that are range-gated (rejected when
 /// opened without a bounded Range, as ffmpeg does) are skipped. URLs listed in
 /// `skip_urls` are ignored so callers can retry with a fresh client after a
-/// playback error.
+/// playback error. When any client was refused, the error says so
+/// (`is_download_blocked_error`): a new session may be accepted.
 pub async fn resolve_video_streams_skipping(
     client: &Innertube,
     video_id: &str,
@@ -182,7 +183,7 @@ pub async fn resolve_video_streams_skipping(
 ) -> Result<VideoStreams, String> {
     let http = &client.session.http_client;
     let mut last_err = String::new();
-    let mut gated_fallback: Option<VideoStreams> = None;
+    let mut refused = false;
     for client_name in STREAM_CLIENTS {
         let result = fetch_player_response(client, video_id, client_name)
             .await
@@ -209,12 +210,12 @@ pub async fn resolve_video_streams_skipping(
         eprintln!(
             "[youtube] ลิงก์สตรีมจากไคลเอนต์ {client_name} ไม่รับการเปิดแบบสตรีมต่อเนื่อง — ลองไคลเอนต์ถัดไป"
         );
-        last_err = "YouTube ปฏิเสธการเปิดลิงก์สตรีม (HTTP 403)".to_string();
-        gated_fallback.get_or_insert(streams);
+        refused = true;
     }
-    // No candidate passed the probe (e.g. probe was transiently blocked). Return
-    // the first resolved candidate so the caller can still try and recover.
-    gated_fallback.ok_or(last_err)
+    if refused {
+        last_err = "YouTube ปฏิเสธการเปิดลิงก์สตรีม (HTTP 403)".to_string();
+    }
+    Err(last_err)
 }
 
 #[cfg(test)]

@@ -16,6 +16,9 @@ use crate::youtube::{self, DownloadStage, VideoStreams};
 
 const SEARCH_CACHE_TTL: Duration = Duration::from_secs(300);
 const SEARCH_CACHE_MAX: usize = 200;
+/// How long to keep trying new sessions for a song YouTube refuses to stream.
+pub(super) const REFUSED_RETRY_WINDOW: Duration = Duration::from_secs(30);
+const NEW_SESSION_DELAY: Duration = Duration::from_secs(1);
 
 pub(super) struct SearchCacheEntry {
     at: Instant,
@@ -51,6 +54,25 @@ impl Shared {
         self.youtube_client()
             .await
             .map_err(|e| self.decorate_youtube_error(e))
+    }
+
+    /// A new session to try again with, when `error` says YouTube refused the
+    /// streams of `client` and there is time left until `deadline`.
+    async fn next_session(
+        &self,
+        client: &Arc<Innertube>,
+        error: &str,
+        deadline: Instant,
+    ) -> Option<Arc<Innertube>> {
+        if !youtube::is_download_blocked_error(error) || Instant::now() >= deadline {
+            return None;
+        }
+        eprintln!("[youtube] YouTube ปฏิเสธเซสชันนี้ — เริ่มเซสชันใหม่แล้วลองอีกครั้ง");
+        tokio::time::sleep(NEW_SESSION_DELAY).await;
+        self.renew_youtube_client(client)
+            .await
+            .inspect_err(|e| eprintln!("[youtube] เริ่มเซสชันใหม่ไม่สำเร็จ: {e}"))
+            .ok()
     }
 
     /// Search YouTube via innertube-rs, using a short-lived in-memory cache.
@@ -222,11 +244,18 @@ impl Shared {
             youtube::download_audio(&config, &client, url, workdir, cancel, Some(&on_stage)).await
         };
 
-        let client = self.anonymous_client().await?;
         song_log(song_id, format!("ดึงข้อมูลวิดีโอและลิงก์ stream: {url}"));
-        let mut error = match download(client).await {
-            Ok(path) => return Ok(path),
-            Err(e) => e,
+        let deadline = Instant::now() + REFUSED_RETRY_WINDOW;
+        let mut client = self.anonymous_client().await?;
+        let mut error = loop {
+            let error = match download(client.clone()).await {
+                Ok(path) => return Ok(path),
+                Err(e) => e,
+            };
+            match self.next_session(&client, &error, deadline).await {
+                Some(next) if !cancel.is_cancelled() => client = next,
+                _ => break error,
+            }
         };
         let needs_account =
             youtube::is_login_error(&error) || youtube::is_download_blocked_error(&error);
@@ -252,19 +281,26 @@ impl Shared {
         self: &Arc<Self>,
         video_id: &str,
         skip_urls: &[String],
+        deadline: Instant,
     ) -> Result<VideoStreams, String> {
         let quality = self.video_quality();
-        let resolve = async |client: &Innertube| {
-            youtube::resolve_video_streams_skipping(client, video_id, quality, skip_urls).await
+        let resolve = async |client: Arc<Innertube>| {
+            youtube::resolve_video_streams_skipping(&client, video_id, quality, skip_urls).await
         };
-        let client = self.anonymous_client().await?;
-        let error = match resolve(&client).await {
-            Ok(streams) => return Ok(streams),
-            Err(e) => e,
+        let mut client = self.anonymous_client().await?;
+        let error = loop {
+            let error = match resolve(client.clone()).await {
+                Ok(streams) => return Ok(streams),
+                Err(e) => e,
+            };
+            match self.next_session(&client, &error, deadline).await {
+                Some(next) => client = next,
+                None => break error,
+            }
         };
         if youtube::is_login_error(&error)
             && let Some(account) = self.account_client().await
-            && let Ok(streams) = resolve(&account).await
+            && let Ok(streams) = resolve(account).await
         {
             return Ok(streams);
         }
@@ -283,5 +319,48 @@ mod tests {
         assert_eq!(karaoke_query("karaoke รัก"), "karaoke รัก");
         assert_eq!(karaoke_query("KARAOKE"), "KARAOKE");
         assert_eq!(karaoke_query(""), "karaoke");
+    }
+
+    /// Songs that YouTube refuses to many sessions must still load.
+    #[tokio::test]
+    #[ignore = "hits live YouTube network, needs ffmpeg"]
+    async fn live_refused_sessions_are_replaced() {
+        let dir = std::env::temp_dir().join(format!("rustoke-live-{}", uuid::Uuid::new_v4()));
+        let config = crate::config::Config {
+            cache_root: dir.clone(),
+            ..Default::default()
+        };
+        let (engine, _host) = crate::audio::init_null_audio(None);
+        let shared = Shared::new(config, engine, tokio::sync::mpsc::unbounded_channel().0);
+        *shared.youtube_auth.lock().unwrap() = Default::default();
+        let cancel = CancellationToken::new();
+        for round in 0..3 {
+            for id in ["_e2zsZGYQ_g", "KprwPtwmnKA"] {
+                *shared.yt_client.lock().await = None;
+                let started = Instant::now();
+                let url = format!("https://www.youtube.com/watch?v={id}");
+                let workdir = dir.join(format!("{id}-{round}"));
+                let wav = shared
+                    .youtube_download_audio(id, &url, &workdir, &cancel)
+                    .await;
+                println!("audio {id}: {wav:?} in {:.1?}", started.elapsed());
+                let seconds = crate::media::wav_duration_secs(&wav.unwrap()).unwrap();
+                assert!(seconds > 120.0, "{seconds}");
+
+                *shared.yt_client.lock().await = None;
+                let started = Instant::now();
+                let deadline = started + REFUSED_RETRY_WINDOW;
+                let streams = shared
+                    .resolve_video_streams_for_song(id, &[], deadline)
+                    .await;
+                println!(
+                    "video {id}: ok={} in {:.1?}",
+                    streams.is_ok(),
+                    started.elapsed()
+                );
+                streams.unwrap();
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2,10 +2,11 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::pipeline::prepare_song;
+use super::pipeline::{prepare_song, song_log};
 use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
 use crate::model::{MAX_KEY, PlayMode, SearchResult, Song, SongStatus};
 use crate::youtube;
@@ -14,6 +15,10 @@ const MAX_CLIENT_ID_LEN: usize = 128;
 const MAX_NAME_CHARS: usize = 20;
 const MAX_TITLE_CHARS: usize = 180;
 const MAX_ARTIST_CHARS: usize = 100;
+/// Times a song refused by YouTube goes to the back of the queue before it fails.
+const MAX_DEFERRALS: u32 = 3;
+/// Pause before a refused song is tried again, for when nothing else is waiting.
+const DEFER_COOLDOWN: Duration = Duration::from_secs(20);
 
 #[derive(Default)]
 pub struct Inner {
@@ -24,6 +29,7 @@ pub struct Inner {
     pub play_seq: u64,
     pub add_seq: u64,
     pub boost_seq: u64,
+    pub defer_seq: u64,
     /// Cancellation tokens of songs being prepared, by song id.
     pub jobs: HashMap<String, CancellationToken>,
 }
@@ -51,6 +57,25 @@ impl Inner {
         self.last_played.insert(owner_id.to_string(), self.play_seq);
     }
 
+    /// Move a pending song YouTube refused behind all others, to be prepared
+    /// again by the returned job. `None` when it is gone or out of retries.
+    pub fn defer(&mut self, song_id: &str) -> Option<CancellationToken> {
+        let song = self
+            .pending
+            .iter_mut()
+            .find(|s| s.id == song_id && s.deferrals < MAX_DEFERRALS)?;
+        self.defer_seq += 1;
+        song.deferred = Some(self.defer_seq);
+        song.deferrals += 1;
+        song.boost = None;
+        song.status = SongStatus::Queued;
+        song.progress_pct = None;
+        song.prep_started = None;
+        let token = CancellationToken::new();
+        self.jobs.insert(song_id.to_string(), token.clone());
+        Some(token)
+    }
+
     fn last_played_seq(&self, owner_id: &str) -> u64 {
         self.last_played.get(owner_id).copied().unwrap_or(0)
     }
@@ -75,6 +100,19 @@ pub(super) fn clean_name(raw: &str) -> String {
 }
 
 impl Shared {
+    /// Prepare a song again after `Inner::defer` moved it to the back.
+    pub(super) fn retry_deferred(self: &Arc<Self>, song_id: &str, token: CancellationToken) {
+        song_log(song_id, "YouTube ยังปฏิเสธ — ย้ายไปท้ายคิวแล้วจะลองใหม่เอง");
+        let (shared, song_id) = (self.clone(), song_id.to_string());
+        self.spawn_bg(async move {
+            tokio::select! {
+                _ = token.cancelled() => {}
+                _ = tokio::time::sleep(DEFER_COOLDOWN) => {}
+            }
+            prepare_song(shared, song_id, token).await;
+        });
+    }
+
     /// Validate user + metadata, enforce per-user limit & duplicates, and
     /// schedule preparation. Returns the new song's id.
     pub fn enqueue(
@@ -157,6 +195,8 @@ impl Shared {
             auto_offset_ms: 0,
             unfixed_lyrics: None,
             boost: None,
+            deferred: None,
+            deferrals: 0,
             progress_pct: None,
             prep_started: None,
         };
@@ -227,12 +267,13 @@ pub fn owner_order(inner: &Inner, owner_id: &str) -> Vec<usize> {
             song.owner_id == owner_id && !song.status.is_failed() && song.boost.is_none()
         })
         .collect();
-    mine.sort_by_key(|&i| inner.pending[i].added_seq);
+    mine.sort_by_key(|&i| (inner.pending[i].deferred, inner.pending[i].added_seq));
     mine
 }
 
 /// Non-failed pending songs in playing order: the host's "play next" songs, then
-/// fair round-robin (owners take turns; FIFO within owner).
+/// fair round-robin (owners take turns; FIFO within owner), then the songs
+/// YouTube refused.
 pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     let (mut out, mut remaining): (Vec<&Song>, Vec<&Song>) = inner
         .pending
@@ -249,6 +290,7 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     while let Some(next) = (0..remaining.len()).min_by_key(|&i| {
         let song = remaining[i];
         (
+            song.deferred,
             last.get(song.owner_id.as_str()).copied().unwrap_or(0),
             song.added_seq,
         )
@@ -285,6 +327,7 @@ pub fn pick_candidate(inner: &Inner) -> Option<usize> {
         .min_by_key(|(_, s)| {
             (
                 std::cmp::Reverse(s.boost),
+                s.deferred,
                 inner.last_played_seq(&s.owner_id),
                 s.added_seq,
             )
@@ -318,6 +361,8 @@ mod tests {
             auto_offset_ms: 0,
             unfixed_lyrics: None,
             boost: None,
+            deferred: None,
+            deferrals: 0,
             progress_pct: None,
             prep_started: None,
         }
@@ -414,6 +459,34 @@ mod tests {
         // Still preparing: do not leave the room in silence.
         inner.pending[2].status = SongStatus::Downloading;
         assert_eq!(inner.pending[pick_candidate(&inner).unwrap()].id, "id-1");
+    }
+
+    #[test]
+    fn refused_song_waits_behind_everyone_then_fails() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "B", SongStatus::Ready),
+            song(3, "B", SongStatus::Ready),
+        ]);
+        inner.pending[0].boost = Some(1);
+        // B already sang, so A would normally be next.
+        inner.last_played.insert("B".into(), 1);
+        inner.play_seq = 1;
+        assert!(inner.defer("id-1").is_some());
+        assert!(inner.jobs.contains_key("id-1"));
+        let order: Vec<&str> = rr_order(&inner).iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(order, vec!["id-2", "id-3", "id-1"]);
+        inner.pending[0].status = SongStatus::Ready;
+        assert_eq!(inner.pending[pick_candidate(&inner).unwrap()].id, "id-2");
+        // It still plays once the others are gone.
+        inner.pending.truncate(1);
+        assert_eq!(pick_candidate(&inner), Some(0));
+
+        for _ in 1..MAX_DEFERRALS {
+            assert!(inner.defer("id-1").is_some());
+        }
+        assert!(inner.defer("id-1").is_none());
+        assert!(inner.defer("missing").is_none());
     }
 
     #[test]

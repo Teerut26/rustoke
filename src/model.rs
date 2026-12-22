@@ -292,6 +292,11 @@ pub struct Song {
     pub unfixed_lyrics: Option<Arc<Lyrics>>,
     /// Set by the host to play this song next; the highest goes first.
     pub boost: Option<u64>,
+    /// Set when YouTube refused the song: it waits behind all others, the
+    /// lowest first.
+    pub deferred: Option<u64>,
+    /// How many times it was moved to the back for that reason.
+    pub deferrals: u32,
     /// Download progress (0-100) while `SongStatus::Downloading` is active.
     pub progress_pct: Option<u8>,
     /// When preparation started (used to show elapsed time in the UI/logs).

@@ -1,19 +1,20 @@
 //! Playback scheduler: starts the next ready song and cleans up finished ones.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::queue::pick_candidate;
+use super::youtube::REFUSED_RETRY_WINDOW;
 use super::{Cmd, Shared};
 use crate::audio::{EngineHandle, StereoFrame, parse_pcm_f32le_stereo};
 use crate::installer;
 use crate::media::run_command;
 use crate::model::{PlayMode, Song, SongStatus};
 use crate::video::{OpeningVideo, VideoSource};
-use crate::youtube::VideoStreams;
+use crate::youtube::{self, VideoStreams};
 
 const TICK: Duration = Duration::from_millis(120);
 const STREAM_ATTEMPTS: u32 = 3;
@@ -78,13 +79,26 @@ impl Shared {
         self.notify.notify_one();
     }
 
-    /// Move the song that could not start back to the queue as failed.
-    fn load_failed(&self, mut song: Song, message: String) {
+    /// Move the song that could not start back to the queue: to try again later
+    /// when YouTube refused it, otherwise as failed.
+    fn load_failed(self: &Arc<Self>, mut song: Song, message: String) {
         let workdir = song.workdir.clone();
+        let id = song.id.clone();
         {
             let mut inner = self.inner.lock().unwrap();
-            inner.current.take_if(|current| current.id == song.id);
+            inner.current.take_if(|current| current.id == id);
             self.stop_playback();
+            if youtube::is_download_blocked_error(&message) {
+                inner.pending.push(song);
+                if let Some(token) = inner.defer(&id) {
+                    drop(inner);
+                    eprintln!("[youtube] {message}");
+                    self.retry_deferred(&id, token);
+                    self.notify.notify_one();
+                    return;
+                }
+                song = inner.pending.pop().expect("pushed above");
+            }
             song.status = SongStatus::Failed(message);
             song.instrumental_path = None;
             song.vocal_path = None;
@@ -200,14 +214,13 @@ impl Shared {
         installer::ensure_ffmpeg_ready(self, &self.shutdown).await?;
         let mut skip_urls: Vec<String> = Vec::new();
         let mut without_picture = None;
+        let deadline = Instant::now() + REFUSED_RETRY_WINDOW;
         for attempt in 1..=STREAM_ATTEMPTS {
             if attempt > 1 {
                 tokio::time::sleep(STREAM_RETRY_DELAY).await;
             }
-            let streams = match self
-                .resolve_video_streams_for_song(&song.video_id, &skip_urls)
-                .await
-            {
+            let resolve = self.resolve_video_streams_for_song(&song.video_id, &skip_urls, deadline);
+            let streams = match self.unless_skipped(song, rx, resolve).await? {
                 Ok(streams) => streams,
                 Err(_) if without_picture.is_some() => break,
                 Err(e) => return Err(format!("ดึงลิงก์สตรีมวิดีโอไม่สำเร็จ: {e}").into()),
@@ -256,6 +269,21 @@ impl Shared {
         rx: &mut mpsc::UnboundedReceiver<Cmd>,
     ) -> Result<OpeningVideo, NotStarted> {
         while !video.poll_ready()? {
+            self.unless_skipped(song, rx, tokio::time::sleep(PICTURE_POLL))
+                .await?;
+        }
+        Ok(video)
+    }
+
+    /// Finish `work`, or stop when the song is skipped or the program closes.
+    async fn unless_skipped<T>(
+        &self,
+        song: &Song,
+        rx: &mut mpsc::UnboundedReceiver<Cmd>,
+        work: impl Future<Output = T>,
+    ) -> Result<T, NotStarted> {
+        tokio::pin!(work);
+        loop {
             tokio::select! {
                 _ = self.shutdown.cancelled() => return Err(NotStarted::Skipped),
                 Some(Cmd::Skip(only)) = rx.recv() => {
@@ -264,10 +292,9 @@ impl Shared {
                         return Err(NotStarted::Skipped);
                     }
                 }
-                _ = tokio::time::sleep(PICTURE_POLL) => {}
+                out = &mut work => return Ok(out),
             }
         }
-        Ok(video)
     }
 
     /// Decode the remote audio stream directly to stereo PCM in memory (no file
