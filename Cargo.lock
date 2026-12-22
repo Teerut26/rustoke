@@ -3283,6 +3283,7 @@ name = "rustoke"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "cpal",
  "eframe",
  "egui",
@@ -3291,6 +3292,7 @@ dependencies = [
  "hound",
  "innertube-rs",
  "qrcode",
+ "quick-xml",
  "reqwest",
  "rubberband",
  "serde",

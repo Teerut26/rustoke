@@ -329,21 +329,24 @@ async fn separate(
     Ok((instrumental, vocals))
 }
 
-/// Lyrics from LRCLIB (non-fatal). Video modes never show lyrics.
+/// Lyrics from the best provider (non-fatal). Video modes never show lyrics.
 async fn fetch_lyrics(shared: &Shared, song: &Song, duration_secs: Option<f64>) -> Lyrics {
     if song.mode.is_video() {
         song_log(&song.id, "โหมดวิดีโอ (ตัดเสียงร้อง): ข้ามการโหลดเนื้อเพลง");
         return Lyrics::default();
     }
     shared.set_stage(&song.id, SongStatus::FetchingLyrics);
-    song_log(&song.id, "ขั้นที่ 3/3 โหลดเนื้อเพลง (LRCLIB)…");
+    song_log(&song.id, "ขั้นที่ 3/3 โหลดเนื้อเพลงจากทุกแหล่ง…");
     let started = Instant::now();
-    let lyrics = lyrics::fetch_lyrics(&shared.http, &song.title, &song.artist, duration_secs).await;
+    let (lyrics, source) =
+        lyrics::fetch_lyrics(&shared.http, &song.title, &song.artist, duration_secs).await;
     song_log(
         &song.id,
         format!(
-            "✓ เนื้อเพลง synced={} lines, plain={} ({})",
+            "✓ เนื้อเพลง source={} synced={} lines, words={}, plain={} ({})",
+            source.map_or("-", |provider| provider.name()),
             lyrics.synced.len(),
+            lyrics.synced.iter().any(|line| !line.words.is_empty()),
             lyrics.plain.is_some(),
             fmt_dur(started.elapsed())
         ),

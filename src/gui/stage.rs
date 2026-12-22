@@ -40,7 +40,7 @@ pub fn show(
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
-        let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB";
+        let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่";
         let position = view.engine.position_secs - song.lyrics_offset_secs();
         lyrics_view(ui, &song.lyrics, position, MAIN_MAX_LINE, Some(hint));
     }
@@ -84,7 +84,7 @@ fn header(ui: &mut Ui, view: &View, song: &Song, requests: &mut Requests) {
             }
             if ui
                 .add(small_btn(format!("{}  เนื้อเพลง", icons::MUSIC_NOTE)))
-                .on_hover_text("ค้นหา / โหลดเนื้อเพลงใหม่จาก LRCLIB")
+                .on_hover_text("ค้นหา / โหลดเนื้อเพลงใหม่")
                 .clicked()
             {
                 requests.open_lyrics = Some(LyricsTarget {
@@ -272,6 +272,24 @@ fn lyrics_view(
     }
 }
 
+/// Width of the first `chars` characters, counted row after row.
+fn sung_width(galley: &Galley, mut chars: f32) -> f32 {
+    let mut width = 0.0;
+    for row in &galley.rows {
+        let glyphs = row.glyphs.len() as f32;
+        if chars >= glyphs {
+            width += row.rect().width();
+            chars -= glyphs;
+            continue;
+        }
+        if let Some(glyph) = row.glyphs.get(chars as usize) {
+            width += glyph.pos.x + glyph.advance_width * chars.fract();
+        }
+        break;
+    }
+    width
+}
+
 /// The line being sung in the middle of the stage, with as many lines before
 /// and after it as fit. Text grows with the window.
 fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32) {
@@ -334,7 +352,10 @@ fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32
         painter.add(paint(galley.clone(), above, scale, None).0);
         // Colour the sung part from left to right, one wrapped row at a time.
         let total: f32 = galley.rows.iter().map(|row| row.rect().width()).sum();
-        let mut left = lyrics.line_progress(position_secs) * total;
+        let mut left = match lyrics.sung_chars(position_secs) {
+            Some(sung) => sung_width(&galley, sung),
+            None => lyrics.line_progress(position_secs) * total,
+        };
         let origin = pos2(rect.center().x, above + shift);
         for (index, row) in galley.rows.iter().enumerate() {
             if left <= 0.0 {

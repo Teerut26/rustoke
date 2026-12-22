@@ -93,13 +93,37 @@ impl Lyrics {
         Some(((next.t_ms - LINE_LEAD_MS) as f64 / 1000.0 - position_secs).max(0.0))
     }
 
-    /// Share (0 to 1) of the active line that has been sung, estimated from
-    /// its length and never later than the next line.
+    /// How many characters of the active line have been sung, when the lyrics
+    /// time each of its words.
+    pub fn sung_chars(&self, position_secs: f64) -> Option<f32> {
+        let index = self.lines_started(position_secs).checked_sub(1)?;
+        let line = &self.synced[index];
+        if line.words.is_empty() {
+            return None;
+        }
+        let at = (position_secs * 1000.0) as i64 - line.t_ms;
+        let mut done = 0.0;
+        for word in &line.words {
+            let chars = word.text.chars().count() as f32;
+            if at < word.end_ms {
+                let span = (word.end_ms - word.start_ms).max(1) as f32;
+                return Some(done + chars * ((at - word.start_ms) as f32 / span).clamp(0.0, 1.0));
+            }
+            done += chars;
+        }
+        Some(done)
+    }
+
+    /// Share (0 to 1) of the active line that has been sung. Without word times
+    /// it is estimated from the length, and never later than the next line.
     pub fn line_progress(&self, position_secs: f64) -> f32 {
         let Some(index) = self.lines_started(position_secs).checked_sub(1) else {
             return 0.0;
         };
         let line = &self.synced[index];
+        if let Some(sung) = self.sung_chars(position_secs) {
+            return sung / line.text.chars().count().max(1) as f32;
+        }
         let mut duration = sing_ms(&line.text);
         if let Some(next) = self.synced.get(index + 1) {
             // Finish a little early so the full line is seen.
@@ -198,6 +222,34 @@ fn sing_ms(text: &str) -> i64 {
 #[derive(Clone, Debug)]
 pub struct LyricLine {
     pub t_ms: i64,
+    pub text: String,
+    /// The words of the line in order, empty when only the line is timed.
+    /// Together their texts make up `text`.
+    pub words: Vec<LyricWord>,
+}
+
+impl LyricLine {
+    pub fn new(t_ms: i64, text: impl Into<String>) -> Self {
+        Self {
+            t_ms,
+            text: text.into(),
+            words: Vec::new(),
+        }
+    }
+
+    /// When the last word is over, if the words are timed.
+    pub fn end_ms(&self) -> Option<i64> {
+        self.words.last().map(|word| self.t_ms + word.end_ms)
+    }
+}
+
+/// One timed word or syllable.
+#[derive(Clone, Debug)]
+pub struct LyricWord {
+    /// Times from the start of the line, so that moving the line moves them.
+    pub start_ms: i64,
+    pub end_ms: i64,
+    /// With the space that follows it.
     pub text: String,
 }
 
@@ -383,10 +435,7 @@ mod tests {
 
     #[test]
     fn synced_line_timing() {
-        let line = |t_ms| LyricLine {
-            t_ms,
-            text: "la".into(),
-        };
+        let line = |t_ms| LyricLine::new(t_ms, "la");
         let lyrics = Lyrics {
             synced: vec![line(1000), line(3000)],
             plain: None,
@@ -401,10 +450,7 @@ mod tests {
 
     #[test]
     fn line_wipe_follows_length_and_the_next_line() {
-        let line = |t_ms, text: &str| LyricLine {
-            t_ms,
-            text: text.into(),
-        };
+        let line = |t_ms, text: &str| LyricLine::new(t_ms, text);
         let lyrics = Lyrics {
             // 10 letters: 1 s of singing. The second line has only 1 s of room.
             synced: vec![
@@ -427,10 +473,7 @@ mod tests {
 
     #[test]
     fn hand_timing_moves_the_line_and_those_after_it() {
-        let line = |t_ms| LyricLine {
-            t_ms,
-            text: "la".into(),
-        };
+        let line = |t_ms| LyricLine::new(t_ms, "la");
         let mut lyrics = Lyrics {
             synced: vec![line(1_000), line(5_000), line(9_000)],
             plain: None,
@@ -441,11 +484,30 @@ mod tests {
     }
 
     #[test]
-    fn countdown_before_intro_and_breaks_only() {
-        let line = |t_ms, text: &str| LyricLine {
-            t_ms,
-            text: text.into(),
+    fn word_timed_wipe_follows_the_words() {
+        let mut line = LyricLine::new(1_000, "go now");
+        line.words = [(0, 1_000, "go "), (2_000, 3_000, "now")]
+            .map(|(start_ms, end_ms, text)| LyricWord {
+                start_ms,
+                end_ms,
+                text: text.into(),
+            })
+            .to_vec();
+        let lyrics = Lyrics {
+            synced: vec![line],
+            plain: None,
         };
+        assert_eq!(lyrics.sung_chars(1.5), Some(1.5));
+        // Waits at the end of a word until the next one starts.
+        assert_eq!(lyrics.sung_chars(2.5), Some(3.0));
+        assert_eq!(lyrics.sung_chars(3.5), Some(4.5));
+        assert_eq!(lyrics.line_progress(9.0), 1.0);
+        assert!(lyrics.is_animating(2.5));
+    }
+
+    #[test]
+    fn countdown_before_intro_and_breaks_only() {
+        let line = |t_ms, text: &str| LyricLine::new(t_ms, text);
         let lyrics = Lyrics {
             synced: vec![
                 line(8_000, "one"),

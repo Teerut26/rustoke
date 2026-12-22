@@ -1,4 +1,4 @@
-//! Lyrics (LRCLIB) for songs already in the queue: reload + manual selection.
+//! Lyrics for songs already in the queue: reload + manual selection.
 
 use std::sync::Arc;
 
@@ -46,14 +46,14 @@ impl Shared {
         Ok(())
     }
 
-    /// Re-run automatic LRCLIB lookup and apply the best match.
+    /// Re-run the automatic lookup and apply the best match.
     pub async fn reload_song_lyrics(&self, song_id: &str) -> Result<(), String> {
         let (title, artist, duration) = self
             .song_lyrics_source(song_id)
             .ok_or_else(|| SONG_GONE.to_string())?;
-        let lyrics = lyrics::fetch_lyrics(&self.http, &title, &artist, duration).await;
+        let (lyrics, _) = lyrics::fetch_lyrics(&self.http, &title, &artist, duration).await;
         if lyrics.is_empty() {
-            return Err("ไม่พบเนื้อเพลงจาก LRCLIB".to_string());
+            return Err("ไม่พบเนื้อเพลงจากทุกแหล่ง".to_string());
         }
         self.set_song_lyrics(song_id, lyrics)
     }

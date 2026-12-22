@@ -123,10 +123,7 @@ mod tests {
         Lyrics {
             synced: STARTS
                 .iter()
-                .map(|&t_ms| LyricLine {
-                    t_ms,
-                    text: "la".into(),
-                })
+                .map(|&t_ms| LyricLine::new(t_ms, "la"))
                 .collect(),
             plain: None,
         }

@@ -30,7 +30,7 @@
 - **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบเก็บ OAuth token ของ YouTube on TV ไว้ใช้กับ InnerTube (client `TVHTML5`) โดยตรง ไม่แลกคุกกี้เว็บและไม่ใช้ yt-dlp
 - **ค้นหา/ดาวน์โหลดด้วย `innertube-rs`**: ค้นหาและดาวน์โหลดผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
 - **แยกเสียง 2 stems**: `vocals.wav` + `instrumental.wav` แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดลได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที) โดยค่าเริ่มต้นคือ **Spleeter 2-stems** และมี **UVR_MDXNET_9482** (ผ่าน Sherpa-ONNX) รวมถึงโมเดล Demucs (`htdemucs` ฯลฯ) ให้เลือกในเมนูเดียวกัน
-- **เนื้อเพลงซิงค์**: ดึงจาก [LRCLIB](https://lrclib.net) อัตโนมัติ (รองรับ LRC `[mm:ss.xx]`, หลายเวลาในบรรทัดเดียว, `[offset]`, enhanced LRC) ถ้าไม่มีซิงค์จะแสดงเนื้อเพลงแบบ plain แทน — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง เลือกผลลัพธ์ หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
+- **เนื้อเพลงซิงค์**: ค้นพร้อมกันจาก BiniLyrics, LyricsPlus, Musixmatch, [LRCLIB](https://lrclib.net), NetEase, QQ Music, KuGou, Genie และ ALSong แล้วเลือกผลที่ตรงที่สุด ถ้ามีเวลาระดับคำจะไล่สีตามคำ — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง กรองตามแหล่ง หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
 - **แคชชั่วคราวอัตโนมัติ**: ลบไฟล์เพลงทันทีเมื่อเล่นจบ/ข้าม/ลบ/ล้มเหลว และล้างแคชทั้งโฟลเดอร์ตอนเริ่มโปรแกรม; ไม่มีคลังเพลงถาวร
 
@@ -178,7 +178,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-  innertube-rs + ffmpeg   Sherpa-ONNX / Demucs 2 stems    LRCLIB lyrics
+  innertube-rs + ffmpeg   Sherpa-ONNX / Demucs 2 stems    lyrics providers
      (input.wav)           (vocals.wav, instrumental.wav)  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
@@ -209,10 +209,11 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 ### เนื้อเพลง
 
-- ค้นหาใน LRCLIB ด้วยชื่อเพลง/ศิลปิน (ทำความสะอาดชื่อ YouTube เช่น `(Official Video)`, `| Lyrics`, `Artist - Song`)
-- ถ้าพบ `syncedLyrics` จะ parse เป็นบรรทัดตามเวลาแล้วไฮไลต์บรรทัดปัจจุบันบนจอ (ตำแหน่งอิงเวลาเพลงจริง รองรับการปรับความเร็ว/คีย์)
-- ถ้าไม่พบซิงค์จะแสดง `plainLyrics` และถ้าไม่พบเลยจะขึ้นข้อความ "ไม่พบเนื้อเพลง"
-- ในหน้าจอเล่นเพลง/คิว กดปุ่ม **เนื้อเพลง** เพื่อเปิดหน้าต่างค้นหา LRCLIB: แก้คำค้นหาเอง เลือกผลลัพธ์ที่มีทั้งแบบซิงค์/plain หรือกด **โหลดใหม่อัตโนมัติ** เพื่อลองจับคู่ชื่อเพลง/ศิลปินอีกครั้ง; ระบบลองใหม่เมื่อ LRCLIB ตอบ 429/5xx
+- ถามทุกแหล่งพร้อมกันด้วยชื่อเพลง/ศิลปิน (ทำความสะอาดชื่อ YouTube เช่น `(Official Video)`, `| Lyrics`, `Artist - Song`) แหล่งที่ช้าเกิน 12 วินาทีจะถูกข้าม
+- เลือกจากความตรงของชื่อเพลง ศิลปิน ความยาว และความละเอียดของเวลา (ทีละคำ > ทีละบรรทัด > ไม่ซิงค์) โดยไม่เลือกเพลงคนละชื่อให้อัตโนมัติ ถ้าไม่มีอะไรตรงจะค้น LRCLIB ด้วยชื่อคลิปดิบเป็นทางเลือกสุดท้าย
+- ไม่ต้องสมัครหรือใส่ key แต่หลายแหล่งเป็นช่องทางไม่เป็นทางการ อาจหยุดตอบได้ทุกเมื่อ (หน้าค้นหาจะบอกว่าแหล่งไหนไม่ตอบ) ALSong ใช้ได้ผ่าน HTTP เท่านั้น ส่วน Musixmatch เก็บ token นิรนามไว้ในโฟลเดอร์ข้อมูลของแอป
+- ถ้าไม่พบซิงค์จะแสดงเนื้อเพลงธรรมดา และถ้าไม่พบเลยจะขึ้นข้อความ "ไม่พบเนื้อเพลง"
+- ในหน้าจอเล่นเพลง/คิว กดปุ่ม **เนื้อเพลง** เพื่อเปิดหน้าต่างค้นหา: แก้ชื่อเพลง/ศิลปินเอง กรองตามแหล่ง หรือกด **เลือกให้อัตโนมัติ**
 
 ### เสียง
 
@@ -237,7 +238,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/main.rs` | parse CLI, เริ่ม audio host, pre-bind พอร์ต, รัน tokio runtime (server + tunnel + director) และเปิด eframe หรือโหมด headless |
 | `src/config.rs` | ค่าเริ่มต้น, parse CLI/env, ตำแหน่งแคชตามพอร์ต |
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
-| `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
+| `src/lyrics/` | ค้นและเลือกเนื้อเพลง (`mod.rs`), แหล่งเนื้อเพลง (`providers/`), อ่าน LRC/TTML/ทีละคำ (`lrc.rs`, `timing.rs`), จับคู่ชื่อเพลง (`matching.rs`) |
 | `src/youtube/` | ค้นหา/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
 | `src/youtube_auth/` | ล็อกอิน YouTube แบบ Smart TV: สถานะและ client ที่ล็อกอิน (`mod.rs`), device code (`oauth.rs`), เก็บ OAuth token (`tokens.rs`) |
 | `src/media.rs` | แยกเสียง 2 stems (Sherpa-ONNX Spleeter/UVR และ Demucs), ตรวจ dependency, helper รันคำสั่ง |
@@ -274,7 +275,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 ```bash
 cargo test                 # unit tests (คิว, LRC parser, resampler, realtime stretcher, ฯลฯ)
-cargo test live_fetch_yellow_has_synced_lyrics -- --ignored --nocapture   # ทดสอบเรียก LRCLIB จริง
+cargo test live_fetch_yellow_has_synced_lyrics -- --ignored --nocapture   # ทดสอบเรียกแหล่งเนื้อเพลงจริง
+cargo test live_every_provider -- --ignored --nocapture             # ดูว่าแต่ละแหล่งยังตอบอยู่ไหม
 cargo test live_search_resolve_and_download_audio -- --ignored --nocapture  # ทดสอบค้นหา/ดาวน์โหลด YouTube จริง
 cargo test --manifest-path web/wasm/Cargo.toml   # ตรรกะของเว็บรีโมต
 ```
