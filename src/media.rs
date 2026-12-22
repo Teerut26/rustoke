@@ -6,7 +6,7 @@ use serde::Serialize;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
-use crate::config::{Config, SherpaModel};
+use crate::config::SherpaModel;
 use crate::installer;
 use crate::util::{find_file, strip_ansi};
 
@@ -250,7 +250,7 @@ pub fn wav_duration_secs(path: &Path) -> Option<f64> {
 
 /// Check that external programs exist / respond. Never fails; returns availability flags.
 pub async fn check_dependencies(
-    cfg: &Config,
+    ffmpeg_program: &str,
     demucs_program: &str,
     cloudflared_program: &str,
 ) -> Deps {
@@ -262,7 +262,7 @@ pub async fn check_dependencies(
             .is_ok()
     };
     let (ffmpeg, demucs, cloudflared) = tokio::join!(
-        responds(&cfg.ffmpeg, "-version", 8),
+        responds(ffmpeg_program, "-version", 8),
         responds(demucs_program, "--help", 45),
         responds(cloudflared_program, "--version", 8),
     );

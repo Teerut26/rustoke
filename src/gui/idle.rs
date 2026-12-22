@@ -141,7 +141,7 @@ fn missing_dependencies(server: &ServerDto) -> Vec<&'static str> {
     [
         (
             !deps.ffmpeg,
-            "ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงาน (ติดตั้ง ffmpeg)",
+            "ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงานจนกว่าจะติดตั้งเสร็จ",
         ),
         (
             uses_sherpa && !deps.sherpa,

@@ -132,7 +132,8 @@ impl Download<'_> {
     }
 }
 
-/// Extract a `.tgz` / `.tar.bz2` archive with the system `tar`.
+/// Extract a `.tgz` / `.tar.bz2` / `.tar.xz` / `.zip` archive with the system `tar`
+/// (`.zip` needs the bsdtar that ships with Windows).
 pub(super) async fn extract_archive(
     archive: &Path,
     dest: &Path,
@@ -142,12 +143,14 @@ pub(super) async fn extract_archive(
     fs::create_dir_all(dest)
         .await
         .map_err(failed("สร้างโฟลเดอร์แตกไฟล์ไม่สำเร็จ"))?;
-    let gzip = archive.extension().is_some_and(|ext| ext == "tgz");
+    let flags = match archive.extension().and_then(|ext| ext.to_str()) {
+        Some("tgz") => "-xzf",
+        Some("xz") => "-xJf",
+        Some("zip") => "-xf",
+        _ => "-xjf",
+    };
     let mut cmd = Command::new("tar");
-    cmd.arg(if gzip { "-xzf" } else { "-xjf" })
-        .arg(archive)
-        .arg("-C")
-        .arg(dest);
+    cmd.arg(flags).arg(archive).arg("-C").arg(dest);
     run_captured(cmd, Duration::from_secs(180), cancel)
         .await
         .map_err(|e| match e {

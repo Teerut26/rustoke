@@ -10,6 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::Shared;
 use super::pipeline::{fmt_size, song_log};
+use crate::installer;
 use crate::model::SearchResult;
 use crate::youtube::{self, DownloadStage, VideoStreams};
 
@@ -195,9 +196,11 @@ impl Shared {
                 song_log(song_id, "✓ แปลงเสียงเป็น WAV เสร็จ");
             }
         };
+        installer::ensure_ffmpeg_ready(self, cancel).await?;
+        let mut config = self.config.clone();
+        config.ffmpeg = self.ffmpeg_program();
         let download = async |client: Arc<Innertube>| {
-            youtube::download_audio(&self.config, &client, url, workdir, cancel, Some(&on_stage))
-                .await
+            youtube::download_audio(&config, &client, url, workdir, cancel, Some(&on_stage)).await
         };
 
         let client = self.anonymous_client().await?;

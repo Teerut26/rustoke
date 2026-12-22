@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::{CLOUDFLARED_DEFAULT, DEMUCS_DEFAULT, SherpaModel};
+use crate::config::{CLOUDFLARED_DEFAULT, DEMUCS_DEFAULT, FFMPEG_DEFAULT, SherpaModel};
 
 /// Non-blank environment variable as a path.
 fn env_dir(name: &str) -> Option<PathBuf> {
@@ -62,6 +62,10 @@ pub fn model_needs_diffq(model: &str) -> bool {
 
 pub(super) fn managed_cloudflared_path() -> PathBuf {
     app_data_dir().join("bin").join(exe("cloudflared"))
+}
+
+pub(super) fn managed_ffmpeg_path() -> PathBuf {
+    app_data_dir().join("bin").join(exe("ffmpeg"))
 }
 
 pub(super) const SHERPA_PROGRAM: &str = "sherpa-onnx-offline-source-separation";
@@ -144,6 +148,10 @@ fn resolve_tool(configured: &str, default_name: &str, managed: &Path) -> String 
 
 pub fn resolve_demucs(configured: &str) -> String {
     resolve_tool(configured, DEMUCS_DEFAULT, &managed_demucs_path())
+}
+
+pub fn resolve_ffmpeg(configured: &str) -> String {
+    resolve_tool(configured, FFMPEG_DEFAULT, &managed_ffmpeg_path())
 }
 
 pub fn resolve_cloudflared(configured: &str) -> String {

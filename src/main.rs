@@ -154,7 +154,13 @@ fn run_window(shared: Arc<Shared>, audio_host: AudioHost) -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1320.0, 840.0])
             .with_min_inner_size([1020.0, 700.0])
-            .with_title("Rustoke — คาราโอเกะ"),
+            .with_title("Rustoke — คาราโอเกะ")
+            // Matches packaging/rustoke.desktop so Linux docks show the right icon.
+            .with_app_id("rustoke")
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png"))
+                    .unwrap_or_default(),
+            ),
         ..Default::default()
     };
     eframe::run_native(

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Rustoke
+Comment=Karaoke party app with YouTube search and vocal removal
+Comment[th]=คาราโอเกะปาร์ตี้ ค้นหาเพลงจาก YouTube และตัดเสียงร้อง
+Exec=rustoke
+Icon=rustoke
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=rustoke

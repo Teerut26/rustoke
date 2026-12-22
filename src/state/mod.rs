@@ -194,6 +194,10 @@ impl Shared {
         let _ = self.cmd_tx.send(Cmd::Skip);
     }
 
+    pub fn ffmpeg_program(&self) -> String {
+        installer::resolve_ffmpeg(&self.config.ffmpeg)
+    }
+
     pub fn cloudflared_program(&self) -> String {
         installer::resolve_cloudflared(&self.config.cloudflared)
     }

@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::queue::pick_candidate;
 use super::{Cmd, Shared};
 use crate::audio::{EngineHandle, StereoFrame, parse_pcm_f32le_stereo};
+use crate::installer;
 use crate::media::run_command;
 use crate::model::{PlayMode, Song, SongStatus};
 use crate::youtube::VideoStreams;
@@ -132,7 +133,7 @@ impl Shared {
     fn start_song(&self, song: &Song, streams: Option<VideoStreams>) {
         match streams {
             Some(streams) => self.video.start(
-                self.config.ffmpeg.clone(),
+                self.ffmpeg_program(),
                 streams.video_url,
                 streams.user_agent,
                 self.engine.clone(),
@@ -158,6 +159,7 @@ impl Shared {
         self: &Arc<Self>,
         video_id: &str,
     ) -> Result<(VideoStreams, Vec<StereoFrame>), String> {
+        installer::ensure_ffmpeg_ready(self, &self.shutdown).await?;
         let mut skip_urls: Vec<String> = Vec::new();
         let mut attempt = 1;
         loop {
@@ -195,7 +197,7 @@ impl Shared {
         ]
         .map(str::to_string);
         let never = CancellationToken::new();
-        let out = run_command(&self.config.ffmpeg, &args, STREAM_DECODE_TIMEOUT, &never)
+        let out = run_command(&self.ffmpeg_program(), &args, STREAM_DECODE_TIMEOUT, &never)
             .await
             .map_err(|e| e.message("ffmpeg (สตรีมเสียงวิดีโอ)"))?;
         let pcm = parse_pcm_f32le_stereo(&out.stdout);

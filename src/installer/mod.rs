@@ -1,8 +1,9 @@
-//! Automatic installation of external tools: Sherpa-ONNX + models, Demucs and
-//! cloudflared.
+//! Automatic installation of external tools: ffmpeg, Sherpa-ONNX + models,
+//! Demucs and cloudflared.
 
 mod cloudflared;
 mod demucs;
+mod ffmpeg;
 mod paths;
 mod process;
 mod sherpa;
@@ -16,11 +17,12 @@ use crate::config::{self, SherpaModel};
 use crate::state::{Shared, refresh_dependencies};
 
 pub use demucs::ensure_demucs_diffq;
+pub use ffmpeg::ensure_ffmpeg_ready;
 use paths::sherpa_model_ready;
 pub use paths::{
     app_data_dir, managed_sherpa_program, model_needs_diffq, resolve_cloudflared, resolve_demucs,
-    sherpa_available, sherpa_ready_for, spleeter_accompaniment_path, spleeter_vocals_path,
-    uvr_model_path,
+    resolve_ffmpeg, sherpa_available, sherpa_ready_for, spleeter_accompaniment_path,
+    spleeter_vocals_path, uvr_model_path,
 };
 use process::or_cancelled;
 pub use sherpa::ensure_sherpa_ready;
@@ -30,6 +32,7 @@ pub use sherpa::ensure_sherpa_ready;
 enum Tool {
     Cloudflared,
     Demucs,
+    Ffmpeg,
     Sherpa,
     SherpaModel,
 }
@@ -39,6 +42,7 @@ impl Tool {
         match self {
             Tool::Cloudflared => "cloudflared",
             Tool::Demucs => "demucs",
+            Tool::Ffmpeg => "ffmpeg",
             Tool::Sherpa => "sherpa-onnx",
             Tool::SherpaModel => "sherpa-model",
         }
@@ -48,6 +52,7 @@ impl Tool {
         match self {
             Tool::Cloudflared => "cloudflared",
             Tool::Demucs => "Demucs",
+            Tool::Ffmpeg => "ffmpeg",
             Tool::Sherpa => "Sherpa-ONNX",
             Tool::SherpaModel => "โมเดลแยกเสียง Sherpa-ONNX",
         }
@@ -194,6 +199,9 @@ fn finish_failed(shared: &Shared, error: &str) {
 fn missing_tools(shared: &Shared) -> Vec<Tool> {
     let deps = shared.deps.lock().unwrap().clone();
     let mut missing = Vec::new();
+    if !deps.ffmpeg {
+        missing.push(Tool::Ffmpeg);
+    }
     if !deps.cloudflared && !shared.config.no_tunnel {
         missing.push(Tool::Cloudflared);
     }
@@ -276,6 +284,7 @@ async fn install_tool(
 ) -> Result<(), InstallError> {
     match (tool, model) {
         (Tool::Cloudflared, _) => cloudflared::install(shared, cancel).await,
+        (Tool::Ffmpeg, _) => ffmpeg::install(shared, cancel).await,
         (Tool::Demucs, _) => demucs::install(shared, cancel).await,
         (Tool::Sherpa, _) => sherpa::install_runtime(shared, cancel).await,
         (Tool::SherpaModel, Some(model)) => sherpa::install_model(shared, model, cancel).await,

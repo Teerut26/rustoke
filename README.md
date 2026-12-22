@@ -32,13 +32,13 @@
 | โปรแกรม | ใช้ทำอะไร | หมายเหตุ |
 |---|---|---|
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
-| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับแยกเสียง | ต้องอยู่ใน `PATH` (หรือกำหนด `RUSTOKE_FFMPEG`) |
+| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับแยกเสียง | ใช้ตัวใน `PATH` (หรือ `RUSTOKE_FFMPEG`); ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ |
 | Sherpa-ONNX + โมเดล Spleeter 2-stems / UVR_MDXNET_9482 | แยกเสียงร้อง/ดนตรี (ค่าเริ่มต้น) | ระบบติดตั้งรันไทม์และดาวน์โหลดโมเดลให้อัตโนมัติในพื้นหลัง |
 | `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี (ตัวเลือกเสริม) | ใช้เมื่อเลือกโมเดล Demucs; ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติเมื่อเลือกใช้) |
 | `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
 
-> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบรันไทม์/โมเดลแยกเสียงที่เลือก (ค่าเริ่มต้น Spleeter 2-stems ผ่าน Sherpa-ONNX) หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้ง/ดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Sherpa-ONNX และโมเดลเก็บในโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) และ Demucs (เมื่อเลือกโมเดล Demucs) จะถูกติดตั้งใน virtual environment ของแอป (`demucs-venv`) แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (Demucs ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
+> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบรันไทม์/โมเดลแยกเสียงที่เลือก (ค่าเริ่มต้น Spleeter 2-stems ผ่าน Sherpa-ONNX) ffmpeg หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้ง/ดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Sherpa-ONNX และโมเดลเก็บในโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) และ Demucs (เมื่อเลือกโมเดล Demucs) จะถูกติดตั้งใน virtual environment ของแอป (`demucs-venv`) แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (Demucs ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
 
 ### Ubuntu / Debian
 
@@ -97,6 +97,21 @@ cargo build --release
 ```
 
 > ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดรันไทม์/โมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต) — Spleeter 2-stems เร็วมาก, UVR_MDXNET_9482 คุณภาพสูงกว่าแต่ช้ากว่า, ส่วน Demucs จะดาวน์โหลดโมเดล `htdemucs` และใช้ CPU/เวลามากกว่า (ขึ้นกับเครื่อง)
+
+---
+
+## ไฟล์ติดตั้ง
+
+push แท็ก `v*` (`./push-tag.sh`) แล้ว CI จะสร้างไฟล์เหล่านี้และอัปโหลดขึ้น Google Drive:
+
+| ระบบ | ไฟล์ | วิธีติดตั้ง |
+|---|---|---|
+| macOS (Apple Silicon / Intel) | `rustoke-<ver>-macos-arm64.dmg` / `-x64.dmg` | เปิดแล้วลาก Rustoke ไปที่ Applications — แอปไม่ได้ notarize ครั้งแรกต้องไปกด “Open Anyway” ที่ System Settings → Privacy & Security |
+| Debian / Ubuntu 22.04+ | `rustoke-<ver>-linux-x64.deb` | `sudo apt install ./rustoke-<ver>-linux-x64.deb` |
+| Linux อื่น ๆ | `rustoke-<ver>-linux-x64.AppImage` | `chmod +x` แล้วรัน (บางดิสโทรต้องมี `libfuse2`) |
+| Windows | `rustoke-windows-x64.exe` | รันได้เลย |
+
+สคริปต์แพ็กเกจอยู่ใน `packaging/`
 
 ---
 

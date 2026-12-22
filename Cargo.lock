@@ -3185,6 +3185,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui-phosphor",
+ "flate2",
  "hound",
  "innertube-rs",
  "qrcode",

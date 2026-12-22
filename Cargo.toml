@@ -11,6 +11,7 @@ cpal = "0.18"
 eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
 egui = "0.38"
 egui-phosphor = "0.15"
+flate2 = "1"
 hound = "3.5"
 innertube-rs = "0.14.1"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
@@ -21,6 +22,19 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "fs", "signal", "io-util", "net"] }
 tokio-util = "0.7"
 uuid = { version = "1", features = ["v4"] }
+
+# .deb metadata, used by packaging/build-linux.sh. ffmpeg is not listed: the app downloads it.
+[package.metadata.deb]
+maintainer = "Teerut26 <Teerut26@users.noreply.github.com>"
+section = "sound"
+# The window and GL libraries are loaded at runtime, so "$auto" cannot see them.
+depends = "$auto, ca-certificates, tar, xz-utils, bzip2, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libx11-6, libxcursor1, libxi6, libxrandr2, libgl1, libegl1"
+assets = [
+    ["target/release/rustoke", "usr/bin/", "755"],
+    ["packaging/rustoke.desktop", "usr/share/applications/", "644"],
+    ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/rustoke.png", "644"],
+    ["README.md", "usr/share/doc/rustoke/README.md", "644"],
+]
 
 [profile.release]
 opt-level = 3
