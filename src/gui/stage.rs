@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, FontId, Galley, Sense, TextureHandle,
-    TextureOptions, Ui, Vec2, pos2, text::LayoutJob,
+    self, Align, Align2, Color32, CornerRadius, FontId, Galley, Rect, Sense, Shape, TextureHandle,
+    TextureOptions, Ui, Vec2, emath::TSTransform, pos2, text::LayoutJob,
 };
 use egui_phosphor::regular as icons;
 
@@ -273,25 +273,74 @@ fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32
         job.halign = Align::Center;
         painter.layout_job(job)
     };
-    let paint = |galley: Arc<Galley>, top: f32| {
-        painter.galley(pos2(rect.center().x, top), galley, TEXT);
-    };
 
     // Before the first line starts it waits in the middle, not yet highlighted.
     let started = lyrics.lines_started(position_secs);
     let focus = started.saturating_sub(1);
-    let color = if started == 0 { TEXT } else { ACCENT };
-    let galley = layout(focus, bold(active_size), color);
-    let mut above = rect.center().y - galley.size().y / 2.0;
-    let mut below = above + galley.size().y;
-    paint(galley, above);
+    let galley = layout(focus, bold(active_size), TEXT);
+    let height = galley.size().y;
+    let mut above = rect.center().y - height / 2.0;
+    let mut below = above + height;
+
+    // When a line starts, everything glides up one place while the new line
+    // grows and the sung one shrinks.
+    let eased = 1.0 - (1.0 - lyrics.line_scroll(position_secs)).powi(3);
+    let shift = (1.0 - eased) * (height / 2.0 + gap + context_size * 0.7);
+    let small = context_size / active_size;
+    let paint = |galley: Arc<Galley>, top: f32, scale: f32, color: Option<Color32>| {
+        let top = top + shift;
+        let pivot = pos2(rect.center().x, top + galley.size().y / 2.0);
+        let zoom = TSTransform::new(pivot.to_vec2() * (1.0 - scale), scale);
+        let pos = pos2(rect.center().x, top);
+        let mut shape = match color {
+            Some(color) => Shape::galley_with_override_text_color(pos, galley, color),
+            None => Shape::galley(pos, galley, TEXT),
+        };
+        shape.transform(zoom);
+        (shape, zoom)
+    };
+
+    let scale = small + (1.0 - small) * eased;
+    let instrumental = lyrics.synced[focus].text.trim().is_empty();
+    if started > 0 && instrumental {
+        painter.add(paint(galley, above, scale, Some(ACCENT)).0);
+    } else {
+        painter.add(paint(galley.clone(), above, scale, None).0);
+        // Colour the sung part from left to right, one wrapped row at a time.
+        let total: f32 = galley.rows.iter().map(|row| row.rect().width()).sum();
+        let mut left = lyrics.line_progress(position_secs) * total;
+        let origin = pos2(rect.center().x, above + shift);
+        for (index, row) in galley.rows.iter().enumerate() {
+            if left <= 0.0 {
+                break;
+            }
+            let row_rect = row.rect().translate(origin.to_vec2());
+            // Tall Thai marks may reach past the first and last rows.
+            let top = if index == 0 { gap } else { 0.0 };
+            let bottom = if index + 1 == galley.rows.len() {
+                gap
+            } else {
+                0.0
+            };
+            let sung = Rect::from_min_max(
+                pos2(row_rect.left() - gap, row_rect.top() - top),
+                pos2(
+                    row_rect.left() + left.min(row_rect.width()),
+                    row_rect.bottom() + bottom,
+                ),
+            );
+            let (shape, zoom) = paint(galley.clone(), above, scale, Some(ACCENT));
+            painter.with_clip_rect(zoom * sung).add(shape);
+            left -= row_rect.width();
+        }
+    }
 
     // The countdown takes the place of the lines already sung.
     let countdown = lyrics.countdown(position_secs);
     if let Some(count) = countdown {
         let dots = vec!["•"; count.into()].join(" ");
         painter.text(
-            pos2(rect.center().x, above - gap),
+            pos2(rect.center().x, above - gap + shift),
             Align2::CENTER_BOTTOM,
             format!("{dots}   {count}"),
             bold(active_size),
@@ -310,7 +359,12 @@ fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32
         if above < rect.top() {
             break;
         }
-        paint(galley, above);
+        let scale = if index + 1 == focus {
+            1.0 / small + (1.0 - 1.0 / small) * eased
+        } else {
+            1.0
+        };
+        painter.add(paint(galley, above, scale, None).0);
     }
     let last = lyrics.synced.len().min(focus + 1 + CONTEXT_LINES);
     for index in focus + 1..last {
@@ -321,7 +375,7 @@ fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64, max_line: f32
         if bottom > rect.bottom() {
             break;
         }
-        paint(galley, below);
+        painter.add(paint(galley, below, 1.0, None).0);
         below = bottom;
     }
 }

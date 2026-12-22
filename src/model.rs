@@ -61,6 +61,14 @@ const COUNTDOWN_MS: i64 = 3_000;
 const BREAK_MS: i64 = 5_000;
 /// Without a break marker, only a very long gap counts.
 const LONG_GAP_MS: i64 = 12_000;
+/// Estimated singing time of one letter, used to pace the colour wipe since
+/// lyrics only say when a line starts. Latin letters are much quicker than
+/// Thai or CJK ones.
+const MS_PER_LATIN_CHAR: i64 = 100;
+const MS_PER_CHAR: i64 = 250;
+const MIN_LINE_MS: i64 = 500;
+/// How long the lines take to glide up when the next one starts.
+const LINE_SCROLL_SECS: f64 = 0.35;
 
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
@@ -83,6 +91,43 @@ impl Lyrics {
     pub fn secs_until_next_line(&self, position_secs: f64) -> Option<f64> {
         let next = self.synced.get(self.lines_started(position_secs))?;
         Some(((next.t_ms - LINE_LEAD_MS) as f64 / 1000.0 - position_secs).max(0.0))
+    }
+
+    /// Share (0 to 1) of the active line that has been sung, estimated from
+    /// its length and never later than the next line.
+    pub fn line_progress(&self, position_secs: f64) -> f32 {
+        let Some(index) = self.lines_started(position_secs).checked_sub(1) else {
+            return 0.0;
+        };
+        let line = &self.synced[index];
+        let mut duration = sing_ms(&line.text);
+        if let Some(next) = self.synced.get(index + 1) {
+            // Finish a little early so the full line is seen.
+            duration = duration.min((next.t_ms - line.t_ms) * 95 / 100);
+        }
+        let sung = position_secs * 1000.0 - line.t_ms as f64;
+        (sung / duration.max(1) as f64).clamp(0.0, 1.0) as f32
+    }
+
+    /// How far (0 to 1) the lines have glided to their places since the active
+    /// line started. The first line does not move.
+    pub fn line_scroll(&self, position_secs: f64) -> f32 {
+        let started = self.lines_started(position_secs);
+        if started < 2 {
+            return 1.0;
+        }
+        let from = (self.synced[started - 1].t_ms - LINE_LEAD_MS) as f64 / 1000.0;
+        ((position_secs - from) / LINE_SCROLL_SECS).clamp(0.0, 1.0) as f32
+    }
+
+    /// Whether the synced lyrics are moving and need a redraw every frame.
+    pub fn is_animating(&self, position_secs: f64) -> bool {
+        let Some(index) = self.lines_started(position_secs).checked_sub(1) else {
+            return false;
+        };
+        let singing = !self.synced[index].text.trim().is_empty();
+        self.line_scroll(position_secs) < 1.0
+            || (singing && self.line_progress(position_secs) < 1.0)
     }
 
     /// 3, 2 or 1 just before singing resumes after the intro or a long break.
@@ -134,6 +179,20 @@ impl Lyrics {
                 .unwrap_or("")
                 .is_empty()
     }
+}
+
+fn sing_ms(text: &str) -> i64 {
+    let ms: i64 = text
+        .chars()
+        .map(|c| match c {
+            // Thai vowels and tone marks above or below add no time.
+            '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}'..='\u{0E4E}' => 0,
+            c if !c.is_alphanumeric() => 0,
+            c if c.is_ascii() => MS_PER_LATIN_CHAR,
+            _ => MS_PER_CHAR,
+        })
+        .sum();
+    ms.max(MIN_LINE_MS)
 }
 
 #[derive(Clone, Debug)]
@@ -324,6 +383,32 @@ mod tests {
         let wait = lyrics.secs_until_next_line(2.0).unwrap();
         assert!((wait - 0.98).abs() < 1e-9);
         assert_eq!(lyrics.secs_until_next_line(3.0), None);
+    }
+
+    #[test]
+    fn line_wipe_follows_length_and_the_next_line() {
+        let line = |t_ms, text: &str| LyricLine {
+            t_ms,
+            text: text.into(),
+        };
+        let lyrics = Lyrics {
+            // 10 letters: 1 s of singing. The second line has only 1 s of room.
+            synced: vec![
+                line(1_000, "abcde fghij"),
+                line(9_000, "กขคงจฉชซฌญ"),
+                line(10_000, ""),
+            ],
+            plain: None,
+        };
+        assert_eq!(lyrics.line_progress(0.0), 0.0);
+        assert!((lyrics.line_progress(1.5) - 0.5).abs() < 1e-6);
+        assert_eq!(lyrics.line_progress(5.0), 1.0);
+        assert!((lyrics.line_progress(9.475) - 0.5).abs() < 1e-6);
+        assert!(lyrics.is_animating(1.5));
+        assert!(!lyrics.is_animating(5.0));
+        assert_eq!(lyrics.line_scroll(1.0), 1.0);
+        assert!(lyrics.line_scroll(9.0) < 1.0);
+        assert_eq!(lyrics.line_scroll(9.5), 1.0);
     }
 
     #[test]

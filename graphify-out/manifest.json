@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "src/model.rs": {
-    "mtime": 1797920386.4280348,
-    "seen": 1797920446.99752,
-    "ast_hash": "193a496361400045cbe9544eacee4d1b",
+    "mtime": 1797920680.0944345,
+    "seen": 1797920701.813845,
+    "ast_hash": "2187824567c25b85c1142cef3dd0e3ce",
     "semantic_hash": ""
   },
   "src/server.rs": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797919408.9396708,
-    "seen": 1797919445.023341,
-    "ast_hash": "9c6fd6a16ac7cbb882523c1c9e5e3993",
+    "mtime": 1797920451.8673985,
+    "seen": 1797920701.813886,
+    "ast_hash": "cde515201ea6ec6a316a854d927a3d0d",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/gui/mod.rs": {
-    "mtime": 1797915924.826555,
-    "seen": 1797915949.160851,
-    "ast_hash": "3052b4ec6938e94d849de54d22f0ba21",
+    "mtime": 1797920680.099536,
+    "seen": 1797920701.8138292,
+    "ast_hash": "1ca97ee2e4b90a4be4de1030a8016435",
     "semantic_hash": ""
   },
   "src/gui/qr_panel.rs": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
-    "mtime": 1797918104.1477635,
-    "seen": 1797919445.0231948,
-    "ast_hash": "6f440541b812b503d1664e7dd7b0d15d",
+    "mtime": 1797920680.100172,
+    "seen": 1797920701.813833,
+    "ast_hash": "695df814b10041f199f6d5fbfaf7c705",
     "semantic_hash": ""
   },
   "src/gui/theme.rs": {

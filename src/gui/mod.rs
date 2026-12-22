@@ -34,6 +34,8 @@ use widgets::*;
 
 /// Repaint intervals. Input, finished background work and new video frames
 /// repaint immediately; these only cover clocks and changes made by others.
+/// Redraw rate while lyrics are wiping or gliding.
+const ANIMATION_REPAINT: Duration = Duration::from_millis(16);
 const PLAYING_REPAINT: Duration = Duration::from_millis(100);
 const IDLE_REPAINT: Duration = Duration::from_millis(200);
 
@@ -268,6 +270,13 @@ impl eframe::App for RustokeApp {
 fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
     if !engine.playing {
         return IDLE_REPAINT;
+    }
+    if let Some(song) = current.filter(|song| !song.mode.is_video())
+        && song
+            .lyrics
+            .is_animating(engine.position_secs - song.lyrics_offset_secs())
+    {
+        return ANIMATION_REPAINT;
     }
     current
         .and_then(|song| {
