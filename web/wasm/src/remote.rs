@@ -103,6 +103,7 @@ impl Remote {
 
     pub fn set_mode(&self, mode: String) {
         self.0.update(|m| m.mode = mode);
+        self.0.refresh_search();
     }
 
     /// Key for the next song to be added.
@@ -209,6 +210,7 @@ impl Remote {
             "query": query,
             // Playlist entries are picked videos, like a pasted link.
             "exact": from_playlist,
+            "playlist": from_playlist,
         });
         let app = self.0.clone();
         spawn_local(async move {
@@ -464,13 +466,33 @@ impl App {
         });
     }
 
+    /// Search again when the mode now lists the other kind of result.
+    fn refresh_search(self: &Rc<Self>) {
+        let query = {
+            let m = self.model.borrow();
+            let stale = m
+                .searched_songs
+                .is_some_and(|songs| songs != (m.mode == "karaoke"));
+            (stale && !m.searching && !m.adding).then(|| m.last_query.clone())
+        };
+        if let Some(query) = query {
+            let app = self.clone();
+            spawn_local(async move { app.search(query).await });
+        }
+    }
+
     async fn search(self: Rc<Self>, query: String) {
+        let mode = self.model.borrow().mode.clone();
         self.update(|m| {
             m.searching = true;
+            m.searched_songs = Some(mode == "karaoke");
+            m.results.clear();
+            m.playlist = None;
             m.last_query.clone_from(&query);
             m.set_status("กำลังค้นหา YouTube...", Tone::Info);
         });
-        let answer = browser::post::<SearchResp>("/search", &json!({ "q": query })).await;
+        let answer =
+            browser::post::<SearchResp>("/search", &json!({ "q": query, "mode": mode })).await;
         self.update(|m| {
             m.searching = false;
             match answer {
@@ -492,11 +514,14 @@ impl App {
                 }
             }
         });
+        // The mode may have changed while waiting.
+        self.refresh_search();
     }
 
     async fn load_playlist(self: Rc<Self>, url: String) {
         self.update(|m| {
             m.searching = true;
+            m.searched_songs = None;
             m.playlist = None;
             m.results.clear();
             m.set_status("กำลังโหลด playlist...", Tone::Info);
@@ -545,6 +570,7 @@ impl App {
                 "artist": song.artist,
                 "duration_secs": song.duration_secs,
                 "exact": true,
+                "playlist": true,
             });
             match browser::post::<Value>("/queue", &body).await {
                 Ok(_) => {
@@ -589,6 +615,7 @@ impl App {
                 const DONE: &str = "เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...";
                 self.update(|m| {
                     m.query.clear();
+                    m.searched_songs = None;
                     m.playlist = None;
                     m.results.clear();
                     m.set_status(DONE, Tone::Ok);
@@ -639,6 +666,7 @@ impl App {
             Err(message) => self.toast(message.clone(), true),
         }
         self.update(|m| m.adding = false);
+        self.refresh_search();
         answer.map(|_| ())
     }
 }

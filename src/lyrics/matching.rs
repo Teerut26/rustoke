@@ -162,7 +162,7 @@ pub fn clean_youtube_title(raw_title: &str) -> (String, Option<String>) {
     (cleaned, None)
 }
 
-fn strip_brackets(s: &str) -> String {
+pub fn strip_brackets(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut depth_paren = 0i32;
     let mut depth_square = 0i32;

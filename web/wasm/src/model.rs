@@ -30,6 +30,8 @@ pub struct Model {
     /// A link that is both a song and a playlist, waiting for the user's choice.
     pub link_choice: Option<String>,
     pub searching: bool,
+    /// Whether the text search behind `results` asked for songs.
+    pub searched_songs: Option<bool>,
     pub adding: bool,
     pub removing: HashSet<String>,
     pub install_busy: bool,
@@ -56,6 +58,7 @@ impl Default for Model {
             playlist: None,
             link_choice: None,
             searching: false,
+            searched_songs: None,
             adding: false,
             removing: HashSet::new(),
             install_busy: false,

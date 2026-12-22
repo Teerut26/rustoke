@@ -11,7 +11,8 @@ use tokio_util::sync::CancellationToken;
 use super::Shared;
 use super::pipeline::{fmt_size, song_log};
 use crate::installer;
-use crate::model::{Playlist, SearchResult};
+use crate::lyrics::matching::{self, Query};
+use crate::model::{PlayMode, Playlist, SearchResult};
 use crate::youtube::{self, DownloadStage, VideoStreams};
 
 const SEARCH_CACHE_TTL: Duration = Duration::from_secs(300);
@@ -39,6 +40,58 @@ fn karaoke_query(base: &str) -> String {
     } else {
         format!("{base} karaoke").trim_start().to_string()
     }
+}
+
+/// The parts of a video title that may each be the song's name.
+fn title_parts(raw: &str) -> impl Iterator<Item = String> {
+    raw.split(|c| "-–—|｜:/()[]（）【】「」\"“”".contains(c))
+        .map(matching::normalize)
+        .filter(|part| !part.contains("official") && !part.contains("lyric"))
+        .map(|part| part.strip_prefix("mv ").map(str::to_string).unwrap_or(part))
+        .filter(|part| !part.is_empty())
+}
+
+/// The entry of `songs` that is the same song as `video`, if any.
+fn pick_song(video: &SearchResult, mut songs: Vec<SearchResult>) -> Option<SearchResult> {
+    if let Some(index) = songs.iter().position(|s| s.video_id == video.video_id) {
+        return Some(songs.swap_remove(index));
+    }
+    // Another take of the song is wanted only when the video says it is one.
+    let wanted = video.title.to_lowercase();
+    songs.retain(|s| {
+        let title = s.title.to_lowercase();
+        ["cover", "instrumental", "karaoke"]
+            .iter()
+            .all(|take| !title.contains(take) || wanted.contains(take))
+    });
+    let query = Query::from_video(&video.title, &video.artist, video.duration_secs);
+    let ranked = matching::shortlist(&query, songs.clone(), 1, |s| {
+        (s.title.clone(), s.artist.clone(), s.duration_secs)
+    });
+    // Uploads often spell the artist differently from YouTube Music, or have no
+    // separator to split on: a song named in the title is then good enough.
+    let parts: Vec<String> = title_parts(&video.title).collect();
+    let named = matching::normalize(&format!("{} {}", video.title, video.artist));
+    ranked.into_iter().next().or_else(|| {
+        songs
+            .into_iter()
+            .filter_map(|s| {
+                let title = matching::normalize(&matching::strip_brackets(&s.title));
+                let artist = matching::normalize(&s.artist);
+                let by_artist = !artist.is_empty() && named.contains(&artist);
+                let found = !title.is_empty()
+                    && (parts.contains(&title) || (by_artist && named.contains(&title)));
+                let same_length = video
+                    .duration_secs
+                    .zip(s.duration_secs)
+                    .is_some_and(|(a, b)| (a - b).abs() <= 10.0);
+                found.then_some(((by_artist, same_length), s))
+            })
+            // Ties keep the search's own order.
+            .rev()
+            .max_by_key(|(rank, _)| *rank)
+            .map(|(_, s)| s)
+    })
 }
 
 impl Shared {
@@ -75,8 +128,13 @@ impl Shared {
             .ok()
     }
 
-    /// Search YouTube via innertube-rs, using a short-lived in-memory cache.
-    pub async fn search(self: &Arc<Self>, raw_query: &str) -> Result<Vec<SearchResult>, String> {
+    /// Search what `mode` lists — songs for karaoke, videos otherwise — using a
+    /// short-lived in-memory cache.
+    pub async fn search(
+        self: &Arc<Self>,
+        raw_query: &str,
+        mode: PlayMode,
+    ) -> Result<Vec<SearchResult>, String> {
         let q = raw_query.trim();
         if q.is_empty() {
             return Err("กรุณาพิมพ์ชื่อเพลงที่ต้องการค้นหา".to_string());
@@ -84,11 +142,16 @@ impl Shared {
         if youtube::is_youtube_url(q) {
             return Err("นี่เป็นลิงก์ YouTube — วางในช่องแล้วกด “เพิ่มจากลิงก์” ได้เลย".to_string());
         }
-        let key = q.to_lowercase();
+        let songs = mode == PlayMode::Karaoke;
+        let key = format!("{songs}:{}", q.to_lowercase());
         if let Some(cached) = self.cached_search(&key) {
             return Ok(cached);
         }
-        let results = self.search_uncached(q).await?;
+        let results = if songs {
+            self.search_songs(q).await?
+        } else {
+            self.search_videos(q).await?
+        };
         let mut cache = self.search_cache.lock().unwrap();
         if cache.len() >= SEARCH_CACHE_MAX {
             cache.retain(|_, entry| entry.is_fresh());
@@ -103,9 +166,17 @@ impl Shared {
         Ok(results)
     }
 
-    /// Search uses the signed-in TV client when available (it accepts the OAuth
+    /// YouTube Music needs no login, and the TV login token is not made for it.
+    async fn search_songs(self: &Arc<Self>, q: &str) -> Result<Vec<SearchResult>, String> {
+        let client = self.anonymous_client().await?;
+        youtube::search_songs(&client, q, self.config.search_limit)
+            .await
+            .map_err(|e| self.decorate_youtube_error(e))
+    }
+
+    /// Video search uses the signed-in TV client when available (it accepts the OAuth
     /// token); otherwise — or if the account request fails — the anonymous one.
-    async fn search_uncached(self: &Arc<Self>, q: &str) -> Result<Vec<SearchResult>, String> {
+    async fn search_videos(self: &Arc<Self>, q: &str) -> Result<Vec<SearchResult>, String> {
         let limit = self.config.search_limit;
         if let Some(account) = self.account_client().await
             && let Ok(found) = youtube::search(&account, q, limit).await
@@ -132,11 +203,29 @@ impl Shared {
         meta: &SearchResult,
     ) -> Result<SearchResult, String> {
         let base = format!("{} {}", meta.title.trim(), meta.artist.trim());
-        self.search(&karaoke_query(&base))
+        self.search(&karaoke_query(&base), PlayMode::Video)
             .await?
             .into_iter()
             .next()
             .ok_or_else(|| "ไม่พบวิดีโอคาราโอเกะจากผลการค้นหา".to_string())
+    }
+
+    /// The song to queue in karaoke mode in place of a pasted or playlist video.
+    pub async fn song_for(self: &Arc<Self>, video: &SearchResult) -> Result<SearchResult, String> {
+        let query = Query::from_video(&video.title, &video.artist, video.duration_secs);
+        // Cleaning can drop the song's name (「…」), so the whole title is next.
+        for keywords in [query.keywords(), video.title.clone()] {
+            match self.search(&keywords, PlayMode::Karaoke).await {
+                Ok(songs) => {
+                    if let Some(song) = pick_song(video, songs) {
+                        return Ok(song);
+                    }
+                }
+                Err(err) if !err.starts_with("ไม่พบ") => return Err(err),
+                Err(_) => {}
+            }
+        }
+        Err(format!("ไม่พบเพลงที่ตรงกับ “{}”", video.title))
     }
 
     /// Resolve a pasted YouTube link into metadata.
@@ -319,6 +408,77 @@ mod tests {
         assert_eq!(karaoke_query("karaoke รัก"), "karaoke รัก");
         assert_eq!(karaoke_query("KARAOKE"), "KARAOKE");
         assert_eq!(karaoke_query(""), "karaoke");
+    }
+
+    fn result(video_id: &str, title: &str, artist: &str) -> SearchResult {
+        SearchResult {
+            video_id: video_id.to_string(),
+            title: title.to_string(),
+            artist: artist.to_string(),
+            duration_secs: None,
+        }
+    }
+
+    #[test]
+    fn videos_are_swapped_only_for_the_same_song() {
+        let songs = vec![
+            result("song1", "กลัว", "Palmy"),
+            result("song2", "ซ่อนกลิ่น", "Palmy"),
+        ];
+        let pick =
+            |id, title| pick_song(&result(id, title, "genie"), songs.clone()).map(|s| s.video_id);
+        assert_eq!(
+            pick("mv", "PALMY - ซ่อนกลิ่น [Official MV]").as_deref(),
+            Some("song2")
+        );
+        assert_eq!(
+            pick("mv", "PALMY ซ่อนกลิ่น Official Music Video").as_deref(),
+            Some("song2")
+        );
+        assert_eq!(pick("song1", "อะไรก็ได้").as_deref(), Some("song1"));
+        assert_eq!(
+            pick("mv", "ซ่อนกลิ่น - ปาล์มมี่ 【OFFICIAL MV】").as_deref(),
+            Some("song2")
+        );
+        assert_eq!(pick("mv", "MV กลัว - ปาล์มมี่").as_deref(), Some("song1"));
+        assert_eq!(pick("mv", "กลัวความสูง - vlog"), None);
+        assert_eq!(pick("mv", "Vlog เที่ยวทะเล"), None);
+        let cover = vec![result("song3", "Yellow (cover)", "Someone")];
+        assert_eq!(
+            pick_song(&result("mv", "Coldplay - Yellow", ""), cover).map(|s| s.video_id),
+            None
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "hits live YouTube network, needs ffmpeg"]
+    async fn live_karaoke_lists_songs_that_load() {
+        let dir = std::env::temp_dir().join(format!("rustoke-song-{}", uuid::Uuid::new_v4()));
+        let config = crate::config::Config {
+            cache_root: dir.clone(),
+            ..Default::default()
+        };
+        let (engine, _host) = crate::audio::init_null_audio(None);
+        let shared = Shared::new(config, engine, tokio::sync::mpsc::unbounded_channel().0);
+        let found = shared
+            .search("ซ่อนกลิ่น ปาล์มมี่", PlayMode::Karaoke)
+            .await
+            .unwrap();
+        println!("songs: {:?}", &found[..3.min(found.len())]);
+        for url in [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=x8VYWazR5mE",
+        ] {
+            let video = shared.resolve_link(url).await.unwrap();
+            let song = shared.song_for(&video).await;
+            println!("{video:?}\n  -> {song:?}");
+        }
+        let url = format!("https://www.youtube.com/watch?v={}", found[0].video_id);
+        shared
+            .youtube_download_audio("t", &url, &dir, &CancellationToken::new())
+            .await
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Songs that YouTube refuses to many sessions must still load.

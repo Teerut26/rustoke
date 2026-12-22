@@ -1,7 +1,7 @@
 //! Lyrics lookup: every provider is asked at once and the best answer wins.
 
 mod lrc;
-mod matching;
+pub mod matching;
 mod providers;
 mod timing;
 

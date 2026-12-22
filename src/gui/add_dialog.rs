@@ -28,6 +28,11 @@ enum Msg {
         mode: PlayMode,
         result: Result<(), String>,
     },
+    AddedAll {
+        video_ids: Vec<String>,
+        added: usize,
+        skipped: usize,
+    },
 }
 
 enum Action {
@@ -56,6 +61,8 @@ pub struct AddDialog {
     playlist: Option<(String, bool)>,
     /// A link that is both a song and a playlist, waiting for a choice.
     link_choice: Option<String>,
+    /// The text search behind `results`, and whether it asked for songs.
+    searched: Option<(String, bool)>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -75,6 +82,7 @@ impl AddDialog {
             added: HashSet::new(),
             playlist: None,
             link_choice: None,
+            searched: None,
             tx,
             rx,
         }
@@ -169,6 +177,7 @@ impl AddDialog {
                     result: Ok(()),
                 } => {
                     self.query.clear();
+                    self.searched = None;
                     self.playlist = None;
                     self.results.clear();
                     self.key = 0;
@@ -182,6 +191,24 @@ impl AddDialog {
                 Msg::LinkAdded {
                     result: Err(err), ..
                 } => self.set_status(err, StatusKind::Error),
+                Msg::AddedAll {
+                    video_ids,
+                    added,
+                    skipped,
+                } => {
+                    self.added.extend(video_ids);
+                    self.key = 0;
+                    let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
+                    if skipped > 0 {
+                        summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำ ยาวเกิน หรือไม่พบเพลง)"));
+                    }
+                    let kind = if added > 0 {
+                        StatusKind::Ok
+                    } else {
+                        StatusKind::Error
+                    };
+                    self.set_status(summary, kind);
+                }
             }
         }
     }
@@ -193,7 +220,6 @@ impl AddDialog {
             return;
         }
         self.link_choice = None;
-        let hub = shared.clone();
         if is_youtube_url(&query) {
             match (
                 playlist_id_from_url(&query).is_some(),
@@ -207,14 +233,30 @@ impl AddDialog {
                 (false, _) => self.add_link(ctx, shared, query),
             }
         } else {
-            self.playlist = None;
-            self.results.clear();
-            self.set_status("กำลังค้นหา YouTube...", StatusKind::Info);
-            self.spawn(
-                ctx,
-                shared,
-                async move { Msg::Search(hub.search(&query).await) },
-            );
+            self.search(ctx, shared, query);
+        }
+    }
+
+    fn search(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, query: String) {
+        let mode = self.mode;
+        let hub = shared.clone();
+        self.playlist = None;
+        self.results.clear();
+        self.searched = Some((query.clone(), mode == PlayMode::Karaoke));
+        self.set_status("กำลังค้นหา YouTube...", StatusKind::Info);
+        self.spawn(ctx, shared, async move {
+            Msg::Search(hub.search(&query, mode).await)
+        });
+    }
+
+    /// Search again when the mode now lists the other kind of result.
+    fn refresh_search(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
+        let songs = self.mode == PlayMode::Karaoke;
+        if !self.busy
+            && let Some((query, listed)) = &self.searched
+            && *listed != songs
+        {
+            self.search(ctx, shared, query.clone());
         }
     }
 
@@ -224,10 +266,11 @@ impl AddDialog {
         let hub = shared.clone();
         self.set_status("กำลังตรวจสอบลิงก์ YouTube...", StatusKind::Info);
         self.spawn(ctx, shared, async move {
-            let result = match hub.resolve_link(&url).await {
-                Ok(meta) => hub.enqueue_desktop(meta, mode, key).map(drop),
-                Err(err) => Err(err),
+            let meta = match hub.resolve_link(&url).await {
+                Ok(video) if mode == PlayMode::Karaoke => hub.song_for(&video).await,
+                other => other,
             };
+            let result = meta.and_then(|meta| hub.enqueue_desktop(meta, mode, key).map(drop));
             Msg::LinkAdded { mode, result }
         });
     }
@@ -236,6 +279,7 @@ impl AddDialog {
         let hub = shared.clone();
         self.playlist = None;
         self.results.clear();
+        self.searched = None;
         self.set_status("กำลังโหลด playlist...", StatusKind::Info);
         self.spawn(ctx, shared, async move {
             Msg::Playlist(hub.resolve_playlist(&url).await)
@@ -243,34 +287,43 @@ impl AddDialog {
     }
 
     /// Queue every listed playlist song, in order.
-    fn add_all(&mut self, shared: &Arc<Shared>) {
-        let (mut added, mut skipped) = (0, 0);
-        for song in &self.results {
-            if self.added.contains(&song.video_id) {
-                continue;
-            }
-            match shared.enqueue_desktop(song.clone(), self.mode, self.key) {
-                Ok(_) => added += 1,
-                Err(err) => {
-                    skipped += 1;
-                    if !err.contains("อยู่ในคิวแล้ว") {
-                        continue;
+    fn add_all(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
+        let (mode, key) = (self.mode, self.key);
+        let songs: Vec<SearchResult> = self
+            .results
+            .iter()
+            .filter(|song| !self.added.contains(&song.video_id))
+            .cloned()
+            .collect();
+        let hub = shared.clone();
+        self.set_status("กำลังเพิ่มเพลงจาก playlist...", StatusKind::Info);
+        self.spawn(ctx, shared, async move {
+            let mut video_ids = Vec::new();
+            let (mut added, mut skipped) = (0, 0);
+            for video in songs {
+                let video_id = video.video_id.clone();
+                let meta = if mode == PlayMode::Karaoke {
+                    hub.song_for(&video).await
+                } else {
+                    Ok(video)
+                };
+                match meta.and_then(|meta| hub.enqueue_desktop(meta, mode, key).map(drop)) {
+                    Ok(()) => added += 1,
+                    Err(err) => {
+                        skipped += 1;
+                        if !err.contains("อยู่ในคิวแล้ว") {
+                            continue;
+                        }
                     }
                 }
+                video_ids.push(video_id);
             }
-            self.added.insert(song.video_id.clone());
-        }
-        self.key = 0;
-        let mut summary = format!("เพิ่มเข้าคิว {added} เพลง");
-        if skipped > 0 {
-            summary.push_str(&format!(" · ข้าม {skipped} เพลง (ซ้ำหรือยาวเกิน)"));
-        }
-        let kind = if added > 0 {
-            StatusKind::Ok
-        } else {
-            StatusKind::Error
-        };
-        self.set_status(summary, kind);
+            Msg::AddedAll {
+                video_ids,
+                added,
+                skipped,
+            }
+        });
     }
 
     fn add_result(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, song: SearchResult) {
@@ -279,6 +332,7 @@ impl AddDialog {
         let title = truncate_chars(&song.title, 48);
         // Playlist entries are picked videos, like a pasted link.
         let find_karaoke = mode.is_video() && self.playlist.is_none();
+        let find_song = mode == PlayMode::Karaoke && self.playlist.is_some();
         let message = if find_karaoke {
             format!("กำลังค้นหาวิดีโอคาราโอเกะของ “{title}”...")
         } else {
@@ -290,6 +344,8 @@ impl AddDialog {
             let video_id = song.video_id.clone();
             let meta = if find_karaoke {
                 hub.resolve_karaoke_meta(&song).await
+            } else if find_song {
+                hub.song_for(&song).await
             } else {
                 Ok(song)
             };
@@ -322,7 +378,7 @@ impl AddDialog {
         match action {
             Some(Action::Submit) => self.submit(ctx, shared),
             Some(Action::Add(song)) => self.add_result(ctx, shared, song),
-            Some(Action::AddAll) => self.add_all(shared),
+            Some(Action::AddAll) => self.add_all(ctx, shared),
             Some(Action::ChooseLink { whole_playlist }) => {
                 if let Some(url) = self.link_choice.take() {
                     if whole_playlist {
@@ -334,6 +390,7 @@ impl AddDialog {
             }
             None => {}
         }
+        self.refresh_search(ctx, shared);
     }
 
     fn contents(&mut self, ui: &mut Ui) -> Option<Action> {

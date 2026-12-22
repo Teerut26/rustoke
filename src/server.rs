@@ -58,6 +58,7 @@ async fn api_state(
 #[derive(Deserialize)]
 struct SearchReq {
     q: String,
+    mode: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -86,6 +87,9 @@ struct QueueReq {
     /// Queue this very video (singing again), without searching for another.
     #[serde(default)]
     exact: bool,
+    /// The video is an entry of a pasted playlist.
+    #[serde(default)]
+    playlist: bool,
 }
 
 #[derive(Deserialize)]
@@ -119,7 +123,8 @@ async fn api_search(
     State(shared): State<Arc<Shared>>,
     Json(req): Json<SearchReq>,
 ) -> Result<Json<SearchResp>, ApiError> {
-    match shared.search(&req.q).await {
+    let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
+    match shared.search(&req.q, mode).await {
         Ok(results) => Ok(Json(SearchResp { results })),
         Err(msg) => {
             let status = if msg.starts_with("เซิร์ฟเวอร์") {
@@ -178,11 +183,15 @@ async fn api_queue(
         };
     // Video modes search YouTube with "karaoke" appended and stream the first
     // matching video. Pasted links are explicit and are kept as-is.
+    // Karaoke mode plays songs, so a pasted or playlist video is swapped for one.
+    let pasted = req.playlist || req.url.is_some_and(|u| !u.trim().is_empty());
     let meta = if mode.is_video() && !exact {
         shared
             .resolve_karaoke_meta(&meta)
             .await
             .map_err(bad_request)?
+    } else if mode == PlayMode::Karaoke && pasted {
+        shared.song_for(&meta).await.map_err(bad_request)?
     } else {
         meta
     };
