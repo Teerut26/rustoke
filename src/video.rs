@@ -76,6 +76,16 @@ impl YuvFrame {
         [[width, height], chroma, chroma]
     }
 
+    #[cfg(test)]
+    pub fn solid(size: [usize; 2], yuv: [u8; 3]) -> Self {
+        let planes = Self::plane_sizes(size).into_iter().zip(yuv);
+        let data = planes.flat_map(|([w, h], value)| vec![value; w * h]);
+        Self {
+            size,
+            data: data.collect(),
+        }
+    }
+
     /// Each plane's bytes and size.
     pub fn planes(&self) -> [(&[u8], [usize; 2]); 3] {
         let mut rest = self.data.as_slice();

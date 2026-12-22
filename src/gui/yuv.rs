@@ -138,8 +138,8 @@ impl YuvPicture {
         let views = planes
             .each_ref()
             .map(|p| p.create_view(&Default::default()));
-        let picture = texture(size, PICTURE_FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT)
-            .create_view(&Default::default());
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+        let picture = texture(size, PICTURE_FORMAT, usage).create_view(&Default::default());
         let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("rustoke_yuv"),
@@ -175,5 +175,91 @@ impl YuvPicture {
 impl Drop for YuvPicture {
     fn drop(&mut self) {
         self.release();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui_wgpu::{Renderer, RendererOptions};
+    use std::sync::Arc;
+
+    /// None on machines without a graphics card.
+    async fn render_state() -> Option<RenderState> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let adapter = instance.request_adapter(&Default::default()).await.ok()?;
+        let (device, queue) = adapter.request_device(&Default::default()).await.ok()?;
+        let renderer = Renderer::new(&device, PICTURE_FORMAT, RendererOptions::default());
+        Some(RenderState {
+            available_adapters: vec![adapter.clone()],
+            adapter,
+            instance,
+            device,
+            queue,
+            target_format: PICTURE_FORMAT,
+            renderer: Arc::new(eframe::egui::mutex::RwLock::new(renderer)),
+        })
+    }
+
+    fn first_pixel(picture: &YuvPicture) -> [u8; 3] {
+        let RenderState { device, queue, .. } = &picture.state;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 256,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            picture
+                .target
+                .as_ref()
+                .unwrap()
+                .picture
+                .texture()
+                .as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(256),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit([encoder.finish()]);
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let data = buffer.slice(..).get_mapped_range().unwrap();
+        [data[0], data[1], data[2]]
+    }
+
+    #[tokio::test]
+    async fn converts_bt709_colours() {
+        let Some(state) = render_state().await else {
+            eprintln!("no graphics card: skipped");
+            return;
+        };
+        let mut picture = YuvPicture::new(state);
+        // BT.709 limited-range codes of pure colours.
+        for (yuv, rgb) in [
+            ([16, 128, 128], [0, 0, 0]),
+            ([235, 128, 128], [255, 255, 255]),
+            ([63, 102, 240], [255, 0, 0]),
+            ([173, 42, 26], [0, 255, 0]),
+            ([32, 240, 118], [0, 0, 255]),
+        ] {
+            picture.upload(&YuvFrame::solid([64, 36], yuv));
+            let shown = first_pixel(&picture);
+            let close = shown.iter().zip(rgb).all(|(a, b)| a.abs_diff(b) <= 3);
+            assert!(close, "{yuv:?} became {shown:?}, expected {rgb:?}");
+        }
     }
 }

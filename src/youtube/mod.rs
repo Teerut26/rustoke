@@ -366,4 +366,26 @@ mod tests {
         assert!(duration > 5.0, "wav duration {duration}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    #[ignore = "hits live YouTube network, needs ffprobe"]
+    async fn live_video_stream_follows_quality() {
+        use crate::video::VideoQuality;
+        let client = Innertube::new().await.expect("create innertube client");
+        for quality in VideoQuality::ALL {
+            let streams = resolve_video_streams_skipping(&client, "dQw4w9WgXcQ", quality, &[])
+                .await
+                .expect("resolve streams");
+            let out = tokio::process::Command::new("ffprobe")
+                .args(["-v", "error", "-user_agent", &streams.user_agent])
+                .args(["-show_entries", "stream=codec_name,height,color_space"])
+                .args(["-of", "csv=p=0", &streams.video_url])
+                .output()
+                .await
+                .expect("run ffprobe");
+            let text = String::from_utf8_lossy(&out.stdout);
+            println!("{quality:?}: {}", text.trim());
+            assert!(text.contains(&quality.height().to_string()), "{text}");
+        }
+    }
 }

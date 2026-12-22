@@ -19,7 +19,7 @@ mod yuv;
 use std::sync::Arc;
 use std::time::Duration;
 
-use eframe::egui::{self, Frame, Key, Margin, Ui, ViewportCommand};
+use eframe::egui::{self, Frame, Key, Margin, Ui, ViewportCommand, ViewportId};
 use egui_phosphor::regular as icons;
 
 use crate::audio::{AudioHost, EngineSnapshot};
@@ -37,8 +37,10 @@ pub use window::run;
 
 /// Repaint intervals. Input, finished background work and new video frames
 /// repaint immediately; these only cover clocks and changes made by others.
-/// Redraw rate while lyrics are wiping or gliding.
-const ANIMATION_REPAINT: Duration = Duration::from_millis(16);
+/// Pause between frames while lyrics are wiping or gliding. With the time to
+/// draw one, this comes to about 60 frames a second.
+const ANIMATION_REPAINT: Duration = Duration::from_millis(14);
+const VIDEO_REPAINT: Duration = Duration::from_millis(1);
 const PLAYING_REPAINT: Duration = Duration::from_millis(100);
 const IDLE_REPAINT: Duration = Duration::from_millis(200);
 
@@ -85,9 +87,10 @@ impl RustokeApp {
         let ctx = &cc.egui_ctx;
         theme::setup(ctx);
         let waker = ctx.clone();
-        shared
-            .video
-            .set_frame_waker(move || waker.request_repaint());
+        // An immediate request would draw every video frame twice.
+        shared.video.set_frame_waker(move || {
+            waker.request_repaint_after_for(VIDEO_REPAINT, ViewportId::ROOT);
+        });
         let picture = VideoPicture::new(cc.wgpu_render_state.clone());
         shared.video.set_yuv(picture.accepts_yuv());
         Self {
