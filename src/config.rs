@@ -251,6 +251,9 @@ fn write_setting(path: &Path, key: &str, value: serde_json::Value) -> std::io::R
     std::fs::write(path, serde_json::to_string_pretty(&settings)?)
 }
 
+/// Version of this build, without the leading `v`. Set by `build.rs` from the release tag.
+pub const VERSION: &str = env!("RUSTOKE_VERSION");
+
 pub fn help_text() -> &'static str {
     "Rustoke — คาราโอเกะบนเดสก์ท็อป (Rust + egui)
 
@@ -261,6 +264,7 @@ pub fn help_text() -> &'static str {
   --headless          รันเฉพาะเซิร์ฟเวอร์เว็บ/คิวเพลง (ไม่เปิดหน้าต่าง egui)
   --no-tunnel         ไม่เปิด Cloudflare Quick Tunnel (ใช้ LAN/localhost)
   --port <PORT>       พอร์ตเว็บรีโมต (ค่าเริ่มต้น: 8787)
+  --version, -V       แสดงเลขเวอร์ชัน
   --help, -h          แสดงข้อความนี้
 
 ตัวแปรสภาพแวดล้อม:

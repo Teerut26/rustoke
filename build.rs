@@ -1,11 +1,12 @@
 //! Builds the phone remote in `web/` (React + Rust WASM) into one HTML file
-//! that `src/server.rs` embeds. Needs Node.js.
+//! that `src/server.rs` embeds. Needs Node.js. Also sets `RUSTOKE_VERSION` (see `version`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
     let root = PathBuf::from(env("CARGO_MANIFEST_DIR"));
+    println!("cargo:rustc-env=RUSTOKE_VERSION={}", version(&root));
     let web = root.join("web");
     let out = PathBuf::from(env("OUT_DIR")).join("web");
 
@@ -35,6 +36,31 @@ fn main() {
     let mut build = npm(&web);
     build.args(["run", "build"]).env("RUSTOKE_WEB_OUT", &out);
     run(&mut build, "npm run build");
+}
+
+/// The version shown in the app. Releases are versioned by git tag, not by Cargo.toml: CI passes
+/// the tag in `VERSION`, and other builds show the latest tag with a `-dev` suffix.
+fn version(root: &Path) -> String {
+    println!("cargo:rerun-if-env-changed=VERSION");
+    // Cargo reruns the script on every build if a watched file is missing.
+    for path in [".git/HEAD", ".git/packed-refs", ".git/refs/tags"] {
+        if root.join(path).exists() {
+            watch(&root.join(path));
+        }
+    }
+    let release = std::env::var("VERSION").unwrap_or_default();
+    if !release.trim().is_empty() {
+        return release.trim().trim_start_matches('v').to_string();
+    }
+    let latest = Command::new("git")
+        .args(["describe", "--tags", "--abbrev=0", "--match", "v*"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .unwrap_or_else(|| env("CARGO_PKG_VERSION"));
+    format!("{}-dev", latest.trim().trim_start_matches('v'))
 }
 
 fn env(name: &str) -> String {

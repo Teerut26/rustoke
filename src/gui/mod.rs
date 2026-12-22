@@ -23,6 +23,7 @@ use eframe::egui::{self, Frame, Key, Margin, Ui, ViewportCommand, ViewportId};
 use egui_phosphor::regular as icons;
 
 use crate::audio::{AudioHost, EngineSnapshot};
+use crate::config;
 use crate::model::Song;
 use crate::state::{QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
@@ -128,6 +129,7 @@ impl RustokeApp {
             ui.set_min_height(34.0);
             ui.label(text(icons::MICROPHONE_STAGE, 20.0, ACCENT));
             ui.label(heading("RUSTOKE", 17.0));
+            ui.label(text(format!("v{}", config::VERSION), 12.0, DIM));
             right_aligned(ui, |ui| {
                 let label = format!("{} เพิ่มเพลง", icons::PLUS);
                 if ui

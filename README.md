@@ -147,6 +147,7 @@ cargo build --release
 | `--no-tunnel` | ไม่เปิด Cloudflare Tunnel ใช้ LAN/localhost อย่างเดียว (QR จะชี้ไปที่ `http://<local-ip>:<port>`) |
 | `--port <PORT>` | เปลี่ยนพอร์ตเว็บ (ค่าเริ่มต้น `8787`) |
 | `--help` | แสดงวิธีใช้ |
+| `--version`, `-V` | แสดงเลขเวอร์ชัน (มาจากแท็ก git ล่าสุด; ไฟล์ที่ build เองจะลงท้ายด้วย `-dev`) |
 
 ### ตัวแปรสภาพแวดล้อม
 

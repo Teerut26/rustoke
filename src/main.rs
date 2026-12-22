@@ -29,6 +29,10 @@ fn main() {
         println!("{}", config::help_text());
         return;
     }
+    if args.iter().skip(1).any(|a| a == "--version" || a == "-V") {
+        println!("rustoke {}", config::VERSION);
+        return;
+    }
     let result = Config::parse_args(args)
         .map_err(|msg| (2, msg))
         .and_then(|cfg| run(cfg).map_err(|msg| (1, msg)));
