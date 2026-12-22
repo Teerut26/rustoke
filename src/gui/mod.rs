@@ -78,7 +78,7 @@ impl RustokeApp {
             _audio: audio,
             fullscreen: false,
             tab: None,
-            qr: QrPanel::default(),
+            qr: QrPanel::new(),
             settings: SettingsPanel::new(shared.demucs_model()),
             add: AddDialog::new(),
             lyrics: None,

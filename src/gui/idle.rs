@@ -15,7 +15,7 @@ use crate::util::truncate_chars;
 use std::sync::Arc;
 
 const BLOCK_WIDTH: f32 = 680.0;
-const CARD_HEIGHT: f32 = 252.0;
+const CARD_HEIGHT: f32 = 292.0;
 const CARD_GAP: f32 = 16.0;
 
 /// `qr` is `None` while the QR code is already visible in the side panel.
@@ -67,7 +67,7 @@ fn option_card(ui: &mut Ui, size: Vec2, contents: impl FnOnce(&mut Ui)) {
 }
 
 fn add_here(ui: &mut Ui, requests: &mut Requests) {
-    ui.add_space(24.0);
+    ui.add_space(44.0);
     ui.label(text(icons::MAGNIFYING_GLASS, 36.0, ACCENT));
     ui.add_space(6.0);
     ui.label(heading("เพิ่มจากเครื่องนี้", 16.0));

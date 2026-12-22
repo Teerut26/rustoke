@@ -93,6 +93,8 @@ impl Default for Config {
 struct SavedSettings {
     #[serde(default)]
     demucs_model: Option<String>,
+    #[serde(default)]
+    use_lan_link: bool,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -122,10 +124,13 @@ pub fn load_saved_demucs_model() -> Option<String> {
     load_demucs_model_from(&saved_settings_path())
 }
 
-fn load_demucs_model_from(path: &Path) -> Option<String> {
+fn read_settings(path: &Path) -> Option<SavedSettings> {
     let text = std::fs::read_to_string(path).ok()?;
-    let settings: SavedSettings = serde_json::from_str(&text).ok()?;
-    settings
+    serde_json::from_str(&text).ok()
+}
+
+fn load_demucs_model_from(path: &Path) -> Option<String> {
+    read_settings(path)?
         .demucs_model
         .as_deref()
         .and_then(|m| validate_demucs_model(m).ok())
@@ -138,19 +143,37 @@ pub fn save_demucs_model(raw: &str) -> Result<String, String> {
 
 fn save_demucs_model_to(path: &Path, raw: &str) -> Result<String, String> {
     let model = validate_demucs_model(raw)?;
+    write_setting(path, "demucs_model", model.clone().into())
+        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
+    Ok(model)
+}
+
+/// Whether the phone remote link was last switched to Wi-Fi / LAN.
+pub fn load_saved_use_lan_link() -> bool {
+    load_use_lan_link_from(&saved_settings_path())
+}
+
+fn load_use_lan_link_from(path: &Path) -> bool {
+    read_settings(path).is_some_and(|s| s.use_lan_link)
+}
+
+/// Persist the choice between the Wi-Fi / LAN and Cloudflare links.
+pub fn save_use_lan_link(use_lan: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "use_lan_link", use_lan.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าลิงก์ไม่สำเร็จ: {e}"))
+}
+
+/// Set one field of the settings file, keeping the others.
+fn write_setting(path: &Path, key: &str, value: serde_json::Value) -> std::io::Result<()> {
     let mut settings = std::fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Map<_, _>>(&s).ok())
         .unwrap_or_default();
-    settings.insert("demucs_model".to_string(), model.clone().into());
-    let write = || {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(path, serde_json::to_string_pretty(&settings)?)
-    };
-    write().map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
-    Ok(model)
+    settings.insert(key.to_string(), value);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, serde_json::to_string_pretty(&settings)?)
 }
 
 pub fn help_text() -> &'static str {
@@ -320,6 +343,22 @@ mod tests {
             load_demucs_model_from(&path).as_deref(),
             Some("mdx_extra_q")
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_link_choice_keeps_other_settings() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert!(!load_use_lan_link_from(&path));
+        save_demucs_model_to(&path, "htdemucs").unwrap();
+        write_setting(&path, "use_lan_link", true.into()).unwrap();
+        assert!(load_use_lan_link_from(&path));
+        assert_eq!(load_demucs_model_from(&path).as_deref(), Some("htdemucs"));
+        write_setting(&path, "use_lan_link", false.into()).unwrap();
+        assert!(!load_use_lan_link_from(&path));
         let _ = std::fs::remove_file(&path);
     }
 

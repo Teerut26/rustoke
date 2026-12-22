@@ -8,6 +8,7 @@ use egui_phosphor::regular as icons;
 use super::View;
 use super::theme::*;
 use super::widgets::*;
+use crate::config;
 use crate::state::ServerDto;
 use crate::util::truncate_chars;
 
@@ -19,8 +20,9 @@ const QUIET_ZONE: usize = 2;
 const MODULE_PIXELS: usize = 12;
 
 /// The QR code as a texture, rebuilt only when the link changes.
-#[derive(Default)]
 pub struct QrPanel {
+    /// Chosen with the switch above the code; Cloudflare otherwise.
+    use_lan: bool,
     cached: Option<(String, Option<TextureHandle>)>,
 }
 
@@ -28,27 +30,55 @@ pub struct QrPanel {
 enum Link<'a> {
     Tunnel(&'a str),
     Lan(&'a str),
+    /// LAN shown only because the tunnel cannot be used.
+    Fallback(&'a str),
     Connecting,
 }
 
 impl<'a> Link<'a> {
-    fn of(server: &'a ServerDto) -> Self {
+    fn of(server: &'a ServerDto, use_lan: bool) -> Self {
+        if use_lan {
+            return Link::Lan(&server.local_url);
+        }
         let tunnel_unavailable = server.tunnel_error.is_some()
             || server.tunnel_status.contains("ปิด")
             || server.tunnel_status.contains("LAN");
         match &server.tunnel_url {
             Some(url) => Link::Tunnel(url),
-            None if tunnel_unavailable => Link::Lan(&server.local_url),
+            None if tunnel_unavailable => Link::Fallback(&server.local_url),
             None => Link::Connecting,
         }
     }
 }
 
 impl QrPanel {
-    /// Small version for the start screen: only the code or a spinner.
+    pub fn new() -> Self {
+        Self {
+            use_lan: config::load_saved_use_lan_link(),
+            cached: None,
+        }
+    }
+
+    fn link_switch(&mut self, ui: &mut Ui) {
+        let options = [
+            ("Cloudflare", "ใช้ได้ผ่านอินเทอร์เน็ต"),
+            ("Wi-Fi / LAN", "มือถือต้องอยู่เครือข่ายเดียวกับเครื่องนี้"),
+        ];
+        if let Some(index) = segmented(ui, &options, usize::from(self.use_lan)) {
+            self.use_lan = index == 1;
+            if let Err(error) = config::save_use_lan_link(self.use_lan) {
+                eprintln!("[settings] {error}");
+            }
+        }
+    }
+
+    /// Small version for the start screen: the switch and the code or a spinner.
     pub fn show_compact(&mut self, ui: &mut Ui, server: &ServerDto) {
-        match Link::of(server) {
-            Link::Tunnel(url) | Link::Lan(url) => self.qr_image(ui, url, CARD_QR_SIZE),
+        self.link_switch(ui);
+        match Link::of(server, self.use_lan) {
+            Link::Tunnel(url) | Link::Lan(url) | Link::Fallback(url) => {
+                self.qr_image(ui, url, CARD_QR_SIZE)
+            }
             Link::Connecting => {
                 let size = Vec2::splat(CARD_QR_SIZE);
                 let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -60,9 +90,11 @@ impl QrPanel {
 
     pub fn show(&mut self, ui: &mut Ui, view: &View) {
         let server = &view.server;
-        let link = Link::of(server);
+        ui.add_space(4.0);
+        self.link_switch(ui);
+        let link = Link::of(server, self.use_lan);
 
-        ui.add_space(8.0);
+        ui.add_space(12.0);
         ui.vertical_centered(|ui| match link {
             Link::Tunnel(url) => {
                 self.qr_image(ui, url, PANEL_QR_SIZE);
@@ -73,10 +105,16 @@ impl QrPanel {
             Link::Lan(url) => {
                 self.qr_image(ui, url, PANEL_QR_SIZE);
                 ui.add_space(10.0);
+                ui.label(text("Wi-Fi / LAN", 12.0, ACCENT));
+                scan_hint(ui, url);
+            }
+            Link::Fallback(url) => {
+                self.qr_image(ui, url, PANEL_QR_SIZE);
+                ui.add_space(10.0);
                 ui.label(text("Wi-Fi / LAN (สำรอง)", 12.0, MUTED));
-                if let Some(err) = &server.tunnel_error {
-                    wrapped(ui, text(truncate_chars(err, 110), 12.0, DIM));
-                }
+                let reason = server.tunnel_error.as_ref();
+                let reason = reason.unwrap_or(&server.tunnel_status);
+                wrapped(ui, text(truncate_chars(reason, 110), 12.0, DIM));
                 scan_hint(ui, url);
             }
             Link::Connecting => {
@@ -92,7 +130,7 @@ impl QrPanel {
         divider(ui, 16.0);
         let (status, color) = match link {
             Link::Tunnel(_) => ("Cloudflare Tunnel ออนไลน์", ACCENT),
-            Link::Lan(_) => ("LAN / localhost", MUTED),
+            Link::Lan(_) | Link::Fallback(_) => ("LAN / localhost", MUTED),
             Link::Connecting => (server.tunnel_status.as_str(), MUTED),
         };
         ui.horizontal(|ui| {
