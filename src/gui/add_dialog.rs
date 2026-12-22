@@ -213,7 +213,7 @@ impl AddDialog {
         let close = modal(
             ctx,
             "add_song_modal",
-            540.0,
+            600.0,
             "เพิ่มเพลงเข้าคิว",
             |ui| {
                 action = self.contents(ui);
@@ -233,35 +233,27 @@ impl AddDialog {
         let mut action = None;
         ui.label(text(
             format!("เพิ่มในชื่อ {DESKTOP_OWNER_NAME} · เครื่องหลักเพิ่มได้ไม่จำกัด"),
-            12.0,
+            12.5,
             MUTED,
         ));
         ui.add_space(10.0);
+        let label = match (self.busy, is_youtube_url(&self.query)) {
+            (true, true) => "กำลังเพิ่ม...",
+            (true, false) => "กำลังค้นหา...",
+            (false, true) => "เพิ่มจากลิงก์",
+            (false, false) => "ค้นหา",
+        };
         let hint = "ค้นหาชื่อเพลง หรือวางลิงก์ YouTube";
-        let (input, enter) = text_input(ui, &mut self.query, hint, f32::INFINITY);
+        let (input, submitted) = search_row(ui, &mut self.query, hint, label, !self.busy);
         if std::mem::take(&mut self.focus_input) {
             input.request_focus();
         }
+        if submitted {
+            action = Some(Action::Submit);
+        }
 
-        ui.add_space(8.0);
+        ui.add_space(6.0);
         self.mode_selector(ui);
-
-        ui.add_space(10.0);
-        let is_url = is_youtube_url(&self.query);
-        ui.horizontal(|ui| {
-            let label = match (self.busy, is_url) {
-                (true, true) => "กำลังเพิ่ม...",
-                (true, false) => "กำลังค้นหา...",
-                (false, true) => "เพิ่มจากลิงก์",
-                (false, false) => "ค้นหา",
-            };
-            let submit = primary_btn(label, 14.0, [140.0, 38.0]);
-            let clicked = ui.add_enabled(!self.busy, submit).clicked();
-            if !self.busy && (clicked || enter) {
-                action = Some(Action::Submit);
-            }
-            ui.label(text("รองรับ YouTube (ค้นหาหรือวางลิงก์)", 11.5, DIM));
-        });
         if let Some(status) = &self.status {
             status.show(ui);
         }
@@ -289,26 +281,23 @@ impl AddDialog {
     }
 
     fn mode_selector(&mut self, ui: &mut Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(text("โหมด", 12.0, MUTED));
-            for (label, mode) in [
-                ("คาราโอเกะ", PlayMode::Karaoke),
-                ("วิดีโอ", PlayMode::Video),
-                ("วิดีโอ + ตัดเสียงร้อง", PlayMode::VideoKaraoke),
-            ] {
-                let button = choice_btn(label, self.mode == mode);
-                if ui.add(button).on_hover_text(mode.label()).clicked() {
-                    self.mode = mode;
-                }
-            }
-        });
-        if self.mode.is_video() {
-            ui.label(text(
-                "โหมดวิดีโอ: สตรีมวิดีโอจาก YouTube โดยค้นหาแบบเติมคำว่า “karaoke” ต่อท้ายอัตโนมัติ (ไม่มีเนื้อเพลง)",
-                11.0,
-                DIM,
-            ));
+        const MODES: [(&str, PlayMode); 3] = [
+            ("คาราโอเกะ", PlayMode::Karaoke),
+            ("วิดีโอ", PlayMode::Video),
+            ("วิดีโอ + ตัดเสียงร้อง", PlayMode::VideoKaraoke),
+        ];
+        let options = MODES.map(|(label, mode)| (label, mode.label()));
+        let selected = MODES.iter().position(|(_, mode)| *mode == self.mode);
+        if let Some(index) = segmented(ui, &options, selected.unwrap_or(0)) {
+            self.mode = MODES[index].1;
         }
+        // Always one line, so the results do not jump when the mode changes.
+        let hint = if self.mode.is_video() {
+            "สตรีมวิดีโอคาราโอเกะจาก YouTube (เติมคำว่า “karaoke” ให้อัตโนมัติ ไม่มีเนื้อเพลง)"
+        } else {
+            "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ"
+        };
+        truncated(ui, text(hint, 12.0, MUTED));
     }
 
     /// Returns true when the add button was clicked.
@@ -318,13 +307,13 @@ impl AddDialog {
         result_row(
             ui,
             108.0,
-            40.0,
+            42.0,
             |ui| {
                 truncated(ui, text(&song.title, 13.5, TEXT));
                 let artist = artist_or_default(&song.artist).to_string();
                 truncated(
                     ui,
-                    text(with_duration(artist, song.duration_secs), 11.5, MUTED),
+                    text(with_duration(artist, song.duration_secs), 12.0, MUTED),
                 );
             },
             |ui| {
@@ -334,7 +323,7 @@ impl AddDialog {
                 } else if self.busy {
                     small_btn("รอสักครู่...").min_size(size.into())
                 } else {
-                    primary_btn("+ เข้าคิว", 12.5, size)
+                    soft_btn("+ เข้าคิว", size)
                 };
                 clicked = ui.add_enabled(!already && !self.busy, button).clicked();
             },

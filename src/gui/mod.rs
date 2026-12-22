@@ -3,6 +3,7 @@
 mod add_dialog;
 mod idle;
 mod lyrics_dialog;
+mod player_bar;
 mod qr_panel;
 mod queue_panel;
 mod settings_panel;
@@ -13,7 +14,7 @@ mod widgets;
 use std::sync::Arc;
 use std::time::Duration;
 
-use eframe::egui::{self, Frame, Key, Margin, Stroke, Ui, ViewportCommand};
+use eframe::egui::{self, Frame, Key, Margin, Ui, ViewportCommand};
 use egui_phosphor::regular as icons;
 
 use crate::audio::{AudioHost, EngineSnapshot};
@@ -103,25 +104,28 @@ impl RustokeApp {
 
     fn top_bar(&mut self, ui: &mut Ui, queue_len: usize, requests: &mut Requests) {
         ui.horizontal(|ui| {
-            ui.label(text(icons::CIRCLE, 9.0, ACCENT));
+            ui.set_min_height(34.0);
+            ui.label(text(icons::MICROPHONE_STAGE, 20.0, ACCENT));
             ui.label(heading("RUSTOKE", 17.0));
             right_aligned(ui, |ui| {
                 let label = format!("{} เพิ่มเพลง", icons::PLUS);
                 if ui
-                    .add(primary_btn(label, 13.0, [116.0, 32.0]))
+                    .add(primary_btn(label, 13.5, [120.0, 34.0]))
                     .on_hover_text("ค้นหาเพลงจาก YouTube หรือวางลิงก์เพื่อเพิ่มเข้าคิว")
                     .clicked()
                 {
                     requests.open_add = true;
                 }
-                ui.add_space(8.0);
-                for (label, tab) in [
-                    ("ตั้งค่า".to_string(), Tab::Settings),
-                    ("QR".to_string(), Tab::Qr),
-                    (format!("คิว {queue_len}"), Tab::Queue),
+                ui.add_space(6.0);
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for (icon, label, tab) in [
+                    (icons::GEAR_SIX, "ตั้งค่า".to_string(), Tab::Settings),
+                    (icons::QR_CODE, "มือถือ".to_string(), Tab::Qr),
+                    (icons::QUEUE, format!("คิว {queue_len}"), Tab::Queue),
                 ] {
                     let active = self.tab == Some(tab);
-                    if ui.add(tab_btn(label, active)).clicked() {
+                    let button = tab_btn(format!("{icon}  {label}"), active);
+                    if ui.add(button).clicked() {
                         self.tab = (!active).then_some(tab);
                     }
                 }
@@ -131,14 +135,14 @@ impl RustokeApp {
 
     fn side_panel(&mut self, ui: &mut Ui, tab: Tab, view: &View, requests: &mut Requests) {
         let title = match tab {
-            Tab::Queue => "คิว",
-            Tab::Qr => "QR Code",
+            Tab::Queue => "คิวถัดไป",
+            Tab::Qr => "เพิ่มเพลงจากมือถือ",
             Tab::Settings => "ตั้งค่า",
         };
-        if title_row(ui, heading(title, 15.0), "ปิดแผง") {
+        if title_row(ui, heading(title, 16.0), "ปิดแผง") {
             self.tab = None;
         }
-        divider(ui, 8.0);
+        divider(ui, 2.0);
         match tab {
             Tab::Queue => queue_panel::show(ui, view, requests),
             Tab::Qr => self.qr.show(ui, view),
@@ -168,33 +172,42 @@ impl eframe::App for RustokeApp {
             .frame(
                 Frame::new()
                     .fill(BG)
-                    .inner_margin(Margin::symmetric(20, 10)),
+                    .inner_margin(Margin::symmetric(24, 12)),
             )
             .resizable(false)
             .show(ui, |ui| {
                 self.top_bar(ui, view.songs.queue.len(), &mut requests);
             });
+        // Added before the side panel so that it spans the whole window and the
+        // transport buttons stay in place when a panel opens.
+        egui::Panel::bottom("player_bar")
+            .resizable(false)
+            .frame(
+                Frame::new()
+                    .fill(PANEL)
+                    .inner_margin(Margin::symmetric(24, 12)),
+            )
+            .show(ui, |ui| player_bar::show(ui, &view));
         if let Some(tab) = self.tab {
             egui::Panel::right("side_panel")
                 .resizable(false)
                 .exact_size(360.0)
-                .frame(
-                    Frame::new()
-                        .fill(PANEL)
-                        .inner_margin(Margin::same(16))
-                        .stroke(Stroke::new(1.0, BORDER)),
-                )
+                .frame(Frame::new().fill(PANEL).inner_margin(Margin::same(20)))
                 .show(ui, |ui| self.side_panel(ui, tab, &view, &mut requests));
         }
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
                     .fill(BG)
-                    .inner_margin(Margin::symmetric(28, 18)),
+                    .inner_margin(Margin::symmetric(24, 20)),
             )
             .show(ui, |ui| match current {
                 Some(song) => stage::show(ui, &view, song, &self.picture, &mut requests),
-                None => idle::show(ui, &view, &mut requests),
+                None => {
+                    // The side panel already shows the QR code when it is open.
+                    let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
+                    idle::show(ui, &view, qr, &mut requests);
+                }
             });
 
         if requests.open_add {

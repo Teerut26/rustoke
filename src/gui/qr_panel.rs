@@ -8,9 +8,11 @@ use egui_phosphor::regular as icons;
 use super::View;
 use super::theme::*;
 use super::widgets::*;
+use crate::state::ServerDto;
 use crate::util::truncate_chars;
 
-const QR_SIZE: f32 = 184.0;
+const PANEL_QR_SIZE: f32 = 220.0;
+const CARD_QR_SIZE: f32 = 150.0;
 /// White border required by scanners, in modules.
 const QUIET_ZONE: usize = 2;
 /// Texture pixels per module, enough to stay sharp on high-DPI screens.
@@ -29,31 +31,51 @@ enum Link<'a> {
     Connecting,
 }
 
-impl QrPanel {
-    pub fn show(&mut self, ui: &mut Ui, view: &View) {
-        let server = &view.server;
+impl<'a> Link<'a> {
+    fn of(server: &'a ServerDto) -> Self {
         let tunnel_unavailable = server.tunnel_error.is_some()
             || server.tunnel_status.contains("ปิด")
             || server.tunnel_status.contains("LAN");
-        let link = match &server.tunnel_url {
+        match &server.tunnel_url {
             Some(url) => Link::Tunnel(url),
             None if tunnel_unavailable => Link::Lan(&server.local_url),
             None => Link::Connecting,
-        };
+        }
+    }
+}
 
-        ui.label(heading("เพิ่มเพลงจากมือถือ", 13.5));
-        ui.add_space(10.0);
+impl QrPanel {
+    /// Small version for the start screen: only the code or a spinner.
+    pub fn show_compact(&mut self, ui: &mut Ui, server: &ServerDto) {
+        match Link::of(server) {
+            Link::Tunnel(url) | Link::Lan(url) => self.qr_image(ui, url, CARD_QR_SIZE),
+            Link::Connecting => {
+                let size = Vec2::splat(CARD_QR_SIZE);
+                let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+                egui::Spinner::new()
+                    .paint_at(ui, egui::Rect::from_center_size(rect.center(), size / 5.0));
+            }
+        }
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, view: &View) {
+        let server = &view.server;
+        let link = Link::of(server);
+
+        ui.add_space(8.0);
         ui.vertical_centered(|ui| match link {
             Link::Tunnel(url) => {
-                self.qr_image(ui, url);
+                self.qr_image(ui, url, PANEL_QR_SIZE);
+                ui.add_space(10.0);
                 ui.label(text("Cloudflare Quick Tunnel", 12.0, ACCENT));
                 scan_hint(ui, url);
             }
             Link::Lan(url) => {
-                self.qr_image(ui, url);
+                self.qr_image(ui, url, PANEL_QR_SIZE);
+                ui.add_space(10.0);
                 ui.label(text("Wi-Fi / LAN (สำรอง)", 12.0, MUTED));
                 if let Some(err) = &server.tunnel_error {
-                    wrapped(ui, text(truncate_chars(err, 110), 10.5, DIM));
+                    wrapped(ui, text(truncate_chars(err, 110), 12.0, DIM));
                 }
                 scan_hint(ui, url);
             }
@@ -62,12 +84,12 @@ impl QrPanel {
                 ui.add(egui::Spinner::new().size(26.0));
                 ui.add_space(8.0);
                 ui.label(text(&server.tunnel_status, 12.0, MUTED));
-                ui.label(text("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์", 11.0, DIM));
+                ui.label(text("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์", 12.0, DIM));
                 ui.add_space(24.0);
             }
         });
 
-        divider(ui, 12.0);
+        divider(ui, 16.0);
         let (status, color) = match link {
             Link::Tunnel(_) => ("Cloudflare Tunnel ออนไลน์", ACCENT),
             Link::Lan(_) => ("LAN / localhost", MUTED),
@@ -75,14 +97,14 @@ impl QrPanel {
         };
         ui.horizontal(|ui| {
             ui.label(text(icons::CIRCLE, 8.0, color));
-            ui.label(text(status, 11.5, MUTED));
+            ui.label(text(status, 12.5, MUTED));
         });
         ui.add_space(4.0);
         let limit = format!("เพิ่มได้คนละ {} เพลง", server.queue_limit);
-        ui.label(text(limit, 11.5, DIM));
+        ui.label(text(limit, 12.5, DIM));
     }
 
-    fn qr_image(&mut self, ui: &mut Ui, data: &str) {
+    fn qr_image(&mut self, ui: &mut Ui, data: &str, size: f32) {
         if self.cached.as_ref().is_none_or(|(url, _)| url != data) {
             let texture = qr_pixels(data)
                 .map(|image| ui.ctx().load_texture("qr", image, TextureOptions::LINEAR));
@@ -92,19 +114,18 @@ impl QrPanel {
             ui.label(text("สร้าง QR Code ไม่สำเร็จ", 12.0, RED));
             return;
         };
-        let (rect, _) = ui.allocate_exact_size(Vec2::splat(QR_SIZE), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
         egui::Image::new(texture)
             .corner_radius(CornerRadius::same(10))
             .paint_at(ui, rect);
-        ui.add_space(10.0);
     }
 }
 
 fn scan_hint(ui: &mut Ui, url: &str) {
     ui.add_space(4.0);
-    ui.label(text("สแกนเพื่อเพิ่มเพลงเข้าคิว", 11.5, MUTED));
+    ui.label(text("สแกนเพื่อเพิ่มเพลงเข้าคิว", 12.5, MUTED));
     ui.add_space(2.0);
-    wrapped(ui, text(url, 10.5, DIM));
+    wrapped(ui, text(url, 12.0, DIM));
 }
 
 fn qr_pixels(data: &str) -> Option<ColorImage> {

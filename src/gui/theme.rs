@@ -103,6 +103,7 @@ pub fn setup(ctx: &egui::Context) {
     visuals.widgets.active.corner_radius = CornerRadius::same(8);
     visuals.selection.bg_fill = alpha(ACCENT, 45);
     visuals.selection.stroke = Stroke::new(1.0, ACCENT);
+    visuals.handle_shape = egui::style::HandleShape::Circle;
     visuals.window_corner_radius = CornerRadius::same(14);
 
     ctx.set_theme(egui::ThemePreference::Dark);

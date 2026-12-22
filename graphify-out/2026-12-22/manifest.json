@@ -5,70 +5,52 @@
     "ast_hash": "050e6aeeedc2f41a754f15b5786600c2",
     "semantic_hash": ""
   },
-  "src/audio.rs": {
-    "mtime": 1797884482.3561635,
-    "seen": 1797884502.687884,
-    "ast_hash": "4a36434d7119c4bf4e73955e2d99bae5",
-    "semantic_hash": ""
-  },
   "src/config.rs": {
-    "mtime": 1797882006.79631,
-    "seen": 1797882077.3566341,
-    "ast_hash": "9785fddff922daa1ff355eaf90e447ae",
-    "semantic_hash": ""
-  },
-  "src/gui.rs": {
-    "mtime": 1797885599.1994946,
-    "seen": 1797885618.112472,
-    "ast_hash": "ed19ff49272856d42e5ccf3a4ed12a67",
+    "mtime": 1797887116.03029,
+    "seen": 1797888864.025959,
+    "ast_hash": "8f47780d573fd0a83f05a155553e70f4",
     "semantic_hash": ""
   },
   "src/lyrics.rs": {
-    "mtime": 1797882006.7986948,
-    "seen": 1797882077.356637,
-    "ast_hash": "ab37e8147d86c9184c6ac974b90b166e",
+    "mtime": 1797887115.6410685,
+    "seen": 1797888864.025971,
+    "ast_hash": "de4635f5d9d5dd6d9c3750c866a47189",
     "semantic_hash": ""
   },
   "src/main.rs": {
-    "mtime": 1797882537.7841206,
-    "seen": 1797882720.326901,
-    "ast_hash": "f2a14c38282e6c001a2f7c625b0e2497",
+    "mtime": 1797887306.8339326,
+    "seen": 1797888864.025972,
+    "ast_hash": "9eec029d3eb1fdd3b38db9563b01c885",
     "semantic_hash": ""
   },
   "src/media.rs": {
-    "mtime": 1797882006.7992682,
-    "seen": 1797882077.356639,
-    "ast_hash": "83d4d82866405a4eaebf8edf2038174d",
+    "mtime": 1797887002.7907822,
+    "seen": 1797888864.025972,
+    "ast_hash": "20d28d02d46dc7a39f39b2ea935e77ac",
     "semantic_hash": ""
   },
   "src/model.rs": {
-    "mtime": 1797882627.5654447,
-    "seen": 1797882720.326903,
-    "ast_hash": "4ab02d8d48e06923240aefa7f084fb43",
+    "mtime": 1797887002.7916453,
+    "seen": 1797888864.025973,
+    "ast_hash": "0950a6296ef98417f4e31bbcdfa567a8",
     "semantic_hash": ""
   },
   "src/server.rs": {
-    "mtime": 1797885599.1993299,
-    "seen": 1797885618.1124768,
-    "ast_hash": "57beb31a7c55bfe089dc1995620926fd",
-    "semantic_hash": ""
-  },
-  "src/state.rs": {
-    "mtime": 1797885599.1993306,
-    "seen": 1797885618.112478,
-    "ast_hash": "bdc0d9a960d813312f3918945fa5a1fb",
+    "mtime": 1797887002.7927318,
+    "seen": 1797888864.025974,
+    "ast_hash": "58e93a4fe06eeb7b89e7fb477e7f6aa7",
     "semantic_hash": ""
   },
   "src/tunnel.rs": {
-    "mtime": 1797882006.801709,
-    "seen": 1797882077.356643,
-    "ast_hash": "81cc4e3bc30dab70f18a55a726fe0dd5",
+    "mtime": 1797887115.6392446,
+    "seen": 1797888864.025981,
+    "ast_hash": "4b6666dc8490539da99c567246fedb28",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797882659.5183434,
-    "seen": 1797882720.326911,
-    "ast_hash": "d33ce604d86539e344e99be176fa14f7",
+    "mtime": 1797887140.5124261,
+    "seen": 1797888864.025988,
+    "ast_hash": "5aea55b0081ef51db59c49caeeec50f6",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -78,9 +60,9 @@
     "semantic_hash": ""
   },
   "web/index.html": {
-    "mtime": 1797882608.046125,
-    "seen": 1797882720.326913,
-    "ast_hash": "e781bb72c280824cd1813e57a308ab1d",
+    "mtime": 1797887119.8863764,
+    "seen": 1797888864.0259898,
+    "ast_hash": "1f024dfca785a7952c54af065747f2ff",
     "semantic_hash": ""
   },
   "push-tag.sh": {
@@ -95,28 +77,232 @@
     "ast_hash": "d94e470de89176b49c66f4f7c0f9034b",
     "semantic_hash": ""
   },
-  "src/installer.rs": {
-    "mtime": 1797882006.798092,
-    "seen": 1797882077.3566358,
-    "ast_hash": "b3c644abeb8161dabf4e518fa100ff37",
-    "semantic_hash": ""
-  },
-  "src/youtube_auth.rs": {
-    "mtime": 1797882006.8033,
-    "seen": 1797882077.356645,
-    "ast_hash": "13dc8777d9975916e252b11154e8a72c",
-    "semantic_hash": ""
-  },
-  "src/youtube.rs": {
-    "mtime": 1797885343.3227925,
-    "seen": 1797885363.285151,
-    "ast_hash": "004921296cdec68394dfa3830f48392c",
-    "semantic_hash": ""
-  },
   "src/video.rs": {
-    "mtime": 1797885008.409857,
-    "seen": 1797885078.36388,
-    "ast_hash": "87dd1a26b786ebbf4a17c0bd64d007b6",
+    "mtime": 1797886346.1990874,
+    "seen": 1797888864.025982,
+    "ast_hash": "7a9059027dc8a6713b24396a6affb274",
+    "semantic_hash": ""
+  },
+  "src/audio/consumer.rs": {
+    "mtime": 1797886295.0463877,
+    "seen": 1797888864.025953,
+    "ast_hash": "599829960becb9f55bbf713db4c7a8c1",
+    "semantic_hash": ""
+  },
+  "src/audio/decode.rs": {
+    "mtime": 1797887002.7537305,
+    "seen": 1797888864.025955,
+    "ast_hash": "2e0d1f36ab7dc3ef078e1af022cfcbe0",
+    "semantic_hash": ""
+  },
+  "src/audio/engine.rs": {
+    "mtime": 1797888161.3122964,
+    "seen": 1797888864.025955,
+    "ast_hash": "5463e49e6079eb7f8ac325a22ce1692f",
+    "semantic_hash": ""
+  },
+  "src/audio/mod.rs": {
+    "mtime": 1797886295.0539906,
+    "seen": 1797888864.0259562,
+    "ast_hash": "38e46b4c7332f999054c629cabe65f8a",
+    "semantic_hash": ""
+  },
+  "src/audio/output.rs": {
+    "mtime": 1797887115.6384768,
+    "seen": 1797888864.025957,
+    "ast_hash": "8683ce488f1d195d93539c6635fa0715",
+    "semantic_hash": ""
+  },
+  "src/audio/snapshot.rs": {
+    "mtime": 1797886295.0486836,
+    "seen": 1797888864.0259578,
+    "ast_hash": "4b363e3b812b843482528310861ea706",
+    "semantic_hash": ""
+  },
+  "src/gui/add_dialog.rs": {
+    "mtime": 1797887002.7634456,
+    "seen": 1797888864.025959,
+    "ast_hash": "b68df92038781725196d83da78f0a0a5",
+    "semantic_hash": ""
+  },
+  "src/gui/idle.rs": {
+    "mtime": 1797886986.4003875,
+    "seen": 1797888864.02596,
+    "ast_hash": "dfa6b645107768c3cea68c7b7ec9df22",
+    "semantic_hash": ""
+  },
+  "src/gui/lyrics_dialog.rs": {
+    "mtime": 1797887002.7654407,
+    "seen": 1797888864.025961,
+    "ast_hash": "f3bb1d5a1b345ff5c3735b71508285a5",
+    "semantic_hash": ""
+  },
+  "src/gui/mod.rs": {
+    "mtime": 1797887002.7665985,
+    "seen": 1797888864.0259619,
+    "ast_hash": "7f095bace7a8af2c6374ffc4ba673648",
+    "semantic_hash": ""
+  },
+  "src/gui/qr_panel.rs": {
+    "mtime": 1797887002.6329727,
+    "seen": 1797888864.0259619,
+    "ast_hash": "63c12e5976a054b89c63f01f90652178",
+    "semantic_hash": ""
+  },
+  "src/gui/queue_panel.rs": {
+    "mtime": 1797887002.768558,
+    "seen": 1797888864.025963,
+    "ast_hash": "868b823ff7349f900eb92cd3527fafb2",
+    "semantic_hash": ""
+  },
+  "src/gui/settings_panel.rs": {
+    "mtime": 1797887002.770644,
+    "seen": 1797888864.025964,
+    "ast_hash": "b6ae06808c905ce3a118115f92d0bf0c",
+    "semantic_hash": ""
+  },
+  "src/gui/stage.rs": {
+    "mtime": 1797887002.7720096,
+    "seen": 1797888864.025964,
+    "ast_hash": "a2977c52b31a805f5c210e8a579a650e",
+    "semantic_hash": ""
+  },
+  "src/gui/theme.rs": {
+    "mtime": 1797887019.9618008,
+    "seen": 1797888864.025965,
+    "ast_hash": "8bd0d19fb9ba1f194bddb2e900de0699",
+    "semantic_hash": ""
+  },
+  "src/gui/widgets.rs": {
+    "mtime": 1797888651.721632,
+    "seen": 1797888864.0259662,
+    "ast_hash": "bede4cfaed59081c709cf5306f32aa67",
+    "semantic_hash": ""
+  },
+  "src/installer/cloudflared.rs": {
+    "mtime": 1797886730.4138477,
+    "seen": 1797888864.0259662,
+    "ast_hash": "0058bd67ee959bd65fe3c2e768e8aaf9",
+    "semantic_hash": ""
+  },
+  "src/installer/demucs.rs": {
+    "mtime": 1797887002.7789998,
+    "seen": 1797888864.0259671,
+    "ast_hash": "b4c8d0510c8c591a05ae46b7459b40ea",
+    "semantic_hash": ""
+  },
+  "src/installer/mod.rs": {
+    "mtime": 1797887002.7801735,
+    "seen": 1797888864.025968,
+    "ast_hash": "87afbc93fb5d211c5cfd93690a2375ba",
+    "semantic_hash": ""
+  },
+  "src/installer/paths.rs": {
+    "mtime": 1797887115.6400614,
+    "seen": 1797888864.0259688,
+    "ast_hash": "91c65ea213f31469536179a8945a4e63",
+    "semantic_hash": ""
+  },
+  "src/installer/process.rs": {
+    "mtime": 1797887002.7830102,
+    "seen": 1797888864.0259688,
+    "ast_hash": "138c167fcf39b4b215f45ea16830ed08",
+    "semantic_hash": ""
+  },
+  "src/installer/sherpa.rs": {
+    "mtime": 1797887002.7844641,
+    "seen": 1797888864.02597,
+    "ast_hash": "1199be34c9f01856d89fccf43392b129",
+    "semantic_hash": ""
+  },
+  "src/state/deps.rs": {
+    "mtime": 1797886616.8244348,
+    "seen": 1797888864.025974,
+    "ast_hash": "7e2f57c6d827ded0d89e7d5ffa5c5fa5",
+    "semantic_hash": ""
+  },
+  "src/state/director.rs": {
+    "mtime": 1797886616.8264644,
+    "seen": 1797888864.025975,
+    "ast_hash": "4ff7ac69d49013b9f1d537199535d9d8",
+    "semantic_hash": ""
+  },
+  "src/state/dto.rs": {
+    "mtime": 1797886616.8218672,
+    "seen": 1797888864.0259762,
+    "ast_hash": "10cfc369119ce1801cf32abf3e05eaa4",
+    "semantic_hash": ""
+  },
+  "src/state/lyrics.rs": {
+    "mtime": 1797886986.503856,
+    "seen": 1797888864.0259771,
+    "ast_hash": "f181f76630d2d35afeed9f015cda30bc",
+    "semantic_hash": ""
+  },
+  "src/state/mod.rs": {
+    "mtime": 1797887002.7956612,
+    "seen": 1797888864.0259771,
+    "ast_hash": "aa11a64df48a898183a0f523656c5444",
+    "semantic_hash": ""
+  },
+  "src/state/pipeline.rs": {
+    "mtime": 1797887002.7973933,
+    "seen": 1797888864.025978,
+    "ast_hash": "a2fad9114f370adfa237575ab81e9462",
+    "semantic_hash": ""
+  },
+  "src/state/queue.rs": {
+    "mtime": 1797887002.7994175,
+    "seen": 1797888864.0259788,
+    "ast_hash": "d9f4f3d30839608b5f071b4765ea18c4",
+    "semantic_hash": ""
+  },
+  "src/state/youtube.rs": {
+    "mtime": 1797887002.8011146,
+    "seen": 1797888864.02598,
+    "ast_hash": "05801255f008a035fef4e6321b17d6d0",
+    "semantic_hash": ""
+  },
+  "src/util.rs": {
+    "mtime": 1797886346.2001104,
+    "seen": 1797888864.025981,
+    "ast_hash": "2c5ba8c37f446df4181306e2f8160940",
+    "semantic_hash": ""
+  },
+  "src/youtube/download.rs": {
+    "mtime": 1797887002.8078313,
+    "seen": 1797888864.025983,
+    "ast_hash": "71bb6654622e68ae88201ffd4a3f4830",
+    "semantic_hash": ""
+  },
+  "src/youtube/mod.rs": {
+    "mtime": 1797887002.8114266,
+    "seen": 1797888864.025984,
+    "ast_hash": "3797760c15ffb8533117011de8cfa1b3",
+    "semantic_hash": ""
+  },
+  "src/youtube/streams.rs": {
+    "mtime": 1797887002.813092,
+    "seen": 1797888864.025984,
+    "ast_hash": "ade23f7537d4f0ddfb9deb855e43a020",
+    "semantic_hash": ""
+  },
+  "src/youtube_auth/mod.rs": {
+    "mtime": 1797887002.8162982,
+    "seen": 1797888864.025985,
+    "ast_hash": "331344733361cb0b2ed1fd0390dfa421",
+    "semantic_hash": ""
+  },
+  "src/youtube_auth/oauth.rs": {
+    "mtime": 1797887116.0780132,
+    "seen": 1797888864.025986,
+    "ast_hash": "6057f93c9cc084dfaaf093f36a277328",
+    "semantic_hash": ""
+  },
+  "src/youtube_auth/tokens.rs": {
+    "mtime": 1797887002.8179612,
+    "seen": 1797888864.025986,
+    "ast_hash": "9385dcef4261ee8ef770862f981a214c",
     "semantic_hash": ""
   }
 }

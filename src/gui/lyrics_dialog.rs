@@ -141,9 +141,9 @@ impl LyricsDialog {
         if self.poll() {
             return false;
         }
-        let title = format!("{} เนื้อเพลง · LRCLIB", icons::MUSIC_NOTES);
+        let title = format!("{}  เนื้อเพลง · LRCLIB", icons::MUSIC_NOTES);
         let mut action = None;
-        let close = modal(ctx, "lyrics_modal", 580.0, &title, |ui| {
+        let close = modal(ctx, "lyrics_modal", 600.0, &title, |ui| {
             action = self.contents(ui);
         });
         if close {
@@ -167,36 +167,32 @@ impl LyricsDialog {
     fn contents(&mut self, ui: &mut Ui) -> Option<Action> {
         let mut action = None;
         let idle = self.busy == Busy::No;
-        let song = format!("เพลง: {} · {}", self.target.title, self.target.artist);
-        truncated(ui, text(song, 12.0, MUTED));
-        ui.add_space(8.0);
+        let song = format!("{} · {}", self.target.title, self.target.artist);
+        truncated(ui, text(song, 12.5, MUTED));
+        ui.add_space(10.0);
+
+        let label = if self.busy == Busy::Searching {
+            "กำลังค้นหา..."
+        } else {
+            "ค้นหา"
+        };
+        let can_search = idle && !self.query.trim().is_empty();
+        let hint = "ชื่อเพลง ศิลปิน";
+        if search_row(ui, &mut self.query, hint, label, can_search).1 {
+            action = Some(Action::Search);
+        }
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
-            let reload = small_btn(format!("{} โหลดใหม่อัตโนมัติ", icons::ARROWS_CLOCKWISE));
+            let reload = small_btn(format!("{}  เลือกให้อัตโนมัติ", icons::ARROWS_CLOCKWISE));
             if ui
                 .add_enabled(idle, reload)
-                .on_hover_text("ค้นหาด้วยชื่อเพลง/ศิลปินของเพลงนี้อีกครั้ง")
+                .on_hover_text("ค้นหาด้วยชื่อเพลง/ศิลปินของเพลงนี้อีกครั้ง แล้วใช้ผลที่ตรงที่สุด")
                 .clicked()
             {
                 action = Some(Action::Reload);
             }
-            ui.label(text("หรือค้นหาด้วยข้อความเองด้านล่าง", 11.0, DIM));
-        });
-        ui.add_space(8.0);
-
-        let (_, enter) = text_input(ui, &mut self.query, "ชื่อเพลง ศิลปิน", f32::INFINITY);
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            let can_search = idle && !self.query.trim().is_empty();
-            let label = format!("{} ค้นหาเนื้อเพลง", icons::MAGNIFYING_GLASS);
-            let search = primary_btn(label, 12.5, [140.0, 32.0]);
-            let clicked = ui.add_enabled(can_search, search).clicked();
-            if can_search && (clicked || enter) {
-                action = Some(Action::Search);
-            }
-            match self.busy {
-                Busy::No => {}
-                Busy::Searching => spinner_line(ui, "กำลังค้นหา..."),
-                Busy::Reloading => spinner_line(ui, "กำลังโหลดเนื้อเพลง..."),
+            if !idle {
+                ui.add(egui::Spinner::new().size(14.0));
             }
         });
         if let Some(status) = &self.status {
@@ -231,8 +227,8 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
     let mut clicked = false;
     result_row(
         ui,
-        178.0,
-        56.0,
+        190.0,
+        62.0,
         |ui| {
             truncated(ui, text(&candidate.track_name, 13.5, TEXT));
             let mut meta = candidate.artist_name.clone();
@@ -241,7 +237,7 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
             }
             truncated(
                 ui,
-                text(with_duration(meta, candidate.duration_secs), 11.5, MUTED),
+                text(with_duration(meta, candidate.duration_secs), 12.0, MUTED),
             );
             let mut detail = if candidate.has_synced() {
                 format!("ซิงค์ {} บรรทัด", candidate.synced.len())
@@ -252,10 +248,10 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
             if let Some(id) = candidate.id {
                 detail = format!("{detail} · #{id}");
             }
-            ui.label(text(detail, 10.5, DIM));
+            ui.label(text(detail, 12.0, DIM));
         },
         |ui| {
-            let apply = primary_btn("ใช้เนื้อเพลงนี้", 12.5, [112.0, 32.0]);
+            let apply = soft_btn("ใช้เนื้อเพลงนี้", [112.0, 32.0]);
             clicked = ui.add_enabled(enabled, apply).clicked();
             if candidate.has_synced() {
                 badge(ui, "ซิงค์", ACCENT);

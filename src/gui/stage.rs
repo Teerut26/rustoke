@@ -1,8 +1,10 @@
-//! Main area while a song is playing: lyrics or video plus the transport bar.
+//! Main area while a song is playing: lyrics or video.
+
+use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align, Align2, CornerRadius, FontId, Frame, Layout, Margin, Sense, Slider, TextureHandle,
-    TextureOptions, Ui, Vec2,
+    self, Align, Align2, Color32, CornerRadius, FontId, Galley, Sense, TextureHandle,
+    TextureOptions, Ui, Vec2, pos2, text::LayoutJob,
 };
 use egui_phosphor::regular as icons;
 
@@ -14,6 +16,10 @@ use crate::model::{Lyrics, Song};
 use crate::state::Shared;
 
 const VIDEO_ASPECT: f32 = 16.0 / 9.0;
+/// Most lyric lines shown on each side of the active one.
+const CONTEXT_LINES: usize = 3;
+/// How far a long lyric line may shrink before it wraps.
+const MIN_LINE_SCALE: f32 = 0.6;
 
 pub fn show(
     ui: &mut Ui,
@@ -22,21 +28,32 @@ pub fn show(
     picture: &VideoPicture,
     requests: &mut Requests,
 ) {
-    // Pin the transport bar to the bottom of the stage; lyrics/video take the
-    // remaining space above it instead of leaving a large empty area.
-    egui::Panel::bottom("stage_transport")
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(Frame::new().fill(BG).inner_margin(Margin::symmetric(0, 4)))
-        .show(ui, |ui| transport(ui, view));
+    header(ui, song, requests);
+    ui.add_space(12.0);
+    if song.mode.is_video() {
+        picture.show(ui, view.shared.video.error().as_deref());
+    } else {
+        lyrics_view(ui, &song.lyrics, view.engine.position_secs);
+    }
+}
 
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        right_aligned(ui, |ui| {
+/// Song title and artist, with the lyrics button or video mode on the right.
+fn header(ui: &mut Ui, song: &Song, requests: &mut Requests) {
+    split_row(
+        ui,
+        180.0,
+        46.0,
+        |ui| {
+            truncated(ui, heading(&song.title, 18.0));
+            let artist = artist_or_default(&song.artist);
+            let meta = format!("{artist} · เพิ่มโดย {}", song.owner_name);
+            truncated(ui, text(meta, 13.0, MUTED));
+        },
+        |ui| {
             if song.mode.is_video() {
                 badge(ui, song.mode.short_label(), ACCENT);
             } else if ui
-                .add(small_btn(format!("{} เนื้อเพลง", icons::MUSIC_NOTE)))
+                .add(small_btn(format!("{}  เนื้อเพลง", icons::MUSIC_NOTE)))
                 .on_hover_text("ค้นหา / โหลดเนื้อเพลงใหม่จาก LRCLIB")
                 .clicked()
             {
@@ -47,20 +64,8 @@ pub fn show(
                     duration_secs: song.duration_secs,
                 });
             }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                truncated(
-                    ui,
-                    text(format!("{} · {}", song.title, song.artist), 12.5, DIM),
-                );
-            });
-        });
-    });
-    ui.add_space(8.0);
-    if song.mode.is_video() {
-        picture.show(ui, view.shared.video.error().as_deref());
-    } else {
-        ui.vertical_centered(|ui| lyrics_view(ui, &song.lyrics, view.engine.position_secs));
-    }
+        },
+    );
 }
 
 /// Texture holding the newest video frame of the current song.
@@ -98,19 +103,21 @@ impl VideoPicture {
     }
 
     fn show(&self, ui: &mut Ui, error: Option<&str>) {
+        // Leave a line for the error below the picture.
+        let error_height = if error.is_some() { 28.0 } else { 0.0 };
         let available = Vec2::new(
             ui.available_width().max(160.0),
-            (ui.available_height() - 12.0).max(120.0),
+            (ui.available_height() - error_height).max(120.0),
         );
         let width = available.x.min(available.y * VIDEO_ASPECT);
         let size = Vec2::new(width, width / VIDEO_ASPECT);
-        ui.add_space((available.y - size.y) * 0.35);
+        ui.add_space((available.y - size.y) / 2.0);
         ui.vertical_centered(|ui| {
             if let Some(texture) = &self.texture {
                 ui.image((texture.id(), size));
                 if let Some(error) = error {
                     ui.add_space(6.0);
-                    wrapped(ui, warning(&format!("วิดีโอ: {error}"), 11.5));
+                    wrapped(ui, warning(&format!("วิดีโอ: {error}"), 12.5));
                 }
                 return;
             }
@@ -132,98 +139,90 @@ fn lyrics_view(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
     if !lyrics.synced.is_empty() {
         synced_lyrics(ui, lyrics, position_secs);
     } else if let Some(plain) = lyrics.plain.as_deref().filter(|p| !p.trim().is_empty()) {
-        let height = (ui.available_height() - 10.0).max(80.0);
         egui::ScrollArea::vertical()
             .id_salt("plain_lyrics")
             .auto_shrink([false, false])
-            .max_height(height)
             .show(ui, |ui| {
-                for line in plain.lines() {
-                    if line.trim().is_empty() {
-                        ui.add_space(6.0);
-                    } else {
-                        ui.label(text(line, 17.0, TEXT));
+                ui.vertical_centered(|ui| {
+                    for line in plain.lines() {
+                        if line.trim().is_empty() {
+                            ui.add_space(12.0);
+                        } else {
+                            wrapped(ui, text(line, 20.0, TEXT));
+                        }
                     }
-                }
+                });
             });
     } else {
-        ui.add_space(40.0);
-        ui.label(text("ไม่พบเนื้อเพลงสำหรับเพลงนี้", 17.0, MUTED));
-        ui.add_space(4.0);
-        ui.label(text(
-            "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB",
-            12.0,
-            DIM,
-        ));
-    }
-}
-
-/// The line being sung, with two lines of context before and after it.
-fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
-    // Number of lines already started; the last of them is the active one.
-    let started = lyrics.lines_started(position_secs);
-    let first = started.saturating_sub(3);
-    let last = if started == 0 { 5 } else { started + 2 };
-    ui.add_space(6.0);
-    for (i, line) in lyrics.synced.iter().enumerate().take(last).skip(first) {
-        if i + 1 == started {
-            ui.add_space(10.0);
-            wrapped(ui, heading(&line.text, 32.0).color(ACCENT));
-            ui.add_space(10.0);
-        } else if i == started {
-            wrapped(ui, text(&line.text, 19.0, TEXT));
-        } else {
-            wrapped(ui, text(&line.text, 16.0, DIM));
-        }
-        ui.add_space(6.0);
-    }
-}
-
-fn transport(ui: &mut Ui, view: &View) {
-    let player = &view.shared.engine;
-    let engine = &view.engine;
-    let enabled = engine.has_track;
-    let duration = engine.duration_secs.max(0.01);
-    let mut position = engine.position_secs.clamp(0.0, duration);
-
-    ui.horizontal(|ui| {
-        ui.label(text(fmt_time(position), 11.5, DIM));
-        ui.spacing_mut().slider_width = (ui.available_width() - 86.0).max(80.0);
-        let slider = Slider::new(&mut position, 0.0..=duration).show_value(false);
-        if ui.add_enabled(enabled, slider).changed() {
-            player.seek(position);
-        }
-        ui.label(text(fmt_time(engine.duration_secs), 11.5, DIM));
-    });
-
-    ui.add_space(2.0);
-    ui.vertical_centered(|ui| {
-        ui.horizontal(|ui| {
-            let icon = |icon| icon_btn(icon, 14.0, MUTED, [38.0, 38.0]);
-            if ui
-                .add_enabled(enabled, icon(icons::ARROW_COUNTER_CLOCKWISE))
-                .on_hover_text("เริ่มใหม่")
-                .clicked()
-            {
-                player.seek(0.0);
-                player.play();
-            }
-            let label = if engine.playing {
-                format!("{} หยุดชั่วคราว", icons::PAUSE)
-            } else {
-                format!("{} เล่น", icons::PLAY)
-            };
-            let play = primary_btn(label, 14.0, [150.0, 40.0]);
-            if ui.add_enabled(enabled, play).clicked() {
-                player.toggle_play();
-            }
-            if ui
-                .add(icon(icons::SKIP_FORWARD))
-                .on_hover_text("ข้ามไปเพลงถัดไปในคิว")
-                .clicked()
-            {
-                view.shared.skip_current();
-            }
+        centered_block(ui, "no_lyrics", 480.0, |ui| {
+            ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));
+            ui.label(heading("ไม่พบเนื้อเพลงสำหรับเพลงนี้", 18.0));
+            wrapped(
+                ui,
+                text("กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่จาก LRCLIB", 13.0, MUTED),
+            );
         });
-    });
+    }
+}
+
+/// The line being sung in the middle of the stage, with as many lines before
+/// and after it as fit. Text grows with the window.
+fn synced_lyrics(ui: &mut Ui, lyrics: &Lyrics, position_secs: f64) {
+    let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+    let painter = ui.painter_at(rect);
+    let active_size = (rect.height() * 0.09).clamp(30.0, 72.0);
+    let context_size = active_size * 0.56;
+    let gap = active_size * 0.5;
+
+    let layout = |index: usize, font: FontId, color: Color32| {
+        let line = lyrics.synced[index].text.trim();
+        // An empty line marks an instrumental break.
+        let line = if line.is_empty() {
+            icons::MUSIC_NOTES
+        } else {
+            line
+        };
+        // Thai has no spaces between words, so wrapping can split a word.
+        // Shrink a long line first and wrap only if it is still too wide.
+        let max_width = rect.width() * 0.92;
+        let full = painter.layout_no_wrap(line.to_owned(), font.clone(), color);
+        let scale = (max_width / full.size().x).clamp(MIN_LINE_SCALE, 1.0);
+        let font = FontId::new((font.size * scale).floor(), font.family);
+        let mut job = LayoutJob::simple(line.to_owned(), font, color, max_width);
+        job.halign = Align::Center;
+        painter.layout_job(job)
+    };
+    let paint = |galley: Arc<Galley>, top: f32| {
+        painter.galley(pos2(rect.center().x, top), galley, TEXT);
+    };
+
+    // Before the first line starts it waits in the middle, not yet highlighted.
+    let started = lyrics.lines_started(position_secs);
+    let focus = started.saturating_sub(1);
+    let color = if started == 0 { TEXT } else { ACCENT };
+    let galley = layout(focus, bold(active_size), color);
+    let mut above = rect.center().y - galley.size().y / 2.0;
+    let mut below = above + galley.size().y;
+    paint(galley, above);
+
+    for index in (focus.saturating_sub(CONTEXT_LINES)..focus).rev() {
+        let galley = layout(index, FontId::proportional(context_size), DIM);
+        above -= gap + galley.size().y;
+        if above < rect.top() {
+            break;
+        }
+        paint(galley, above);
+    }
+    let last = lyrics.synced.len().min(focus + 1 + CONTEXT_LINES);
+    for index in focus + 1..last {
+        let color = if index == focus + 1 { TEXT } else { MUTED };
+        let galley = layout(index, FontId::proportional(context_size), color);
+        below += gap;
+        let bottom = below + galley.size().y;
+        if bottom > rect.bottom() {
+            break;
+        }
+        paint(galley, below);
+        below = bottom;
+    }
 }

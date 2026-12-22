@@ -2,7 +2,7 @@
 
 use eframe::egui::{
     self, Align, Button, Color32, CornerRadius, Frame, Label, Layout, Margin, Response, RichText,
-    Sense, Stroke, TextStyle, TextWrapMode, Ui, Vec2, WidgetText,
+    Sense, Stroke, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2, WidgetText,
 };
 use egui_phosphor::regular as icons;
 
@@ -86,7 +86,7 @@ impl Status {
 pub fn spinner_line(ui: &mut Ui, message: &str) {
     ui.horizontal(|ui| {
         ui.add(egui::Spinner::new().size(13.0));
-        ui.label(text(message, 12.0, MUTED));
+        ui.label(text(message, 12.5, MUTED));
     });
 }
 
@@ -104,6 +104,26 @@ pub fn primary_btn(label: impl Into<String>, size: f32, min_size: [f32; 2]) -> B
         .min_size(min_size.into())
 }
 
+/// Tinted action for repeated rows, where many filled buttons would be loud.
+pub fn soft_btn(label: impl Into<String>, min_size: [f32; 2]) -> Button<'static> {
+    Button::new(RichText::new(label).font(bold(12.5)).color(ACCENT))
+        .fill(alpha(ACCENT, 22))
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(8))
+        .min_size(min_size.into())
+}
+
+/// Slider whose rail is filled up to the handle. Returns true when moved.
+pub fn level_slider(ui: &mut Ui, enabled: bool, slider: egui::Slider) -> bool {
+    ui.scope(|ui| {
+        ui.visuals_mut().selection.bg_fill = ACCENT;
+        ui.spacing_mut().slider_rail_height = 4.0;
+        let slider = slider.show_value(false).trailing_fill(true);
+        ui.add_enabled(enabled, slider).changed()
+    })
+    .inner
+}
+
 /// Borderless icon button.
 pub fn icon_btn(icon: &str, size: f32, color: Color32, min_size: [f32; 2]) -> Button<'static> {
     Button::new(text(icon, size, color))
@@ -114,11 +134,11 @@ pub fn icon_btn(icon: &str, size: f32, color: Color32, min_size: [f32; 2]) -> Bu
 
 /// Outlined secondary button.
 pub fn small_btn(label: impl Into<String>) -> Button<'static> {
-    Button::new(text(label, 12.0, TEXT))
+    Button::new(text(label, 12.5, TEXT))
         .fill(Color32::TRANSPARENT)
         .stroke(Stroke::new(1.0, BORDER))
         .corner_radius(CornerRadius::same(7))
-        .min_size(Vec2::new(28.0, 26.0))
+        .min_size(Vec2::new(28.0, 28.0))
 }
 
 /// One choice out of several; the selected one is filled with the accent colour.
@@ -128,7 +148,7 @@ pub fn choice_btn(label: impl Into<String>, selected: bool) -> Button<'static> {
     } else {
         (MUTED, Color32::TRANSPARENT, BORDER)
     };
-    Button::new(text(label, 12.0, fg))
+    Button::new(text(label, 12.5, fg))
         .fill(fill)
         .stroke(Stroke::new(1.0, border))
         .corner_radius(CornerRadius::same(7))
@@ -141,26 +161,85 @@ pub fn tab_btn(label: String, active: bool) -> Button<'static> {
     } else {
         (MUTED, Color32::TRANSPARENT, Color32::TRANSPARENT)
     };
-    Button::new(text(label, 12.5, fg))
+    Button::new(text(label, 13.0, fg))
         .fill(fill)
         .stroke(Stroke::new(1.0, border))
         .corner_radius(CornerRadius::same(8))
-        .min_size(Vec2::new(0.0, 30.0))
+        .min_size(Vec2::new(0.0, 34.0))
 }
 
 // ---------------------------------------------------------------------
 // Containers
 // ---------------------------------------------------------------------
 
+/// A row of known size in the middle of the available width.
+///
+/// `vertical_centered` cannot centre a `horizontal`, because a horizontal
+/// layout always takes the full width.
+pub fn centered_row(ui: &mut Ui, size: Vec2, contents: impl FnOnce(&mut Ui)) {
+    let full = Vec2::new(ui.available_width(), size.y);
+    let (rect, _) = ui.allocate_exact_size(full, Sense::hover());
+    let builder = UiBuilder::new()
+        .max_rect(egui::Rect::from_center_size(rect.center(), size))
+        .layout(Layout::left_to_right(Align::Center));
+    contents(&mut ui.new_child(builder));
+}
+
+/// Contents of at most `width`, centred both ways. Scrolls if it does not fit.
+pub fn centered_block(ui: &mut Ui, id_salt: &str, width: f32, contents: impl FnOnce(&mut Ui)) {
+    let id = ui.scope_id().with(id_salt);
+    let last_height = ui.data(|data| data.get_temp::<f32>(id));
+    let available = ui.available_size();
+    egui::ScrollArea::vertical()
+        .id_salt(id_salt)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.add_space(((available.y - last_height.unwrap_or(0.0)) / 2.0).max(0.0));
+            let width = width.min(ui.available_width());
+            let side = (ui.available_width() - width) / 2.0;
+            let height = ui
+                .horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.add_space(side);
+                    let layout = Layout::top_down(Align::Center);
+                    let block = ui.allocate_ui_with_layout(Vec2::new(width, 0.0), layout, |ui| {
+                        ui.set_width(width);
+                        contents(ui);
+                    });
+                    block.response.rect.height()
+                })
+                .inner;
+            if last_height.is_none_or(|last| (last - height).abs() > 0.5) {
+                ui.data_mut(|data| data.insert_temp(id, height));
+                ui.ctx().request_discard("centre block of new height");
+            }
+        });
+}
+
+/// Left-aligned label that always takes `width`.
+pub fn fixed_label(ui: &mut Ui, width: f32, label: RichText) {
+    let size = Vec2::new(width, ui.available_height());
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_width(width);
+        ui.label(label);
+    });
+}
+
+/// Centred label that always takes `width`.
+pub fn centered_label(ui: &mut Ui, width: f32, label: RichText) {
+    let height = ui.spacing().interact_size.y;
+    ui.add_sized([width, height], Label::new(label));
+}
+
 pub fn badge(ui: &mut Ui, label: &str, color: Color32) {
     // Sized from its text, because a frame would stretch to the height of the row.
-    let galley = WidgetText::from(text(label, 10.5, color).strong()).into_galley(
+    let galley = WidgetText::from(text(label, 11.0, color).strong()).into_galley(
         ui,
         Some(TextWrapMode::Extend),
         f32::INFINITY,
         TextStyle::Body,
     );
-    let size = galley.size() + Vec2::new(14.0, 4.0);
+    let size = galley.size() + Vec2::new(16.0, 6.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(20), alpha(color, 18));
@@ -184,6 +263,26 @@ pub fn row_frame() -> Frame {
         .stroke(Stroke::new(1.0, BORDER))
 }
 
+/// Equal-width choices filling the available width. Returns the clicked index.
+pub fn segmented(ui: &mut Ui, options: &[(&str, &str)], selected: usize) -> Option<usize> {
+    let gap = 6.0;
+    let count = options.len() as f32;
+    let width = (ui.available_width() - gap * (count - 1.0)) / count;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        let mut clicked = None;
+        for (index, (label, hint)) in options.iter().enumerate() {
+            let button = choice_btn(*label, index == selected);
+            let button = ui.add_sized([width, 34.0], button).on_hover_text(*hint);
+            if button.clicked() {
+                clicked = Some(index);
+            }
+        }
+        clicked
+    })
+    .inner
+}
+
 /// Separator with even space around it.
 pub fn divider(ui: &mut Ui, space: f32) {
     ui.add_space(space);
@@ -200,9 +299,11 @@ pub fn right_aligned<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 /// Title row with a close button. Returns true when close was clicked.
 pub fn title_row(ui: &mut Ui, title: RichText, close_hint: &str) -> bool {
     ui.horizontal(|ui| {
+        ui.set_min_height(30.0);
+        ui.spacing_mut().button_padding = Vec2::splat(4.0);
         ui.label(title);
         right_aligned(ui, |ui| {
-            ui.add(icon_btn(icons::X, 12.0, MUTED, [28.0, 28.0]))
+            ui.add(icon_btn(icons::X, 14.0, MUTED, [30.0, 30.0]))
                 .on_hover_text(close_hint)
                 .clicked()
         })
@@ -248,6 +349,25 @@ pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> (R
     (input, enter)
 }
 
+/// Text input with its submit button. Returns the input and whether it was
+/// submitted by button or Enter, which only happens while `enabled`.
+pub fn search_row(
+    ui: &mut Ui,
+    value: &mut String,
+    hint: &str,
+    label: &str,
+    enabled: bool,
+) -> (Response, bool) {
+    const BUTTON: [f32; 2] = [124.0, 36.0];
+    ui.horizontal(|ui| {
+        let width = ui.available_width() - BUTTON[0] - ui.spacing().item_spacing.x;
+        let (input, enter) = text_input(ui, value, hint, width);
+        let button = ui.add_enabled(enabled, primary_btn(label, 13.5, BUTTON));
+        (input, enabled && (button.clicked() || enter))
+    })
+    .inner
+}
+
 /// Fixed-height scrolling list for modal results, or a centred `placeholder`.
 ///
 /// `egui::Modal` lays out its first frame inside a default-sized area, and an
@@ -268,7 +388,7 @@ pub fn results_list(
     if let Some(message) = placeholder {
         let layout = Layout::centered_and_justified(egui::Direction::TopDown);
         ui.allocate_ui_with_layout(size, layout, |ui| {
-            wrapped(ui, text(message, 12.0, DIM));
+            wrapped(ui, text(message, 13.0, DIM));
         });
         return;
     }
@@ -281,7 +401,30 @@ pub fn results_list(
     });
 }
 
-/// A result row: text column on the left, actions of `side_width` on the right.
+/// Text column on the left, actions of `side_width` on the right.
+pub fn split_row(
+    ui: &mut Ui,
+    side_width: f32,
+    height: f32,
+    main: impl FnOnce(&mut Ui),
+    side: impl FnOnce(&mut Ui),
+) {
+    ui.horizontal(|ui| {
+        let width = (ui.available_width() - side_width).max(120.0);
+        ui.allocate_ui_with_layout(
+            Vec2::new(width, height),
+            Layout::top_down(Align::Min),
+            |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing.y = 3.0;
+                main(ui);
+            },
+        );
+        right_aligned(ui, side);
+    });
+}
+
+/// A `split_row` on its own card, for result lists.
 pub fn result_row(
     ui: &mut Ui,
     side_width: f32,
@@ -289,16 +432,5 @@ pub fn result_row(
     main: impl FnOnce(&mut Ui),
     side: impl FnOnce(&mut Ui),
 ) {
-    row_frame().show(ui, |ui| {
-        ui.horizontal(|ui| {
-            let width = (ui.available_width() - side_width).max(120.0);
-            ui.allocate_ui_with_layout(
-                Vec2::new(width, height),
-                Layout::top_down(Align::Min),
-                main,
-            );
-            right_aligned(ui, side);
-        });
-    });
-    ui.add_space(6.0);
+    row_frame().show(ui, |ui| split_row(ui, side_width, height, main, side));
 }
