@@ -1,0 +1,180 @@
+//! Lock-free playback state shared between the audio callback and UI/web readers.
+
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
+
+use super::engine::EngineState;
+use super::{MAX_SPEED, MIN_SPEED};
+
+/// Longest time readers may extrapolate past the last audio callback.
+const MAX_EXTRAPOLATION_SECS: f64 = 0.15;
+
+pub(super) fn monotonic_secs() -> f64 {
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    ORIGIN.get_or_init(Instant::now).elapsed().as_secs_f64()
+}
+
+#[derive(Clone, Debug)]
+pub struct EngineSnapshot {
+    pub has_track: bool,
+    pub playing: bool,
+    pub paused: bool,
+    pub ended: bool,
+    pub position_secs: f64,
+    pub duration_secs: f64,
+    pub pitch_semitones: f32,
+    pub speed: f32,
+    pub vocal_gain: f32,
+    pub volume: f32,
+    pub device_error: Option<String>,
+    pub null_output: bool,
+}
+
+/// Lock-free snapshot shared with the UI/web threads so polling state never
+/// contends with the real-time audio callback. Floats are stored as raw bits.
+#[derive(Default)]
+pub(super) struct SnapshotShared {
+    has_track: AtomicBool,
+    playing: AtomicBool,
+    pub(super) paused: AtomicBool,
+    ended: AtomicBool,
+    position_bits: AtomicU64,
+    position_time_bits: AtomicU64,
+    epoch: AtomicU64,
+    epoch_start_frames: AtomicU64,
+    duration_bits: AtomicU64,
+    pitch_bits: AtomicU32,
+    speed_bits: AtomicU32,
+    vocal_bits: AtomicU32,
+    volume_bits: AtomicU32,
+    null_output: bool,
+    device_error: Mutex<Option<String>>,
+}
+
+fn load_f32(bits: &AtomicU32) -> f32 {
+    f32::from_bits(bits.load(Ordering::Relaxed))
+}
+
+fn load_f64(bits: &AtomicU64) -> f64 {
+    f64::from_bits(bits.load(Ordering::Relaxed))
+}
+
+impl SnapshotShared {
+    pub(super) fn from_state(st: &EngineState) -> Self {
+        let snap = Self {
+            null_output: st.null_output,
+            ..Self::default()
+        };
+        snap.store(st);
+        snap.anchor_position(0.0);
+        snap
+    }
+
+    pub(super) fn store(&self, st: &EngineState) {
+        let active = st.has_track() && !st.paused && !self.is_ended();
+        self.has_track.store(st.has_track(), Ordering::Relaxed);
+        self.playing.store(active, Ordering::Relaxed);
+        self.paused.store(st.paused, Ordering::Relaxed);
+        self.duration_bits
+            .store(st.duration_secs().to_bits(), Ordering::Relaxed);
+        self.pitch_bits
+            .store(st.pitch_semitones.to_bits(), Ordering::Relaxed);
+        self.speed_bits.store(st.speed.to_bits(), Ordering::Relaxed);
+        self.vocal_bits
+            .store(st.vocal_gain.to_bits(), Ordering::Relaxed);
+        self.volume_bits
+            .store(st.volume.to_bits(), Ordering::Relaxed);
+    }
+
+    pub(super) fn set_ended(&self, ended: bool) {
+        self.ended.store(ended, Ordering::Relaxed);
+    }
+
+    pub(super) fn mark_ended(&self) {
+        self.set_ended(true);
+        self.playing.store(false, Ordering::Relaxed);
+    }
+
+    pub(super) fn is_ended(&self) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn duration_secs(&self) -> f64 {
+        load_f64(&self.duration_bits)
+    }
+
+    pub(super) fn volume(&self) -> f32 {
+        load_f32(&self.volume_bits)
+    }
+
+    pub(super) fn speed(&self) -> f32 {
+        load_f32(&self.speed_bits).clamp(MIN_SPEED, MAX_SPEED)
+    }
+
+    /// Anchor the playback position to `secs` at the current monotonic time.
+    pub(super) fn anchor_position(&self, secs: f64) {
+        self.anchor_position_at(secs, monotonic_secs());
+    }
+
+    pub(super) fn anchor_position_at(&self, secs: f64, time: f64) {
+        self.position_time_bits
+            .store(time.to_bits(), Ordering::Relaxed);
+        self.position_bits.store(secs.to_bits(), Ordering::Release);
+    }
+
+    /// Start a new stream epoch; callbacks discard chunks tagged with older epochs.
+    pub(super) fn begin_epoch(&self, epoch: u64, start_frames: u64) {
+        self.epoch_start_frames
+            .store(start_frames, Ordering::Relaxed);
+        self.epoch.store(epoch, Ordering::Release);
+    }
+
+    pub(super) fn current_epoch(&self) -> u64 {
+        self.epoch.load(Ordering::Acquire)
+    }
+
+    pub(super) fn epoch_start_frames(&self) -> u64 {
+        self.epoch_start_frames.load(Ordering::Acquire)
+    }
+
+    pub(super) fn to_snapshot(&self) -> EngineSnapshot {
+        let base_position = f64::from_bits(self.position_bits.load(Ordering::Acquire));
+        let anchor_time = load_f64(&self.position_time_bits);
+        let duration = self.duration_secs().max(0.0);
+        let speed = load_f32(&self.speed_bits);
+        let playing = self.playing.load(Ordering::Relaxed);
+        let paused = self.paused.load(Ordering::Relaxed);
+        let ended = self.is_ended();
+        // Interpolate between audio callbacks so UI/video see a smooth clock.
+        let elapsed = if playing && !paused && !ended {
+            (monotonic_secs() - anchor_time).clamp(0.0, MAX_EXTRAPOLATION_SECS)
+        } else {
+            0.0
+        };
+        EngineSnapshot {
+            has_track: self.has_track.load(Ordering::Relaxed),
+            playing,
+            paused,
+            ended,
+            position_secs: (base_position + elapsed * speed as f64).clamp(0.0, duration),
+            duration_secs: duration,
+            pitch_semitones: load_f32(&self.pitch_bits),
+            speed,
+            vocal_gain: load_f32(&self.vocal_bits),
+            volume: load_f32(&self.volume_bits),
+            device_error: self
+                .device_error
+                .lock()
+                .ok()
+                .and_then(|guard| guard.clone()),
+            null_output: self.null_output,
+        }
+    }
+
+    pub(super) fn set_device_error(&self, message: String) {
+        if let Ok(mut slot) = self.device_error.lock() {
+            *slot = Some(message);
+        }
+    }
+}

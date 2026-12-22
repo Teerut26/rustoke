@@ -1,3 +1,5 @@
+//! Lyrics lookup on LRCLIB and LRC parsing.
+
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -8,27 +10,15 @@ use crate::model::{LyricLine, Lyrics};
 const MAX_LINE_CHARS: usize = 300;
 
 #[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 struct LrcLibItem {
-    #[serde(default)]
     id: Option<i64>,
-    #[serde(default)]
-    #[serde(rename = "trackName")]
     track_name: Option<String>,
-    #[serde(default)]
-    #[serde(rename = "artistName")]
     artist_name: Option<String>,
-    #[serde(default)]
-    #[serde(rename = "albumName")]
     album_name: Option<String>,
-    #[serde(default)]
     duration: Option<f64>,
-    #[serde(default)]
-    #[serde(rename = "syncedLyrics")]
     synced_lyrics: Option<String>,
-    #[serde(default)]
-    #[serde(rename = "plainLyrics")]
     plain_lyrics: Option<String>,
-    #[serde(default)]
     instrumental: bool,
 }
 
@@ -78,10 +68,11 @@ pub fn parse_lrc(input: &str) -> Vec<LyricLine> {
             rest = stripped[end + 1..].trim_start();
             if let Some(ms) = parse_timestamp_tag(tag) {
                 own_times.push(ms);
-            } else if let Some(val) = tag.strip_prefix("offset:") {
-                if let Ok(v) = val.trim().parse::<i64>() {
-                    offset_ms = v;
-                }
+            } else if let Some(ms) = tag
+                .strip_prefix("offset:")
+                .and_then(|value| value.trim().parse().ok())
+            {
+                offset_ms = ms;
             }
             // else: metadata tag, ignore
         }
@@ -93,7 +84,10 @@ pub fn parse_lrc(input: &str) -> Vec<LyricLine> {
             continue;
         }
         for t in own_times {
-            lines.push(LyricLine { t_ms: t, text: text.clone() });
+            lines.push(LyricLine {
+                t_ms: t,
+                text: text.clone(),
+            });
         }
     }
 
@@ -169,6 +163,11 @@ fn clean_lyric_text(text: &str) -> String {
     cleaned.chars().take(MAX_LINE_CHARS).collect()
 }
 
+/// Words marking a title segment as decoration rather than part of the name.
+const TITLE_NOISE: [&str; 8] = [
+    "official", "lyric", "audio", "video", "mv", "music", "cover", "remix",
+];
+
 /// Strip common YouTube title decorations and return (title, optional embedded artist).
 /// Handles forms such as:
 ///   "Artist - Song (Official Music Video)"
@@ -180,15 +179,7 @@ pub fn clean_youtube_title(raw_title: &str) -> (String, Option<String>) {
     for marker in [" | ", " // ", "｜"] {
         if let Some((left, right)) = title.rsplit_once(marker) {
             let low = right.to_ascii_lowercase();
-            if low.contains("official")
-                || low.contains("lyric")
-                || low.contains("audio")
-                || low.contains("video")
-                || low.contains("mv")
-                || low.contains("music")
-                || low.contains("cover")
-                || low.contains("remix")
-            {
+            if TITLE_NOISE.iter().any(|word| low.contains(word)) {
                 title = left.trim().to_string();
             }
         }
@@ -206,7 +197,8 @@ pub fn clean_youtube_title(raw_title: &str) -> (String, Option<String>) {
         if let Some((a, b)) = cleaned.split_once(sep) {
             let a = a.trim();
             let b = b.trim();
-            if !a.is_empty() && !b.is_empty() && a.chars().count() <= 60 && b.chars().count() <= 120 {
+            if !a.is_empty() && !b.is_empty() && a.chars().count() <= 60 && b.chars().count() <= 120
+            {
                 return (b.to_string(), Some(a.to_string()));
             }
         }
@@ -257,34 +249,33 @@ fn normalize_for_match(s: &str) -> String {
         .join(" ")
 }
 
+fn is_filled(text: &Option<String>) -> bool {
+    text.as_deref().is_some_and(|s| !s.trim().is_empty())
+}
+
 fn score_item(item: &LrcLibItem, track: &str, artist: &str, duration: Option<f64>) -> f64 {
     let mut score = 0.0f64;
-    let has_synced = item
-        .synced_lyrics
-        .as_deref()
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false);
-    let has_plain = item
-        .plain_lyrics
-        .as_deref()
-        .map(|s| !s.trim().is_empty())
-        .unwrap_or(false);
-    if has_synced {
+    if is_filled(&item.synced_lyrics) {
         score += 50.0;
-    } else if has_plain {
+    } else if is_filled(&item.plain_lyrics) {
         score += 10.0;
     }
     let t_norm = normalize_for_match(track);
     let a_norm = normalize_for_match(artist);
     if let Some(it) = &item.track_name {
         let it_norm = normalize_for_match(it);
-        if !t_norm.is_empty() && (it_norm == t_norm || it_norm.contains(&t_norm) || t_norm.contains(&it_norm)) {
+        if !t_norm.is_empty()
+            && (it_norm == t_norm || it_norm.contains(&t_norm) || t_norm.contains(&it_norm))
+        {
             score += 25.0;
         }
     }
     if let Some(ia) = &item.artist_name {
         let ia_norm = normalize_for_match(ia);
-        if !a_norm.is_empty() && !ia_norm.is_empty() && (ia_norm.contains(&a_norm) || a_norm.contains(&ia_norm)) {
+        if !a_norm.is_empty()
+            && !ia_norm.is_empty()
+            && (ia_norm.contains(&a_norm) || a_norm.contains(&ia_norm))
+        {
             score += 15.0;
         }
     }
@@ -349,21 +340,22 @@ fn candidates_from_items(
         })
         .collect();
     // Stable sort keeps LRCLIB's order for equal scores.
-    out.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    out.sort_by(|a, b| b.score.total_cmp(&a.score));
     out
 }
 
-fn best_from_items(items: Vec<LrcLibItem>, track: &str, artist: &str, duration: Option<f64>) -> Option<(Lyrics, f64)> {
+fn best_from_items(
+    items: Vec<LrcLibItem>,
+    track: &str,
+    artist: &str,
+    duration: Option<f64>,
+) -> Option<Lyrics> {
     candidates_from_items(items, track, artist, duration)
         .into_iter()
         .find(|c| c.score > 0.0)
-        .map(|c| {
-            let lyrics = c.to_lyrics();
-            (lyrics, c.score)
+        .map(|c| Lyrics {
+            synced: c.synced,
+            plain: c.plain,
         })
 }
 
@@ -378,46 +370,20 @@ pub async fn fetch_lyrics(
     let artist_from_channel = clean_artist(raw_artist);
     let artist = embedded_artist.unwrap_or(artist_from_channel);
 
-    // Attempt 1: structured track_name + artist_name query.
-    if let Some(found) = lrclib_search(
-        http,
-        &[("track_name", track.as_str()), ("artist_name", artist.as_str())],
-        &track,
-        &artist,
-        duration_secs,
-    )
-    .await
-    {
-        return found;
+    let raw_query = format!("{raw_title} {raw_artist}");
+    let attempts: [&[(&str, &str)]; 3] = [
+        &[("track_name", &track), ("artist_name", &artist)],
+        // The raw title handles odd YouTube naming.
+        &[("q", raw_query.trim())],
+        &[("q", &track)],
+    ];
+    for params in attempts {
+        if let Ok(items) = lrclib_search_items(http, params).await
+            && let Some(found) = best_from_items(items, &track, &artist, duration_secs)
+        {
+            return found;
+        }
     }
-
-    // Attempt 2: general query built from the raw title (handles odd YouTube naming).
-    let query = format!("{raw_title} {raw_artist}");
-    if let Some(found) = lrclib_search(
-        http,
-        &[("q", query.trim())],
-        &track,
-        &artist,
-        duration_secs,
-    )
-    .await
-    {
-        return found;
-    }
-
-    // Attempt 3: track name only in q.
-    if let Some(found) = lrclib_search(
-        http,
-        &[("q", track.as_str())],
-        &track,
-        &artist,
-        duration_secs,
-    )
-    .await
-    {
-        return found;
-    }
-
     Lyrics::default()
 }
 
@@ -474,17 +440,6 @@ pub async fn search_lyrics(
     let mut candidates = candidates_from_items(items, query, "", duration_secs);
     candidates.truncate(40);
     Ok(candidates)
-}
-
-async fn lrclib_search(
-    http: &reqwest::Client,
-    params: &[(&str, &str)],
-    track: &str,
-    artist: &str,
-    duration_secs: Option<f64>,
-) -> Option<Lyrics> {
-    let items = lrclib_search_items(http, params).await.ok()?;
-    best_from_items(items, track, artist, duration_secs).map(|(l, _)| l)
 }
 
 #[cfg(test)]
@@ -558,7 +513,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let (lyrics, _) = best_from_items(items, "Song", "Artist", Some(200.0)).unwrap();
+        let lyrics = best_from_items(items, "Song", "Artist", Some(200.0)).unwrap();
         assert_eq!(lyrics.synced.len(), 1);
     }
 
@@ -597,7 +552,10 @@ mod tests {
         assert!(candidates[0].has_synced());
         assert_eq!(candidates[0].to_lyrics().synced.len(), 1);
         assert_eq!(candidates[1].id, Some(1));
-        assert_eq!(candidates[1].to_lyrics().plain.as_deref(), Some("plain only"));
+        assert_eq!(
+            candidates[1].to_lyrics().plain.as_deref(),
+            Some("plain only")
+        );
     }
 
     #[tokio::test]
@@ -626,6 +584,11 @@ mod tests {
             !lyrics.synced.is_empty(),
             "expected synced lyrics from LRCLIB for Yellow"
         );
-        assert!(lyrics.synced.iter().any(|l| l.text.to_lowercase().contains("yellow")));
+        assert!(
+            lyrics
+                .synced
+                .iter()
+                .any(|l| l.text.to_lowercase().contains("yellow"))
+        );
     }
 }

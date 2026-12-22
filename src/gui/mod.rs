@@ -1,0 +1,227 @@
+//! Desktop window (egui): stage, side panels and dialogs.
+
+mod add_dialog;
+mod idle;
+mod lyrics_dialog;
+mod qr_panel;
+mod queue_panel;
+mod settings_panel;
+mod stage;
+mod theme;
+mod widgets;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use eframe::egui::{self, Frame, Key, Margin, Stroke, Ui, ViewportCommand};
+use egui_phosphor::regular as icons;
+
+use crate::audio::{AudioHost, EngineSnapshot};
+use crate::model::Song;
+use crate::state::{QueueSnapshot, ServerDto, Shared};
+use add_dialog::AddDialog;
+use lyrics_dialog::{LyricsDialog, LyricsTarget};
+use qr_panel::QrPanel;
+use settings_panel::SettingsPanel;
+use stage::VideoPicture;
+use theme::*;
+use widgets::*;
+
+/// Repaint intervals. Input, finished background work and new video frames
+/// repaint immediately; these only cover clocks and changes made by others.
+const PLAYING_REPAINT: Duration = Duration::from_millis(100);
+const IDLE_REPAINT: Duration = Duration::from_millis(200);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Queue,
+    Qr,
+    Settings,
+}
+
+/// Application state as seen by one frame.
+struct View<'a> {
+    shared: &'a Arc<Shared>,
+    engine: EngineSnapshot,
+    server: ServerDto,
+    songs: QueueSnapshot,
+}
+
+/// Dialogs that widgets asked to open during a frame.
+#[derive(Default)]
+struct Requests {
+    open_add: bool,
+    open_lyrics: Option<LyricsTarget>,
+}
+
+pub struct RustokeApp {
+    shared: Arc<Shared>,
+    _audio: AudioHost,
+    fullscreen: bool,
+    tab: Option<Tab>,
+    qr: QrPanel,
+    settings: SettingsPanel,
+    add: AddDialog,
+    lyrics: Option<LyricsDialog>,
+    picture: VideoPicture,
+}
+
+impl RustokeApp {
+    pub fn new(ctx: &egui::Context, shared: Arc<Shared>, audio: AudioHost) -> Self {
+        theme::setup(ctx);
+        let waker = ctx.clone();
+        shared
+            .video
+            .set_frame_waker(move || waker.request_repaint());
+        Self {
+            _audio: audio,
+            fullscreen: false,
+            tab: None,
+            qr: QrPanel::default(),
+            settings: SettingsPanel::new(shared.demucs_model()),
+            add: AddDialog::new(),
+            lyrics: None,
+            picture: VideoPicture::default(),
+            shared,
+        }
+    }
+
+    /// F11 fullscreen, Space play/pause (not while typing or in a dialog).
+    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.input(|i| i.key_pressed(Key::F11)) {
+            self.fullscreen = !self.fullscreen;
+            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
+        }
+        let dialog_open = self.add.is_open() || self.lyrics.is_some();
+        if !dialog_open
+            && !ctx.egui_wants_keyboard_input()
+            && ctx.input(|i| i.key_pressed(Key::Space))
+        {
+            self.shared.engine.toggle_play();
+        }
+    }
+
+    fn top_bar(&mut self, ui: &mut Ui, queue_len: usize, requests: &mut Requests) {
+        ui.horizontal(|ui| {
+            ui.label(text(icons::CIRCLE, 9.0, ACCENT));
+            ui.label(heading("RUSTOKE", 17.0));
+            right_aligned(ui, |ui| {
+                let label = format!("{} เพิ่มเพลง", icons::PLUS);
+                if ui
+                    .add(primary_btn(label, 13.0, [116.0, 32.0]))
+                    .on_hover_text("ค้นหาเพลงจาก YouTube หรือวางลิงก์เพื่อเพิ่มเข้าคิว")
+                    .clicked()
+                {
+                    requests.open_add = true;
+                }
+                ui.add_space(8.0);
+                for (label, tab) in [
+                    ("ตั้งค่า".to_string(), Tab::Settings),
+                    ("QR".to_string(), Tab::Qr),
+                    (format!("คิว {queue_len}"), Tab::Queue),
+                ] {
+                    let active = self.tab == Some(tab);
+                    if ui.add(tab_btn(label, active)).clicked() {
+                        self.tab = (!active).then_some(tab);
+                    }
+                }
+            });
+        });
+    }
+
+    fn side_panel(&mut self, ui: &mut Ui, tab: Tab, view: &View, requests: &mut Requests) {
+        let title = match tab {
+            Tab::Queue => "คิว",
+            Tab::Qr => "QR Code",
+            Tab::Settings => "ตั้งค่า",
+        };
+        if title_row(ui, heading(title, 15.0), "ปิดแผง") {
+            self.tab = None;
+        }
+        divider(ui, 8.0);
+        match tab {
+            Tab::Queue => queue_panel::show(ui, view, requests),
+            Tab::Qr => self.qr.show(ui, view),
+            Tab::Settings => self.settings.show(ui, view),
+        }
+    }
+}
+
+impl eframe::App for RustokeApp {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.add.poll();
+        self.handle_shortcuts(&ctx);
+
+        let shared = self.shared.clone();
+        let view = View {
+            shared: &shared,
+            engine: shared.engine.snapshot(),
+            server: shared.server_dto(),
+            songs: shared.queue_snapshot(),
+        };
+        let current = view.songs.current.as_ref();
+        self.picture.update(&ctx, &shared, current);
+        let mut requests = Requests::default();
+
+        egui::Panel::top("top_bar")
+            .frame(
+                Frame::new()
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(20, 10)),
+            )
+            .resizable(false)
+            .show(ui, |ui| {
+                self.top_bar(ui, view.songs.queue.len(), &mut requests);
+            });
+        if let Some(tab) = self.tab {
+            egui::Panel::right("side_panel")
+                .resizable(false)
+                .exact_size(360.0)
+                .frame(
+                    Frame::new()
+                        .fill(PANEL)
+                        .inner_margin(Margin::same(16))
+                        .stroke(Stroke::new(1.0, BORDER)),
+                )
+                .show(ui, |ui| self.side_panel(ui, tab, &view, &mut requests));
+        }
+        egui::CentralPanel::default()
+            .frame(
+                Frame::new()
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(28, 18)),
+            )
+            .show(ui, |ui| match current {
+                Some(song) => stage::show(ui, &view, song, &self.picture, &mut requests),
+                None => idle::show(ui, &view, &mut requests),
+            });
+
+        if requests.open_add {
+            self.add.open();
+        }
+        if let Some(target) = requests.open_lyrics {
+            self.lyrics = Some(LyricsDialog::open(&ctx, &shared, target));
+        }
+        self.add.show(&ctx, &shared);
+        self.lyrics.take_if(|dialog| !dialog.show(&ctx, &shared));
+
+        ctx.request_repaint_after(repaint_delay(&view.engine, current));
+    }
+
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        BG.to_normalized_gamma_f32()
+    }
+}
+
+/// Time until the picture changes by itself: the playback clock, or exactly
+/// when the next lyric line starts if that is sooner.
+fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
+    if !engine.playing {
+        return IDLE_REPAINT;
+    }
+    current
+        .and_then(|song| song.lyrics.secs_until_next_line(engine.position_secs))
+        .map(|secs| Duration::from_secs_f64(secs / engine.speed.max(0.1) as f64))
+        .map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT))
+}

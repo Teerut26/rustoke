@@ -34,7 +34,6 @@
     line-height: 1.5;
     overflow-x: hidden;
   }
-  .bg-glow { display: none; }
   #app { max-width: 600px; margin: 0 auto; padding: 20px 18px calc(32px + env(safe-area-inset-bottom)); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .brand { display: flex; flex-direction: column; line-height: 1.15; }
@@ -63,7 +62,6 @@
   }
   .card + .card { border-top: 1px solid var(--card-border); }
   .card-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
-  .step { display: none; }
   .pill { margin-left: auto; color: var(--dim); font-size: 11.5px; font-weight: 600; }
   .search-row { display: flex; gap: 8px; }
   .mode-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -109,7 +107,6 @@
   .btn.add-btn:not(:disabled):hover { background: rgba(199, 244, 100, 0.18); }
   .hint { color: var(--dim); font-size: 12px; margin-top: 10px; }
   .hint b { color: var(--muted); font-weight: 600; }
-  .hint.full b { color: var(--accent); }
   .status-line { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
   .status-line.error { color: var(--red); }
   .status-line.ok { color: var(--accent); }
@@ -288,7 +285,7 @@
         <label class="mode-opt"><input type="radio" name="playMode" value="video_karaoke"><span>วิดีโอ + ตัดเสียงร้อง</span></label>
       </div>
       <div id="modeHint" class="hint mode-hint">โหมดคาราโอเกะ: ตัดเสียงร้อง + แสดงเนื้อเพลง</div>
-      <div id="hintLine" class="hint">เพิ่มได้อีก <b id="quotaText">–</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน</div>
+      <div id="hintLine" class="hint">เพิ่มได้อีก <b>–</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน</div>
       <div id="searchStatus" class="status-line hidden"></div>
       <div id="results" class="results"></div>
     </section>
@@ -364,7 +361,6 @@
     searching: false,
     adding: false,
     toastTimer: null,
-    offline: false,
     mode: 'karaoke',
     lastQuery: ''
   };
@@ -381,6 +377,13 @@
     video_karaoke: 'โหมดวิดีโอ + ตัดเสียงร้อง: ค้นหาแบบเติมคำว่า “karaoke” ต่อท้าย แล้วสตรีมวิดีโอพร้อมเสียงดนตรีที่ตัดเสียงร้อง'
   };
 
+  var ADDED_MESSAGES = {
+    karaoke: 'เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง',
+    video: 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: พร้อมสตรีมวิดีโอ',
+    video_karaoke: 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: กำลังแยกเสียงร้อง'
+  };
+
+  // status -> [label, css class]
   var STATUS = {
     queued: ['รอคิว', 'status-queued'],
     ready: ['พร้อมเล่น', 'status-ready'],
@@ -396,8 +399,37 @@
     return e;
   }
 
+  function isSet(v) { return v !== null && v !== undefined; }
+
+  function toggle(id, visible) { $(id).classList.toggle('hidden', !visible); }
+
+  // "a • b • c", skipping empty parts.
+  function metaLine(cls, parts) {
+    var line = el('div', cls);
+    parts.filter(Boolean).forEach(function (part, i) {
+      if (i) line.appendChild(el('span', 'dot', '•'));
+      line.appendChild(el('span', '', part));
+    });
+    return line;
+  }
+
+  function ownerText(item) { return 'เพิ่มโดย ' + (item.owner_name || 'ไม่ทราบชื่อ'); }
+
+  function modeText(item) {
+    return item.mode && item.mode !== 'karaoke' ? (MODE_LABELS[item.mode] || item.mode) : '';
+  }
+
+  function removeButton(item, label) {
+    var btn = el('button', 'icon-btn', '✕');
+    btn.type = 'button';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.addEventListener('click', function () { removeSong(item, btn); });
+    return btn;
+  }
+
   function fmtTime(sec) {
-    if (sec === null || sec === undefined || !isFinite(sec)) return '';
+    if (!isSet(sec) || !isFinite(sec)) return '';
     var total = Math.max(0, Math.round(Number(sec)));
     var m = Math.floor(total / 60);
     var s = total % 60;
@@ -452,14 +484,14 @@
   function openNameModal() {
     $('nameInput').value = store.name || '';
     $('nameError').textContent = '';
-    $('nameModal').classList.remove('hidden');
-    $('nameCancel').classList.toggle('hidden', !store.name);
-    $('nameTitle').textContent = store.name ? '✎ เปลี่ยนชื่อเล่น' : '🎤 คุณชื่ออะไร?';
+    toggle('nameModal', true);
+    toggle('nameCancel', !!store.name);
+    $('nameTitle').textContent = store.name ? 'เปลี่ยนชื่อเล่น' : 'คุณชื่ออะไร?';
     setTimeout(function () { $('nameInput').focus(); }, 60);
   }
 
   function closeNameModal() {
-    $('nameModal').classList.add('hidden');
+    toggle('nameModal', false);
   }
 
   function saveName() {
@@ -486,32 +518,39 @@
     return Math.max(0, d.me.limit - d.me.pending_count);
   }
 
+  // The page polls every 2 seconds, but most answers are identical: only
+  // rebuild the sections whose data changed.
+  var rendered = {};
+  function renderIfChanged(section, data, render) {
+    var key = JSON.stringify(data);
+    if (rendered[section] === key) return;
+    rendered[section] = key;
+    render(data);
+  }
+
   function renderState() {
     var d = state.data;
     if (!d) return;
-    renderQuota(d);
-    renderNowPlaying(d.now_playing);
-    renderQueue(d.queue || []);
-    renderFailed(d.my_failed || []);
-    renderServer(d.server || {});
-    updateSubmitLabel();
-    updateResultButtons();
+    renderIfChanged('quota', d.me, renderQuota);
+    renderIfChanged('now', d.now_playing || null, renderNowPlaying);
+    renderIfChanged('queue', d.queue || [], renderQueue);
+    renderIfChanged('failed', d.my_failed || [], renderFailed);
+    renderIfChanged('server', d.server || {}, renderServer);
   }
 
-  function renderQuota(d) {
-    var left = Math.max(0, d.me.limit - d.me.pending_count);
-    $('quotaText').textContent = left + ' / ' + d.me.limit;
-    $('hintLine').classList.toggle('full', left === 0);
+  function renderQuota(me) {
+    var left = pendingLeft();
+    var line = $('hintLine');
     if (left === 0) {
-      $('hintLine').innerHTML = 'คุณเพิ่มเพลงครบ <b>' + d.me.limit + '</b> เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ';
+      line.replaceChildren('คุณเพิ่มเพลงครบ ', el('b', '', me.limit), ' เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ');
     } else {
-      $('hintLine').innerHTML = 'เพิ่มได้อีก <b id="quotaText">' + left + ' / ' + d.me.limit + '</b> เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน';
+      line.replaceChildren('เพิ่มได้อีก ', el('b', '', left + ' / ' + me.limit), ' เพลง · คิวจะสลับรอบละ 1 เพลงต่อคน');
     }
+    updateResultButtons();
   }
 
   function renderNowPlaying(np) {
     var box = $('nowPlaying');
-    box.replaceChildren();
     if (!np) {
       box.className = 'now-empty';
       box.textContent = 'ยังไม่มีเพลงที่กำลังเล่น';
@@ -520,95 +559,59 @@
     box.className = 'now-content';
     var top = el('div', 'now-top');
     top.appendChild(el('div', 'now-title', np.title));
-    var sub = el('div', 'now-sub');
-    sub.appendChild(el('span', '', np.artist || 'YouTube'));
-    sub.appendChild(el('span', 'dot', '•'));
-    sub.appendChild(el('span', '', 'เพิ่มโดย ' + (np.owner_name || 'ไม่ทราบชื่อ')));
+    var sub = metaLine('now-sub', [np.artist || 'YouTube', ownerText(np)]);
     if (np.is_mine) sub.appendChild(el('span', 'badge mine', 'ของฉัน'));
-    if (np.mode && np.mode !== 'karaoke') {
-      sub.appendChild(el('span', 'badge', MODE_LABELS[np.mode] || np.mode));
-    }
+    if (modeText(np)) sub.appendChild(el('span', 'badge', modeText(np)));
     top.appendChild(sub);
-    var badge = el('span', 'badge ' + (np.paused ? 'warn' : 'live'), np.paused ? 'หยุดชั่วคราว' : 'กำลังเล่น');
     if (np.duration_secs) top.appendChild(el('div', 'now-duration', 'ความยาว ' + fmtTime(np.duration_secs)));
-    box.appendChild(top);
-    box.appendChild(badge);
+    var badge = el('span', 'badge ' + (np.paused ? 'warn' : 'live'), np.paused ? 'หยุดชั่วคราว' : 'กำลังเล่น');
+    box.replaceChildren(top, badge);
   }
 
   function renderQueue(queue) {
     $('queueCount').textContent = String(queue.length);
-    var box = $('queueList');
-    box.replaceChildren();
     if (!queue.length) {
-      box.appendChild(el('div', 'empty-note', 'ยังไม่มีเพลงในคิว — เพิ่มเพลงแรกได้เลย!'));
+      $('queueList').replaceChildren(el('div', 'empty-note', 'ยังไม่มีเพลงในคิว — เพิ่มเพลงแรกได้เลย!'));
       return;
     }
-    queue.forEach(function (item, idx) {
-      var row = el('div', 'queue-item' + (item.is_mine ? ' mine' : ''));
-      row.appendChild(el('div', 'queue-num', String(idx + 1)));
+    $('queueList').replaceChildren.apply($('queueList'), queue.map(queueRow));
+  }
 
-      var main = el('div', 'queue-main');
-      main.appendChild(el('div', 'queue-title', item.title));
-      var meta = el('div', 'queue-meta');
-      meta.appendChild(el('span', '', item.artist || 'YouTube'));
-      meta.appendChild(el('span', 'dot', '•'));
-      meta.appendChild(el('span', '', 'เพิ่มโดย ' + (item.owner_name || 'ไม่ทราบชื่อ')));
-      if (item.mode && item.mode !== 'karaoke') {
-        meta.appendChild(el('span', 'dot', '•'));
-        meta.appendChild(el('span', '', MODE_LABELS[item.mode] || item.mode));
-      }
-      if (item.duration_secs) {
-        meta.appendChild(el('span', 'dot', '•'));
-        meta.appendChild(el('span', '', fmtTime(item.duration_secs)));
-      }
-      main.appendChild(meta);
-      row.appendChild(main);
+  function queueRow(item, idx) {
+    var row = el('div', 'queue-item' + (item.is_mine ? ' mine' : ''));
+    row.appendChild(el('div', 'queue-num', idx + 1));
 
-      var right = el('div', 'queue-right');
-      var st = STATUS[item.status] || [item.status || 'รอคิว', 'status-queued'];
-      var stLabel = st[0];
-      var working = item.status === 'downloading' || item.status === 'separating' || item.status === 'fetching';
-      if (item.status === 'downloading' && item.progress_pct !== null && item.progress_pct !== undefined) {
-        stLabel += ' ' + item.progress_pct + '%';
-      }
-      if (working && item.elapsed_secs !== null && item.elapsed_secs !== undefined) {
-        stLabel += ' · ' + fmtTime(item.elapsed_secs);
-      }
-      right.appendChild(el('span', 'status ' + st[1], stLabel));
-      if (working) {
-        right.appendChild(el('span', 'spinner'));
-      }
-      if (item.is_mine) {
-        var rm = el('button', 'icon-btn', '✕');
-        rm.type = 'button';
-        rm.title = 'ลบเพลงนี้';
-        rm.setAttribute('aria-label', 'ลบเพลงนี้');
-        rm.addEventListener('click', function () { removeSong(item, rm); });
-        right.appendChild(rm);
-      }
-      row.appendChild(right);
-      box.appendChild(row);
-    });
+    var main = el('div', 'queue-main');
+    main.appendChild(el('div', 'queue-title', item.title));
+    main.appendChild(metaLine('queue-meta', [
+      item.artist || 'YouTube', ownerText(item), modeText(item), item.duration_secs && fmtTime(item.duration_secs)
+    ]));
+    row.appendChild(main);
+
+    var st = STATUS[item.status] || [item.status || 'รอคิว', 'status-queued'];
+    var working = st[1] === 'status-working';
+    var label = st[0];
+    if (item.status === 'downloading' && isSet(item.progress_pct)) label += ' ' + item.progress_pct + '%';
+    if (working && isSet(item.elapsed_secs)) label += ' · ' + fmtTime(item.elapsed_secs);
+    var right = el('div', 'queue-right');
+    right.appendChild(el('span', 'status ' + st[1], label));
+    if (working) right.appendChild(el('span', 'spinner'));
+    if (item.is_mine) right.appendChild(removeButton(item, 'ลบเพลงนี้'));
+    row.appendChild(right);
+    return row;
   }
 
   function renderFailed(list) {
-    var box = $('failedBox');
-    box.replaceChildren();
-    box.classList.toggle('hidden', list.length === 0);
-    list.forEach(function (f) {
+    toggle('failedBox', list.length > 0);
+    $('failedBox').replaceChildren.apply($('failedBox'), list.map(function (song) {
       var wrap = el('div', 'failed-item');
       var top = el('div', 'failed-top');
-      top.appendChild(el('div', 'failed-title', '⚠ ' + f.title));
-      var btn = el('button', 'icon-btn', '✕');
-      btn.type = 'button';
-      btn.title = 'ลบรายการที่ล้มเหลว';
-      btn.setAttribute('aria-label', 'ลบรายการที่ล้มเหลว');
-      btn.addEventListener('click', function () { removeSong(f, btn); });
-      top.appendChild(btn);
+      top.appendChild(el('div', 'failed-title', '⚠ ' + song.title));
+      top.appendChild(removeButton(song, 'ลบรายการที่ล้มเหลว'));
       wrap.appendChild(top);
-      wrap.appendChild(el('div', 'failed-err', f.error || 'เพิ่มเพลงไม่สำเร็จ'));
-      box.appendChild(wrap);
-    });
+      wrap.appendChild(el('div', 'failed-err', song.error || 'เพิ่มเพลงไม่สำเร็จ'));
+      return wrap;
+    }));
   }
 
   function renderServer(server) {
@@ -635,32 +638,24 @@
     }
     var installing = install.status === 'installing';
     var failed = install.status === 'failed';
-    var showBanner = msgs.length > 0 || installing || failed;
-    var banner = $('depBanner');
-    banner.classList.toggle('hidden', !showBanner);
-    var warn = $('depWarn');
-    warn.textContent = msgs.length ? ('⚠ ' + msgs.join(' · ')) : '';
-    warn.classList.toggle('hidden', msgs.length === 0);
+    toggle('depBanner', msgs.length > 0 || installing || failed);
+    toggle('depWarn', msgs.length > 0);
+    $('depWarn').textContent = '⚠ ' + msgs.join(' · ');
+    toggle('installPanel', installing || failed);
 
-    var panel = $('installPanel');
-    panel.classList.toggle('hidden', !(installing || failed));
-    if (!(installing || failed)) return;
-
+    var progress = Math.max(0, Math.min(100, Number(install.progress) || 0)) + '%';
+    var error = install.error || '';
     $('installMsg').textContent = install.message || (installing ? 'กำลังติดตั้งอัตโนมัติ...' : 'ติดตั้งอัตโนมัติไม่สำเร็จ');
-    $('installSpinner').classList.toggle('hidden', !installing);
-    $('installPct').textContent = installing ? (Number(install.progress) || 0) + '%' : '';
-    $('installBarWrap').classList.toggle('hidden', !installing);
-    $('installBar').style.width = installing ? Math.max(0, Math.min(100, Number(install.progress) || 0)) + '%' : '0%';
-    var detail = install.detail || '';
-    $('installDetail').textContent = detail;
-    $('installDetail').classList.toggle('hidden', !installing || !detail);
-    var errText = failed ? (install.error || install.message || '') : '';
-    $('installError').textContent = errText;
-    $('installError').classList.toggle('hidden', !failed || !errText);
-    $('installCancel').classList.toggle('hidden', !installing);
-    $('installCancel').disabled = false;
-    $('installRetry').classList.toggle('hidden', !failed);
-    $('installRetry').disabled = false;
+    $('installPct').textContent = installing ? progress : '';
+    $('installBar').style.width = installing ? progress : '0%';
+    $('installDetail').textContent = install.detail || '';
+    $('installError').textContent = error;
+    toggle('installSpinner', installing);
+    toggle('installBarWrap', installing);
+    toggle('installDetail', installing && !!install.detail);
+    toggle('installError', failed && !!error);
+    toggle('installCancel', installing);
+    toggle('installRetry', failed);
   }
 
   function updateSubmitLabel() {
@@ -713,13 +708,7 @@
       var item = el('div', 'result-item');
       var main = el('div', 'result-main');
       main.appendChild(el('div', 'result-title', r.title));
-      var meta = el('div', 'result-meta');
-      meta.appendChild(el('span', '', r.artist || 'YouTube'));
-      if (r.duration_secs) {
-        meta.appendChild(el('span', 'dot', '•'));
-        meta.appendChild(el('span', '', fmtTime(r.duration_secs)));
-      }
-      main.appendChild(meta);
+      main.appendChild(metaLine('result-meta', [r.artist || 'YouTube', r.duration_secs && fmtTime(r.duration_secs)]));
       item.appendChild(main);
 
       var btn = el('button', 'btn add-btn', '+ เข้าคิว');
@@ -733,8 +722,7 @@
   }
 
   function updateModeHint() {
-    var hint = $('modeHint');
-    if (hint) hint.textContent = MODE_HINTS[state.mode] || '';
+    $('modeHint').textContent = MODE_HINTS[state.mode] || '';
   }
 
   function doSearch(q) {
@@ -761,69 +749,57 @@
   }
 
   function addFromResult(r) {
-    if (state.adding) return;
-    if (!requireName()) return;
-    state.adding = true;
-    updateResultButtons();
-    updateSubmitLabel();
-    post('/queue', {
-      client_id: store.cid,
-      name: store.name,
+    if (state.adding || !requireName()) return;
+    submitSong({
       video_id: r.video_id,
       title: r.title,
       artist: r.artist,
       duration_secs: r.duration_secs,
-      mode: state.mode,
       query: state.lastQuery || r.title
     }).then(function () {
       state.addedIds[r.video_id] = true;
-      var addedMsg = state.mode === 'karaoke'
-        ? 'เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง'
-        : (state.mode === 'video'
-          ? 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: จะค้นหาแบบเติม karaoke แล้วสตรีมวิดีโอ'
-          : 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: กำลังเตรียมเสียงดนตรี');
-      toast(addedMsg);
-      return refreshState();
-    }).catch(function (e) {
-      if (e.message && e.message.indexOf('อยู่ในคิวแล้ว') !== -1) state.addedIds[r.video_id] = true;
-      toast(e.message, 'error');
-    }).finally(function () {
-      state.adding = false;
-      updateResultButtons();
-      updateSubmitLabel();
-    });
+    }, function (e) {
+      if (e.message.indexOf('อยู่ในคิวแล้ว') !== -1) state.addedIds[r.video_id] = true;
+    }).then(updateResultButtons);
   }
 
   function addByUrl(url) {
-    if (state.adding) return;
-    if (!requireName()) return;
-    state.adding = true;
-    updateSubmitLabel();
     setSearchStatus('กำลังตรวจสอบลิงก์ YouTube...', '');
-    post('/queue', {
-      client_id: store.cid,
-      name: store.name,
-      url: url,
-      mode: state.mode
-    }).then(function () {
-      toast(state.mode === 'karaoke'
-        ? 'เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง'
-        : 'เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ');
+    submitSong({ url: url }).then(function () {
+      var message = 'เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...';
       $('queryInput').value = '';
+      updateSubmitLabel();
       state.results = [];
       renderResults();
-      setSearchStatus('เพิ่มเข้าคิวแล้ว! ระบบกำลังดาวน์โหลดและแยกเสียงร้อง...', 'ok');
+      setSearchStatus(message, 'ok');
       setTimeout(function () {
-        if ($('searchStatus').textContent.indexOf('เพิ่มเข้าคิวแล้ว') === 0) setSearchStatus('', '');
+        if ($('searchStatus').textContent === message) setSearchStatus('', '');
       }, 4500);
-      return refreshState();
-    }).catch(function (e) {
+    }, function (e) {
       setSearchStatus(e.message, 'error');
-      toast(e.message, 'error');
-    }).finally(function () {
-      state.adding = false;
-      updateSubmitLabel();
     });
+  }
+
+  // Add a song to the queue in the selected mode; rejects with the reason.
+  function submitSong(song) {
+    var mode = state.mode;
+    setAdding(true);
+    return post('/queue', Object.assign({ client_id: store.cid, name: store.name, mode: mode }, song))
+      .then(function () {
+        toast(ADDED_MESSAGES[mode]);
+        return refreshState();
+      })
+      .catch(function (e) {
+        toast(e.message, 'error');
+        throw e;
+      })
+      .finally(function () { setAdding(false); });
+  }
+
+  function setAdding(adding) {
+    state.adding = adding;
+    updateResultButtons();
+    updateSubmitLabel();
   }
 
   function removeSong(item, btn) {
@@ -838,18 +814,31 @@
     });
   }
 
+  var REFRESH_TIMEOUT_MS = 10000;
+  var refresh = { sent: 0, applied: 0, pending: 0 };
+
   function refreshState() {
-    return api('/state?client_id=' + encodeURIComponent(store.cid)).then(function (data) {
+    var seq = ++refresh.sent;
+    var abort = new AbortController();
+    var timer = setTimeout(function () { abort.abort(); }, REFRESH_TIMEOUT_MS);
+    refresh.pending++;
+    return api('/state?client_id=' + encodeURIComponent(store.cid), { signal: abort.signal }).then(function (data) {
+      // Answers can arrive out of order; never go back to an older one.
+      if (seq < refresh.applied) return;
+      refresh.applied = seq;
       state.data = data;
-      if (state.offline) {
-        state.offline = false;
-        $('offlineBanner').classList.add('hidden');
-      }
+      toggle('offlineBanner', false);
       renderState();
     }).catch(function () {
-      state.offline = true;
-      $('offlineBanner').classList.remove('hidden');
+      if (seq > refresh.applied) toggle('offlineBanner', true);
+    }).finally(function () {
+      clearTimeout(timer);
+      refresh.pending--;
     });
+  }
+
+  function poll() {
+    if (document.visibilityState === 'visible' && !refresh.pending) refreshState();
   }
 
   // ---------------- Events ----------------
@@ -861,6 +850,7 @@
       return;
     }
     if (!requireName()) return;
+    if (state.adding || state.searching) return;
     if (looksLikeUrl(q)) addByUrl(q);
     else doSearch(q);
   });
@@ -886,36 +876,22 @@
     }
   });
 
-  $('installRetry').addEventListener('click', function () {
-    var btn = $('installRetry');
-    if (btn.disabled) return;
-    btn.disabled = true;
-    post('/install/retry', {}).then(function () {
-      toast('เริ่มติดตั้งอีกครั้ง');
-      return refreshState();
-    }).catch(function (e) {
-      btn.disabled = false;
-      toast(e.message, 'error');
+  function installAction(id, path, message) {
+    $(id).addEventListener('click', function () {
+      $(id).disabled = true;
+      post(path, {}).then(function () {
+        toast(message);
+        return refreshState();
+      }).catch(function (e) {
+        toast(e.message, 'error');
+      }).finally(function () { $(id).disabled = false; });
     });
-  });
+  }
+  installAction('installRetry', '/install/retry', 'เริ่มติดตั้งอีกครั้ง');
+  installAction('installCancel', '/install/cancel', 'กำลังยกเลิกการติดตั้ง...');
 
-  $('installCancel').addEventListener('click', function () {
-    var btn = $('installCancel');
-    if (btn.disabled) return;
-    btn.disabled = true;
-    post('/install/cancel', {}).then(function () {
-      toast('กำลังยกเลิกการติดตั้ง...');
-      return refreshState();
-    }).catch(function (e) {
-      btn.disabled = false;
-      toast(e.message, 'error');
-    });
-  });
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') refreshState();
-  });
-  window.addEventListener('online', function () { refreshState(); });
+  document.addEventListener('visibilitychange', poll);
+  window.addEventListener('online', poll);
 
   // ---------------- Boot ----------------
   updateUserChip();
@@ -923,9 +899,7 @@
   updateModeHint();
   updateSubmitLabel();
   refreshState();
-  setInterval(function () {
-    if (document.visibilityState === 'visible') refreshState();
-  }, 2000);
+  setInterval(poll, 2000);
 })();
 </script>
 </body>

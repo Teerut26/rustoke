@@ -1,0 +1,145 @@
+//! Side panel: QR code for the mobile remote.
+
+use eframe::egui::{
+    self, Color32, ColorImage, CornerRadius, Sense, TextureHandle, TextureOptions, Ui, Vec2,
+};
+use egui_phosphor::regular as icons;
+
+use super::View;
+use super::theme::*;
+use super::widgets::*;
+use crate::util::truncate_chars;
+
+const QR_SIZE: f32 = 184.0;
+/// White border required by scanners, in modules.
+const QUIET_ZONE: usize = 2;
+/// Texture pixels per module, enough to stay sharp on high-DPI screens.
+const MODULE_PIXELS: usize = 12;
+
+/// The QR code as a texture, rebuilt only when the link changes.
+#[derive(Default)]
+pub struct QrPanel {
+    cached: Option<(String, Option<TextureHandle>)>,
+}
+
+/// What the remote link currently points at.
+enum Link<'a> {
+    Tunnel(&'a str),
+    Lan(&'a str),
+    Connecting,
+}
+
+impl QrPanel {
+    pub fn show(&mut self, ui: &mut Ui, view: &View) {
+        let server = &view.server;
+        let tunnel_unavailable = server.tunnel_error.is_some()
+            || server.tunnel_status.contains("ปิด")
+            || server.tunnel_status.contains("LAN");
+        let link = match &server.tunnel_url {
+            Some(url) => Link::Tunnel(url),
+            None if tunnel_unavailable => Link::Lan(&server.local_url),
+            None => Link::Connecting,
+        };
+
+        ui.label(heading("เพิ่มเพลงจากมือถือ", 13.5));
+        ui.add_space(10.0);
+        ui.vertical_centered(|ui| match link {
+            Link::Tunnel(url) => {
+                self.qr_image(ui, url);
+                ui.label(text("Cloudflare Quick Tunnel", 12.0, ACCENT));
+                scan_hint(ui, url);
+            }
+            Link::Lan(url) => {
+                self.qr_image(ui, url);
+                ui.label(text("Wi-Fi / LAN (สำรอง)", 12.0, MUTED));
+                if let Some(err) = &server.tunnel_error {
+                    wrapped(ui, text(truncate_chars(err, 110), 10.5, DIM));
+                }
+                scan_hint(ui, url);
+            }
+            Link::Connecting => {
+                ui.add_space(24.0);
+                ui.add(egui::Spinner::new().size(26.0));
+                ui.add_space(8.0);
+                ui.label(text(&server.tunnel_status, 12.0, MUTED));
+                ui.label(text("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์", 11.0, DIM));
+                ui.add_space(24.0);
+            }
+        });
+
+        divider(ui, 12.0);
+        let (status, color) = match link {
+            Link::Tunnel(_) => ("Cloudflare Tunnel ออนไลน์", ACCENT),
+            Link::Lan(_) => ("LAN / localhost", MUTED),
+            Link::Connecting => (server.tunnel_status.as_str(), MUTED),
+        };
+        ui.horizontal(|ui| {
+            ui.label(text(icons::CIRCLE, 8.0, color));
+            ui.label(text(status, 11.5, MUTED));
+        });
+        ui.add_space(4.0);
+        let limit = format!("เพิ่มได้คนละ {} เพลง", server.queue_limit);
+        ui.label(text(limit, 11.5, DIM));
+    }
+
+    fn qr_image(&mut self, ui: &mut Ui, data: &str) {
+        if self.cached.as_ref().is_none_or(|(url, _)| url != data) {
+            let texture = qr_pixels(data)
+                .map(|image| ui.ctx().load_texture("qr", image, TextureOptions::LINEAR));
+            self.cached = Some((data.to_string(), texture));
+        }
+        let Some((_, Some(texture))) = &self.cached else {
+            ui.label(text("สร้าง QR Code ไม่สำเร็จ", 12.0, RED));
+            return;
+        };
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(QR_SIZE), Sense::hover());
+        egui::Image::new(texture)
+            .corner_radius(CornerRadius::same(10))
+            .paint_at(ui, rect);
+        ui.add_space(10.0);
+    }
+}
+
+fn scan_hint(ui: &mut Ui, url: &str) {
+    ui.add_space(4.0);
+    ui.label(text("สแกนเพื่อเพิ่มเพลงเข้าคิว", 11.5, MUTED));
+    ui.add_space(2.0);
+    wrapped(ui, text(url, 10.5, DIM));
+}
+
+fn qr_pixels(data: &str) -> Option<ColorImage> {
+    let code = qrcode::QrCode::new(data.as_bytes()).ok()?;
+    let modules = code.width();
+    let colors = code.to_colors();
+    let side = (modules + QUIET_ZONE * 2) * MODULE_PIXELS;
+    let mut image = ColorImage::filled([side, side], Color32::WHITE);
+    for (i, pixel) in image.pixels_mut().iter_mut().enumerate() {
+        let x = (i % side / MODULE_PIXELS).wrapping_sub(QUIET_ZONE);
+        let y = (i / side / MODULE_PIXELS).wrapping_sub(QUIET_ZONE);
+        if x < modules && y < modules && colors[y * modules + x] == qrcode::Color::Dark {
+            *pixel = BG;
+        }
+    }
+    Some(image)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn qr_image_has_quiet_zone_and_finder_pattern() {
+        let image = qr_pixels("http://192.168.1.2:8787").unwrap();
+        let module = |x: usize, y: usize| {
+            image.pixels()[y * MODULE_PIXELS * image.width() + x * MODULE_PIXELS]
+        };
+        assert_eq!(module(0, 0), Color32::WHITE);
+        assert_eq!(module(1, 1), Color32::WHITE);
+        // Finder pattern: dark ring, light ring, dark centre.
+        assert_eq!(module(2, 2), BG);
+        assert_eq!(module(3, 3), Color32::WHITE);
+        assert_eq!(module(4, 4), BG);
+        let last = image.width() / MODULE_PIXELS - 1;
+        assert_eq!(module(last, last), Color32::WHITE);
+    }
+}

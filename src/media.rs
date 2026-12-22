@@ -2,10 +2,13 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use serde::Serialize;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::{Config, SherpaModel};
+use crate::installer;
+use crate::util::{find_file, strip_ansi};
 
 #[derive(Debug, Clone)]
 pub enum CmdError {
@@ -34,60 +37,14 @@ impl CmdError {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+/// Which external programs are usable (also sent to the web remote).
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Deps {
     pub checked: bool,
     pub ffmpeg: bool,
     pub demucs: bool,
     pub sherpa: bool,
     pub cloudflared: bool,
-    pub ffmpeg_version: Option<String>,
-    pub demucs_version: Option<String>,
-    pub cloudflared_version: Option<String>,
-}
-
-/// Returns true for youtube.com / youtu.be / music.youtube.com style links.
-pub fn is_youtube_url(s: &str) -> bool {
-    let t = s.trim();
-    if !(t.starts_with("http://") || t.starts_with("https://")) {
-        return false;
-    }
-    let lower = t.to_ascii_lowercase();
-    let without_scheme = lower.split_once("://").map(|(_, r)| r).unwrap_or("");
-    let host = without_scheme
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("")
-        .trim();
-    let host = host.split('@').last().unwrap_or(host);
-    // strip optional port
-    let host = host.split(':').next().unwrap_or(host);
-    host == "youtu.be"
-        || host == "youtube.com"
-        || host.ends_with(".youtube.com")
-        || host.ends_with(".youtube-nocookie.com")
-        || host == "youtube-nocookie.com"
-}
-
-fn strip_ansi(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\u{1b}' {
-            if matches!(chars.peek(), Some('[')) {
-                chars.next();
-                while let Some(&nc) = chars.peek() {
-                    chars.next();
-                    if ('@'..='~').contains(&nc) {
-                        break;
-                    }
-                }
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
 }
 
 fn tail_text(bytes: &[u8], max_lines: usize, max_chars: usize) -> String {
@@ -166,30 +123,18 @@ pub(crate) async fn run_command(
     }
 }
 
-fn find_file_recursive(dir: &Path, target_name: &str) -> Option<PathBuf> {
-    let entries = std::fs::read_dir(dir).ok()?;
-    let mut subdirs = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            subdirs.push(path);
-        } else if path.file_name().and_then(|n| n.to_str()) == Some(target_name) {
-            return Some(path);
-        }
-    }
-    for sub in subdirs {
-        if let Some(found) = find_file_recursive(&sub, target_name) {
-            return Some(found);
-        }
-    }
-    None
+/// Move a file, copying when it cannot simply be renamed.
+fn move_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::rename(src, dst).or_else(|_| std::fs::copy(src, dst).map(|_| ()))
 }
+
+const SEPARATION_TIMEOUT: Duration = Duration::from_secs(3600);
 
 /// Run Demucs two-stem separation (vocals / no_vocals) and place
 /// `vocals.wav` and `instrumental.wav` at the root of `workdir`.
 pub async fn separate_vocals(
-    cfg: &Config,
     demucs_program: &str,
+    model: &str,
     input_wav: &Path,
     workdir: &Path,
     cancel: &CancellationToken,
@@ -200,35 +145,32 @@ pub async fn separate_vocals(
         "--two-stems".into(),
         "vocals".into(),
         "-n".into(),
-        cfg.demucs_model.clone(),
+        model.to_string(),
         "-o".into(),
         sep_root.to_string_lossy().to_string(),
         input_wav.to_string_lossy().to_string(),
     ];
-    match run_command(demucs_program, &args, Duration::from_secs(3600), cancel).await {
+    match run_command(demucs_program, &args, SEPARATION_TIMEOUT, cancel).await {
         Ok(_) => {}
-        Err(CmdError::Cancelled) => return Err(CmdError::Cancelled),
         Err(CmdError::Failed(detail)) if detail.to_lowercase().contains("diffq") => {
             return Err(CmdError::Message(format!(
                 "โมเดล Demucs “{}” ต้องใช้แพ็กเกจ diffq แต่ยังไม่ได้ติดตั้ง — ลองเลือกโมเดล htdemucs หรือติดตั้ง diffq ใน venv ของ Demucs",
-                cfg.demucs_model
+                model
             )));
         }
         Err(other) => return Err(other),
     }
 
-    let vocals_src = find_file_recursive(&sep_root, "vocals.wav")
+    let vocals_src = find_file(&sep_root, "vocals.wav")
         .ok_or_else(|| CmdError::Failed("ไม่พบไฟล์ vocals.wav จาก Demucs".to_string()))?;
-    let instrumental_src = find_file_recursive(&sep_root, "no_vocals.wav")
+    let instrumental_src = find_file(&sep_root, "no_vocals.wav")
         .ok_or_else(|| CmdError::Failed("ไม่พบไฟล์ no_vocals.wav จาก Demucs".to_string()))?;
 
     let vocals_dst = workdir.join("vocals.wav");
     let instrumental_dst = workdir.join("instrumental.wav");
-    std::fs::rename(&vocals_src, &vocals_dst)
-        .or_else(|_| std::fs::copy(&vocals_src, &vocals_dst).map(|_| ()))
+    move_file(&vocals_src, &vocals_dst)
         .map_err(|e| CmdError::Failed(format!("ย้ายไฟล์เสียงร้องไม่สำเร็จ: {e}")))?;
-    std::fs::rename(&instrumental_src, &instrumental_dst)
-        .or_else(|_| std::fs::copy(&instrumental_src, &instrumental_dst).map(|_| ()))
+    move_file(&instrumental_src, &instrumental_dst)
         .map_err(|e| CmdError::Failed(format!("ย้ายไฟล์เสียงดนตรีไม่สำเร็จ: {e}")))?;
 
     // Clean up intermediates: separated tree and original input.
@@ -256,17 +198,17 @@ pub async fn separate_vocals_sherpa(
         SherpaModel::Spleeter2Stems => {
             args.push(format!(
                 "--spleeter-vocals={}",
-                crate::installer::spleeter_vocals_path().to_string_lossy()
+                installer::spleeter_vocals_path().to_string_lossy()
             ));
             args.push(format!(
                 "--spleeter-accompaniment={}",
-                crate::installer::spleeter_accompaniment_path().to_string_lossy()
+                installer::spleeter_accompaniment_path().to_string_lossy()
             ));
         }
         SherpaModel::UvrMdxnet9482 => {
             args.push(format!(
                 "--uvr-model={}",
-                crate::installer::uvr_model_path().to_string_lossy()
+                installer::uvr_model_path().to_string_lossy()
             ));
         }
     }
@@ -281,13 +223,7 @@ pub async fn separate_vocals_sherpa(
         instrumental_dst.to_string_lossy()
     ));
 
-    run_command(
-        sherpa_program,
-        &args,
-        Duration::from_secs(3600),
-        cancel,
-    )
-    .await?;
+    run_command(sherpa_program, &args, SEPARATION_TIMEOUT, cancel).await?;
 
     if !vocals_dst.is_file() {
         return Err(CmdError::Failed(
@@ -319,79 +255,22 @@ pub async fn check_dependencies(
     cloudflared_program: &str,
 ) -> Deps {
     let never = CancellationToken::new();
-    let ff_args = ["-version".to_string()];
-    let dem_args = ["--help".to_string()];
-    let cf_args = ["--version".to_string()];
-    let ff = run_command(&cfg.ffmpeg, &ff_args, Duration::from_secs(8), &never);
-    let dem = run_command(demucs_program, &dem_args, Duration::from_secs(45), &never);
-    let cf = run_command(cloudflared_program, &cf_args, Duration::from_secs(8), &never);
-    let (ff, dem, cf) = tokio::join!(ff, dem, cf);
-
-    let mut deps = Deps {
-        checked: true,
-        sherpa: crate::installer::sherpa_available(),
-        ..Deps::default()
+    let responds = async |program: &str, arg: &str, timeout_secs: u64| {
+        let timeout = Duration::from_secs(timeout_secs);
+        run_command(program, &[arg.to_string()], timeout, &never)
+            .await
+            .is_ok()
     };
-    if let Ok(out) = ff {
-        deps.ffmpeg = true;
-        let combined = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        deps.ffmpeg_version = combined
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .map(|s| s.trim().to_string());
-    }
-    if let Ok(out) = dem {
-        deps.demucs = true;
-        let combined = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        // demucs --help doesn't print a version number reliably; show first usage line.
-        let first = combined
-            .lines()
-            .find(|l| l.starts_with("usage:"))
-            .map(|s| s.chars().take(60).collect::<String>());
-        deps.demucs_version = first;
-    }
-    if let Ok(out) = cf {
-        deps.cloudflared = true;
-        let combined = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        deps.cloudflared_version = combined
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .map(|s| s.trim().to_string());
-    }
-    deps
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn youtube_url_detection() {
-        assert!(is_youtube_url("https://www.youtube.com/watch?v=abc"));
-        assert!(is_youtube_url("https://youtu.be/abc"));
-        assert!(is_youtube_url("https://music.youtube.com/watch?v=abc"));
-        assert!(is_youtube_url("http://m.youtube.com/watch?v=abc"));
-        assert!(!is_youtube_url("https://vimeo.com/123"));
-        assert!(!is_youtube_url("youtube.com/watch?v=abc"));
-        assert!(!is_youtube_url("hello yellow"));
-        assert!(!is_youtube_url("https://notyoutube.com/watch?v=abc"));
-    }
-
-    #[test]
-    fn ansi_is_stripped() {
-        let s = "\u{1b}[31merror\u{1b}[0m happened";
-        assert_eq!(strip_ansi(s), "error happened");
+    let (ffmpeg, demucs, cloudflared) = tokio::join!(
+        responds(&cfg.ffmpeg, "-version", 8),
+        responds(demucs_program, "--help", 45),
+        responds(cloudflared_program, "--version", 8),
+    );
+    Deps {
+        checked: true,
+        ffmpeg,
+        demucs,
+        sherpa: installer::sherpa_available(),
+        cloudflared,
     }
 }

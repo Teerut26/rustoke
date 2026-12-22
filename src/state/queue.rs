@@ -1,0 +1,343 @@
+//! The song queue: adding/removing songs and fair round-robin ordering.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use tokio_util::sync::CancellationToken;
+
+use super::pipeline::prepare_song;
+use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
+use crate::model::{PlayMode, SearchResult, Song, SongStatus};
+use crate::youtube;
+
+const MAX_CLIENT_ID_LEN: usize = 128;
+const MAX_NAME_CHARS: usize = 20;
+const MAX_TITLE_CHARS: usize = 180;
+const MAX_ARTIST_CHARS: usize = 100;
+
+#[derive(Default)]
+pub struct Inner {
+    pub pending: Vec<Song>,
+    pub current: Option<Song>,
+    /// owner_id -> sequence number of the last time that owner got a song started.
+    pub last_played: HashMap<String, u64>,
+    pub play_seq: u64,
+    pub add_seq: u64,
+    /// Cancellation tokens of songs being prepared, by song id.
+    pub jobs: HashMap<String, CancellationToken>,
+}
+
+impl Inner {
+    /// Number of songs an owner has waiting (failed ones do not count).
+    pub fn owner_pending(&self, owner_id: &str) -> usize {
+        self.pending
+            .iter()
+            .filter(|s| s.owner_id == owner_id && !s.status.is_failed())
+            .count()
+    }
+
+    fn contains_video(&self, video_id: &str) -> bool {
+        self.pending
+            .iter()
+            .filter(|s| !s.status.is_failed())
+            .chain(&self.current)
+            .any(|s| s.video_id == video_id)
+    }
+
+    /// Record that an owner's song started, moving them to the back of the round.
+    pub fn mark_played(&mut self, owner_id: &str) {
+        self.play_seq += 1;
+        self.last_played.insert(owner_id.to_string(), self.play_seq);
+    }
+
+    fn last_played_seq(&self, owner_id: &str) -> u64 {
+        self.last_played.get(owner_id).copied().unwrap_or(0)
+    }
+}
+
+/// Trimmed text limited to `max` characters, or `fallback` when blank.
+fn clip_or(raw: &str, max: usize, fallback: &str) -> String {
+    match raw.trim() {
+        "" => fallback.to_string(),
+        text => text.chars().take(max).collect(),
+    }
+}
+
+fn clean_name(raw: &str) -> String {
+    let name: String = raw
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_NAME_CHARS)
+        .collect();
+    name.trim().to_string()
+}
+
+impl Shared {
+    /// Validate user + metadata, enforce per-user limit & duplicates, and
+    /// schedule preparation. Returns the new song's id.
+    pub fn enqueue(
+        self: &Arc<Self>,
+        client_id: &str,
+        raw_name: &str,
+        meta: SearchResult,
+        mode: PlayMode,
+    ) -> Result<String, String> {
+        self.enqueue_with_limit(
+            client_id,
+            raw_name,
+            meta,
+            mode,
+            Some(self.config.queue_limit),
+        )
+    }
+
+    /// Add a song directly from the desktop app. The host machine is not bound by
+    /// the per-person queue limit (other fairness rules still apply).
+    pub fn enqueue_desktop(
+        self: &Arc<Self>,
+        meta: SearchResult,
+        mode: PlayMode,
+    ) -> Result<String, String> {
+        self.enqueue_with_limit(DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, meta, mode, None)
+    }
+
+    fn enqueue_with_limit(
+        self: &Arc<Self>,
+        client_id: &str,
+        raw_name: &str,
+        meta: SearchResult,
+        mode: PlayMode,
+        limit: Option<usize>,
+    ) -> Result<String, String> {
+        let client_id = client_id.trim();
+        if client_id.is_empty() || client_id.len() > MAX_CLIENT_ID_LEN {
+            return Err("ไม่พบรหัสอุปกรณ์ผู้ใช้ กรุณารีเฟรชหน้าเว็บ".to_string());
+        }
+        let owner_name = clean_name(raw_name);
+        if owner_name.is_empty() {
+            return Err("กรุณาตั้งชื่อเล่นก่อนเพิ่มเพลง".to_string());
+        }
+        let video_id = meta.video_id.trim().to_string();
+        if !youtube::is_valid_video_id(&video_id) {
+            return Err("รหัสวิดีโอ YouTube ไม่ถูกต้อง".to_string());
+        }
+        if let Some(error) = youtube::too_long_error(meta.duration_secs) {
+            return Err(error);
+        }
+
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut song = Song {
+            workdir: self.config.cache_root.join(&id),
+            id: id.clone(),
+            url: format!("https://www.youtube.com/watch?v={video_id}"),
+            video_id,
+            title: clip_or(&meta.title, MAX_TITLE_CHARS, "ไม่ทราบชื่อเพลง"),
+            artist: clip_or(&meta.artist, MAX_ARTIST_CHARS, "YouTube"),
+            duration_secs: meta.duration_secs.filter(|d| d.is_finite() && *d > 0.0),
+            owner_id: client_id.to_string(),
+            owner_name,
+            added_seq: 0,
+            mode,
+            status: SongStatus::Queued,
+            instrumental_path: None,
+            vocal_path: None,
+            lyrics: Arc::default(),
+            progress_pct: None,
+            prep_started: None,
+        };
+        let token = CancellationToken::new();
+        {
+            let mut inner = self.inner.lock().unwrap();
+            // Let the owner retry a failed song: drop their failed entry for the
+            // same video (its files were deleted when it failed).
+            inner.pending.retain(|s| {
+                !(s.status.is_failed()
+                    && s.owner_id == song.owner_id
+                    && s.video_id == song.video_id)
+            });
+            if let Some(limit) = limit
+                && inner.owner_pending(client_id) >= limit
+            {
+                return Err(format!("คุณเพิ่มเพลงครบ {limit} เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ"));
+            }
+            if inner.contains_video(&song.video_id) {
+                return Err("เพลงนี้อยู่ในคิวแล้ว รอฟังก่อนนะ".to_string());
+            }
+            inner.add_seq += 1;
+            song.added_seq = inner.add_seq;
+            inner.pending.push(song);
+            inner.jobs.insert(id.clone(), token.clone());
+        }
+        self.spawn_bg(prepare_song(self.clone(), id.clone(), token));
+        self.notify.notify_one();
+        Ok(id)
+    }
+
+    /// Remove a pending/failed song. Only the owner may remove it unless `admin`.
+    pub fn remove_song(
+        &self,
+        requester_id: &str,
+        song_id: &str,
+        admin: bool,
+    ) -> Result<(), String> {
+        let (removed, token) = {
+            let mut inner = self.inner.lock().unwrap();
+            let pos = inner
+                .pending
+                .iter()
+                .position(|s| s.id == song_id)
+                .ok_or_else(|| "ไม่พบเพลงนี้ในคิว (อาจกำลังเล่นหรือถูกลบไปแล้ว)".to_string())?;
+            if !admin && inner.pending[pos].owner_id != requester_id {
+                return Err("ลบได้เฉพาะเพลงของคุณเอง".to_string());
+            }
+            let song = inner.pending.remove(pos);
+            let token = inner.jobs.remove(&song.id);
+            (song, token)
+        };
+        if let Some(t) = token {
+            t.cancel();
+        }
+        let _ = std::fs::remove_dir_all(&removed.workdir);
+        self.notify.notify_one();
+        Ok(())
+    }
+}
+
+/// Non-failed pending songs in fair round-robin order (owners take turns; FIFO within owner).
+pub fn rr_order(inner: &Inner) -> Vec<&Song> {
+    let mut remaining: Vec<&Song> = inner
+        .pending
+        .iter()
+        .filter(|s| !s.status.is_failed())
+        .collect();
+    let mut last: HashMap<&str, u64> = inner
+        .last_played
+        .iter()
+        .map(|(owner, seq)| (owner.as_str(), *seq))
+        .collect();
+    let mut seq = inner.play_seq;
+    let mut out = Vec::with_capacity(remaining.len());
+    while let Some(next) = (0..remaining.len()).min_by_key(|&i| {
+        let song = remaining[i];
+        (
+            last.get(song.owner_id.as_str()).copied().unwrap_or(0),
+            song.added_seq,
+        )
+    }) {
+        let song = remaining.remove(next);
+        seq += 1;
+        last.insert(&song.owner_id, seq);
+        out.push(song);
+    }
+    out
+}
+
+/// Index of the ready song whose owner has waited longest.
+pub fn pick_candidate(inner: &Inner) -> Option<usize> {
+    inner
+        .pending
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.status.is_ready())
+        .min_by_key(|(_, s)| (inner.last_played_seq(&s.owner_id), s.added_seq))
+        .map(|(i, _)| i)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn song(seq: u64, owner: &str, status: SongStatus) -> Song {
+        Song {
+            id: format!("id-{seq}"),
+            video_id: format!("vid{seq:06}"),
+            url: "https://www.youtube.com/watch?v=vid".into(),
+            title: format!("Song {seq}"),
+            artist: "Artist".into(),
+            duration_secs: Some(180.0),
+            owner_id: owner.into(),
+            owner_name: owner.into(),
+            added_seq: seq,
+            mode: PlayMode::Karaoke,
+            status,
+            workdir: std::env::temp_dir().join(format!("rustoke-test-{seq}")),
+            instrumental_path: None,
+            vocal_path: None,
+            lyrics: Arc::default(),
+            progress_pct: None,
+            prep_started: None,
+        }
+    }
+
+    fn inner_with(songs: Vec<Song>) -> Inner {
+        Inner {
+            pending: songs,
+            ..Inner::default()
+        }
+    }
+
+    #[test]
+    fn round_robin_by_owner_fifo_within_owner() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "A", SongStatus::Ready),
+            song(3, "A", SongStatus::Ready),
+            song(4, "B", SongStatus::Ready),
+            song(5, "C", SongStatus::Ready),
+            song(6, "B", SongStatus::Ready),
+        ]);
+        // First pass: A1, B4, C5 (first come), then A2, B6, then A3.
+        let order: Vec<&str> = rr_order(&inner)
+            .iter()
+            .map(|s| s.owner_id.as_str())
+            .collect();
+        assert_eq!(order, vec!["A", "B", "C", "A", "B", "A"]);
+
+        // Simulate A1 playing (removed from pending, A's last_played becomes 1):
+        // order continues B, C, A, B, A.
+        inner.pending.retain(|s| s.id != "id-1");
+        inner.last_played.insert("A".into(), 1);
+        inner.play_seq = 1;
+        let order: Vec<String> = rr_order(&inner).iter().map(|s| s.id.clone()).collect();
+        assert_eq!(order, vec!["id-4", "id-5", "id-2", "id-6", "id-3"]);
+    }
+
+    #[test]
+    fn failed_songs_are_not_in_round_robin_or_picked() {
+        let inner = inner_with(vec![
+            song(1, "A", SongStatus::Failed("boom".into())),
+            song(2, "A", SongStatus::Queued),
+            song(3, "B", SongStatus::Failed("nope".into())),
+            song(4, "B", SongStatus::Ready),
+        ]);
+        let order: Vec<&str> = rr_order(&inner).iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(order, vec!["id-2", "id-4"]);
+        let idx = pick_candidate(&inner).unwrap();
+        assert_eq!(inner.pending[idx].id, "id-4");
+    }
+
+    #[test]
+    fn pick_prefers_owner_who_played_longest_ago() {
+        let mut inner = inner_with(vec![
+            song(1, "A", SongStatus::Ready),
+            song(2, "B", SongStatus::Ready),
+            song(3, "C", SongStatus::Ready),
+        ]);
+        inner.last_played.insert("A".into(), 5);
+        inner.last_played.insert("B".into(), 3);
+        inner.last_played.insert("C".into(), 4);
+        inner.play_seq = 5;
+        let idx = pick_candidate(&inner).unwrap();
+        assert_eq!(inner.pending[idx].id, "id-2"); // B played least recently
+    }
+
+    #[test]
+    fn wait_for_ready_before_starting_queued_song() {
+        let inner = inner_with(vec![
+            song(1, "A", SongStatus::Queued),
+            song(2, "B", SongStatus::Downloading),
+        ]);
+        assert!(pick_candidate(&inner).is_none());
+    }
+}

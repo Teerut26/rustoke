@@ -210,15 +210,17 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/config.rs` | ค่าเริ่มต้น, parse CLI/env, ตำแหน่งแคชตามพอร์ต |
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
 | `src/lyrics.rs` | ดึง/เลือกผลจาก LRCLIB + parse LRC + ทำความสะอาดชื่อ YouTube |
-| `src/youtube.rs` | ค้นหา/อ่านลิงก์/ดาวน์โหลดเสียง YouTube ผ่าน `innertube-rs` + แปลงเป็น WAV ด้วย ffmpeg |
-| `src/youtube_auth.rs` | ล็อกอิน YouTube แบบ Smart TV (device code ผ่าน `innertube-rs`), เก็บ/ต่ออายุ OAuth token, ดูแล client ที่ล็อกอิน |
+| `src/youtube/` | ค้นหา/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
+| `src/youtube_auth/` | ล็อกอิน YouTube แบบ Smart TV: สถานะและ client ที่ล็อกอิน (`mod.rs`), device code (`oauth.rs`), เก็บ OAuth token (`tokens.rs`) |
 | `src/media.rs` | แยกเสียง 2 stems (Sherpa-ONNX Spleeter/UVR และ Demucs), ตรวจ dependency, helper รันคำสั่ง |
-| `src/installer.rs` | ติดตั้งอัตโนมัติ: Sherpa-ONNX + โมเดล, Demucs venv, cloudflared |
-| `src/state.rs` | `Shared`, คิว round-robin, pipeline เตรียมเพลง, director ควบคุมการเล่น, DTO ของ API |
-| `src/audio.rs` | `EngineState`/`EngineHandle`, cpal output, decode/resample WAV, Rubber Band realtime, null audio |
-| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove` |
+| `src/video.rs` | ถอดรหัสวิดีโอด้วย ffmpeg ให้ตรงกับเวลาเพลง |
+| `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), `sherpa.rs`, `demucs.rs`, `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
+| `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), เตรียมเพลง (`pipeline.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
+| `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน cpal/null audio (`output.rs`, `consumer.rs`), decode/resample (`decode.rs`), `snapshot.rs` |
+| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
-| `src/gui.rs` | หน้าจอ egui: จอเนื้อเพลง, คิว, QR, แผงควบคุม, ฟอนต์ไทย/ธีม |
+| `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), หน้าว่าง (`idle.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), หน้าต่างย่อย (`*_dialog.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
+| `src/util.rs` | helper เล็ก ๆ ที่ใช้ร่วมกัน (ตัด ANSI, หาไฟล์, ตัดข้อความ) |
 | `web/index.html` | เว็บรีโมตมือถือ (HTML/CSS/JS ฝังในไบนารี) |
 | `assets/` | ฟอนต์ Noto Sans Thai (Regular/Bold) และ NOTICE |
 
@@ -231,6 +233,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `POST /api/search` | `{"q":"ชื่อเพลง"}` | รายการผลค้นหา YouTube (แคช 5 นาที) |
 | `POST /api/queue` | `{"client_id","name","video_id","title","artist","duration_secs","mode","query"}` หรือ `{"client_id","name","url","mode"}` | `{"ok":true,"id":"..."}` (ตรวจชื่อ, ลิมิต, เพลงซ้ำ, URL YouTube; `mode` = `karaoke` / `video` / `video_karaoke`; โหมดวิดีโอจะค้นหา `<query> karaoke` แล้วสตรีมวิดีโอแรกให้อัตโนมัติ) |
 | `POST /api/remove` | `{"client_id","song_id"}` | ลบเพลงของตัวเองในคิว/รายการล้มเหลว |
+| `POST /api/install/retry`, `POST /api/install/cancel` | `{}` | เริ่ม/ยกเลิกการติดตั้งเครื่องมืออัตโนมัติ |
 
 ---
 

@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,9 @@ impl SongStatus {
     }
 }
 
+/// Lines light up this much early so they never look late.
+const LINE_LEAD_MS: i64 = 20;
+
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
     /// Time-synced lines sorted by timestamp (milliseconds from song start).
@@ -51,8 +55,28 @@ pub struct Lyrics {
 }
 
 impl Lyrics {
+    /// How many synced lines have started at `position_secs`; the last of them
+    /// is the line being sung.
+    pub fn lines_started(&self, position_secs: f64) -> usize {
+        let now_ms = (position_secs.max(0.0) * 1000.0) as i64;
+        self.synced
+            .partition_point(|line| line.t_ms <= now_ms + LINE_LEAD_MS)
+    }
+
+    /// Seconds from `position_secs` until the next synced line starts.
+    pub fn secs_until_next_line(&self, position_secs: f64) -> Option<f64> {
+        let next = self.synced.get(self.lines_started(position_secs))?;
+        Some(((next.t_ms - LINE_LEAD_MS) as f64 / 1000.0 - position_secs).max(0.0))
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.synced.is_empty() && self.plain.as_deref().map(str::trim).unwrap_or("").is_empty()
+        self.synced.is_empty()
+            && self
+                .plain
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .is_empty()
     }
 }
 
@@ -79,7 +103,11 @@ pub enum PlayMode {
 
 impl PlayMode {
     pub fn parse(raw: Option<&str>) -> Result<Self, String> {
-        let key = raw.unwrap_or("").trim().to_ascii_lowercase().replace('-', "_");
+        let key = raw
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase()
+            .replace('-', "_");
         match key.as_str() {
             "" | "karaoke" | "1" | "mode1" => Ok(PlayMode::Karaoke),
             "video" | "2" | "video_original" | "mode2" => Ok(PlayMode::Video),
@@ -137,7 +165,8 @@ pub struct Song {
     pub workdir: PathBuf,
     pub instrumental_path: Option<PathBuf>,
     pub vocal_path: Option<PathBuf>,
-    pub lyrics: Lyrics,
+    /// Shared so UI snapshots do not copy the whole text.
+    pub lyrics: Arc<Lyrics>,
     /// Download progress (0-100) while `SongStatus::Downloading` is active.
     pub progress_pct: Option<u8>,
     /// When preparation started (used to show elapsed time in the UI/logs).
@@ -174,6 +203,24 @@ mod tests {
         );
         assert_eq!(PlayMode::parse(Some("3")).unwrap(), PlayMode::VideoKaraoke);
         assert!(PlayMode::parse(Some("unknown")).is_err());
+    }
+
+    #[test]
+    fn synced_line_timing() {
+        let line = |t_ms| LyricLine {
+            t_ms,
+            text: "la".into(),
+        };
+        let lyrics = Lyrics {
+            synced: vec![line(1000), line(3000)],
+            plain: None,
+        };
+        assert_eq!(lyrics.lines_started(0.5), 0);
+        assert_eq!(lyrics.lines_started(0.98), 1);
+        assert_eq!(lyrics.lines_started(5.0), 2);
+        let wait = lyrics.secs_until_next_line(2.0).unwrap();
+        assert!((wait - 0.98).abs() < 1e-9);
+        assert_eq!(lyrics.secs_until_next_line(3.0), None);
     }
 
     #[test]

@@ -1,0 +1,606 @@
+//! Playback engine: track state, the off-real-time stretching thread and the
+//! control handle used by the rest of the app.
+
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use rubberband::{Options, Stretcher};
+
+use super::consumer::AudioChunk;
+use super::decode::decode_wav_stereo;
+use super::snapshot::{EngineSnapshot, SnapshotShared};
+use super::{MAX_SPEED, MIN_SPEED, StereoFrame};
+
+const STEREO: u32 = 2;
+/// Frames per chunk handed from the producer thread to the real-time audio
+/// callback. Keep this small so position/seek feedback stays responsive.
+const AUDIO_CHUNK_FRAMES: usize = 2048;
+/// Number of chunks buffered between the producer thread and the device.
+/// 8 × 2048 frames ≈ 0.37 s at 44.1/48 kHz — enough cushion to absorb CPU
+/// spikes (other apps, Demucs, UI work) without stuttering.
+const AUDIO_CHUNK_CAPACITY: usize = 8;
+const INPUT_BLOCK_MIN: usize = 512;
+const INPUT_BLOCK_MAX: usize = 2048;
+/// Rubber Band work done per producer lock acquisition.
+const PUMP_ITERS: usize = 4;
+/// Producer waits: the queue is full (one chunk lasts ~43 ms, so there is
+/// plenty of slack), nothing to play, or the stretcher needs more input.
+const QUEUE_FULL_WAIT: Duration = Duration::from_millis(10);
+const IDLE_WAIT: Duration = Duration::from_millis(20);
+const STARVED_WAIT: Duration = Duration::from_millis(1);
+
+const MIN_PITCH: f32 = -12.0;
+const MAX_PITCH: f32 = 12.0;
+const MAX_GAIN: f32 = 1.5;
+const DEFAULT_VOLUME: f32 = 0.9;
+
+fn pitch_ratio(semitones: f32) -> f64 {
+    2.0f64.powf(semitones as f64 / 12.0)
+}
+
+fn time_ratio_for_speed(speed: f32) -> f64 {
+    1.0 / speed.max(0.01) as f64
+}
+
+fn make_stretcher(rate: u32, speed: f32, pitch_semitones: f32) -> Stretcher {
+    let options = Options::PROCESS_REALTIME | Options::ENGINE_FINER | Options::FORMANT_PRESERVED;
+    Stretcher::new(
+        rate,
+        STEREO,
+        options,
+        time_ratio_for_speed(speed),
+        pitch_ratio(pitch_semitones),
+    )
+}
+
+struct LoadedTrack {
+    instrumental: Vec<StereoFrame>,
+    vocals: Vec<StereoFrame>,
+    stretcher: Stretcher,
+}
+
+impl LoadedTrack {
+    /// Mix `out_l.len()` frames starting at `start` into the planar buffers.
+    /// Either stem may be shorter than the track; missing frames are silent.
+    fn mix_into(&self, start: usize, vocal_gain: f32, out_l: &mut [f32], out_r: &mut [f32]) {
+        out_l.fill(0.0);
+        out_r.fill(0.0);
+        let mut add = |stem: &[StereoFrame], gain: f32| {
+            let stem = stem.get(start..).unwrap_or_default();
+            for ((l, r), frame) in out_l.iter_mut().zip(out_r.iter_mut()).zip(stem) {
+                *l += frame[0] * gain;
+                *r += frame[1] * gain;
+            }
+        };
+        add(&self.instrumental, 1.0);
+        if vocal_gain > 0.0 {
+            add(&self.vocals, vocal_gain);
+        }
+    }
+}
+
+pub(super) struct EngineState {
+    output_rate: u32,
+    pub(super) null_output: bool,
+    track: Option<LoadedTrack>,
+    total_frames: usize,
+    input_pos: usize,
+    pad_remaining: usize,
+    skip_output: usize,
+    /// The last input block has been handed to the stretcher.
+    final_sent: bool,
+    /// All stretched output has been moved into `fifo`.
+    final_done: bool,
+    fifo: VecDeque<StereoFrame>,
+    pub(super) paused: bool,
+    pub(super) vocal_gain: f32,
+    pub(super) pitch_semitones: f32,
+    pub(super) speed: f32,
+    pub(super) volume: f32,
+    applied_pitch: f32,
+    applied_speed: f32,
+    /// Incremented whenever the stream is reset (seek / stop / new track).
+    /// Chunks tagged with an older epoch are discarded by the device callback.
+    epoch: u64,
+    // Reusable scratch buffers (avoid allocations while processing).
+    in_l: Vec<f32>,
+    in_r: Vec<f32>,
+    out_l: Vec<f32>,
+    out_r: Vec<f32>,
+}
+
+impl EngineState {
+    fn new(output_rate: u32, null_output: bool) -> Self {
+        Self {
+            output_rate,
+            null_output,
+            track: None,
+            total_frames: 0,
+            input_pos: 0,
+            pad_remaining: 0,
+            skip_output: 0,
+            final_sent: false,
+            final_done: false,
+            fifo: VecDeque::with_capacity(AUDIO_CHUNK_FRAMES * 4),
+            paused: true,
+            vocal_gain: 0.0, // karaoke mode by default
+            pitch_semitones: 0.0,
+            speed: 1.0,
+            volume: DEFAULT_VOLUME,
+            applied_pitch: 0.0,
+            applied_speed: 1.0,
+            epoch: 0,
+            in_l: Vec::with_capacity(INPUT_BLOCK_MAX),
+            in_r: Vec::with_capacity(INPUT_BLOCK_MAX),
+            out_l: Vec::with_capacity(INPUT_BLOCK_MAX),
+            out_r: Vec::with_capacity(INPUT_BLOCK_MAX),
+        }
+    }
+
+    pub(super) fn has_track(&self) -> bool {
+        self.track.is_some()
+    }
+
+    pub(super) fn duration_secs(&self) -> f64 {
+        self.total_frames as f64 / self.output_rate.max(1) as f64
+    }
+
+    /// Install a track (playing, default key/speed) and rewind to its start.
+    fn load(&mut self, instrumental: Vec<StereoFrame>, vocals: Vec<StereoFrame>, vocal_gain: f32) {
+        self.total_frames = instrumental.len().max(vocals.len());
+        self.pitch_semitones = 0.0;
+        self.speed = 1.0;
+        self.vocal_gain = vocal_gain;
+        self.track = Some(LoadedTrack {
+            instrumental,
+            vocals,
+            stretcher: make_stretcher(self.output_rate, self.speed, self.pitch_semitones),
+        });
+        self.paused = false;
+        self.restart_from(0);
+    }
+
+    fn unload(&mut self) {
+        self.track = None;
+        self.total_frames = 0;
+        self.paused = true;
+        self.restart_from(0);
+    }
+
+    /// Reset the stream to `frame` and begin a new epoch. The heavy Rubber Band
+    /// pre-fill happens on the producer thread, so control paths
+    /// (seek/load/stop) never block the audio for long.
+    fn restart_from(&mut self, frame: usize) {
+        self.input_pos = frame.min(self.total_frames);
+        self.fifo.clear();
+        self.final_sent = false;
+        self.final_done = false;
+        self.applied_pitch = self.pitch_semitones;
+        self.applied_speed = self.speed;
+        self.pad_remaining = 0;
+        self.skip_output = 0;
+        if let Some(track) = self.track.as_mut() {
+            let st = &mut track.stretcher;
+            st.set_time_ratio(time_ratio_for_speed(self.speed));
+            st.set_pitch_scale(pitch_ratio(self.pitch_semitones));
+            st.reset();
+            self.pad_remaining = st.preferred_start_pad() as usize;
+            self.skip_output = st.start_delay() as usize;
+        }
+        self.epoch = self.epoch.wrapping_add(1);
+    }
+
+    fn apply_settings(&mut self) {
+        let Some(track) = self.track.as_mut() else {
+            return;
+        };
+        if (self.pitch_semitones - self.applied_pitch).abs() > 0.001 {
+            track
+                .stretcher
+                .set_pitch_scale(pitch_ratio(self.pitch_semitones));
+            self.applied_pitch = self.pitch_semitones;
+        }
+        if (self.speed - self.applied_speed).abs() > 0.001 {
+            track
+                .stretcher
+                .set_time_ratio(time_ratio_for_speed(self.speed));
+            self.applied_speed = self.speed;
+        }
+    }
+
+    /// Generate more output into `fifo` by feeding input blocks to the stretcher.
+    /// Stops once `target` frames are queued (or playback is finished).
+    fn pump_until(&mut self, target: usize, max_iters: usize) {
+        for _ in 0..max_iters {
+            if self.fifo.len() >= target || self.final_done {
+                return;
+            }
+            if self.retrieve_output() {
+                continue;
+            }
+            if self.final_sent {
+                self.final_done = true;
+                return;
+            }
+            self.feed_input();
+        }
+    }
+
+    /// Move already-stretched output into `fifo`. Returns false when the
+    /// stretcher has nothing to give without more input.
+    fn retrieve_output(&mut self) -> bool {
+        let Some(track) = self.track.as_mut() else {
+            self.final_done = true;
+            return false;
+        };
+        let Some(available) = track.stretcher.available() else {
+            // None means all input has been processed and all output read.
+            self.final_sent = true;
+            return false;
+        };
+        let n = (available as usize).min(INPUT_BLOCK_MAX);
+        if n == 0 {
+            return false;
+        }
+        self.out_l.resize(n, 0.0);
+        self.out_r.resize(n, 0.0);
+        let got = track
+            .stretcher
+            .retrieve(&mut [&mut self.out_l[..], &mut self.out_r[..]]) as usize;
+        let skipped = self.skip_output.min(got);
+        self.skip_output -= skipped;
+        self.fifo.extend(
+            self.out_l[skipped..got]
+                .iter()
+                .zip(&self.out_r[skipped..got])
+                .map(|(l, r)| [*l, *r]),
+        );
+        got > 0
+    }
+
+    fn feed_input(&mut self) {
+        let Some(track) = self.track.as_mut() else {
+            return;
+        };
+        let block =
+            (track.stretcher.samples_required() as usize).clamp(INPUT_BLOCK_MIN, INPUT_BLOCK_MAX);
+        // `resize` alone would keep stale samples, so start from silence.
+        self.in_l.clear();
+        self.in_r.clear();
+        self.in_l.resize(block, 0.0);
+        self.in_r.resize(block, 0.0);
+
+        // Leading silence compensates the realtime-mode latency.
+        let pad = self.pad_remaining.min(block);
+        self.pad_remaining -= pad;
+        let take = (block - pad).min(self.total_frames.saturating_sub(self.input_pos));
+        track.mix_into(
+            self.input_pos,
+            self.vocal_gain,
+            &mut self.in_l[pad..pad + take],
+            &mut self.in_r[pad..pad + take],
+        );
+        self.input_pos += take;
+
+        let at_end = self.pad_remaining == 0 && self.input_pos >= self.total_frames;
+        track
+            .stretcher
+            .process(&[&self.in_l[..], &self.in_r[..]], at_end);
+        self.final_sent = at_end;
+    }
+
+    fn take_frames(&mut self, max: usize) -> Vec<StereoFrame> {
+        let n = self.fifo.len().min(max);
+        self.fifo.drain(..n).collect()
+    }
+}
+
+#[derive(Clone)]
+pub struct EngineHandle {
+    state: Arc<Mutex<EngineState>>,
+    pub(super) snap: Arc<SnapshotShared>,
+    producer: Arc<Producer>,
+}
+
+type ChunkSender = SyncSender<AudioChunk>;
+
+struct Producer {
+    stop: Arc<AtomicBool>,
+    sender: Arc<Mutex<Option<ChunkSender>>>,
+    thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Drop for Producer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.thread.lock().unwrap().take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+enum Produced {
+    Chunk(AudioChunk),
+    /// The stretcher needs more input before it can output anything.
+    Starved,
+    /// No track, or everything has been sent already.
+    Idle,
+}
+
+/// Off-real-time worker: owns all Rubber Band stretching and feeds chunks into
+/// the bounded channel consumed by the device callback. This keeps the audio
+/// callback tiny (copy only) so CPU spikes from other apps cannot starve it.
+fn producer_loop(
+    state: &Mutex<EngineState>,
+    snap: &SnapshotShared,
+    stop: &AtomicBool,
+    sender: &Mutex<Option<ChunkSender>>,
+) {
+    let mut pending: Option<AudioChunk> = None;
+    let mut finished_epoch: Option<u64> = None;
+    while !stop.load(Ordering::Relaxed) {
+        // Chunks from before a seek/stop are dropped instead of sent.
+        if let Some(chunk) = pending.take()
+            && chunk.epoch == snap.current_epoch()
+        {
+            let tx = sender.lock().unwrap().clone();
+            if let Some(Err(TrySendError::Full(chunk))) = tx.map(|tx| tx.try_send(chunk)) {
+                pending = Some(chunk);
+                thread::sleep(QUEUE_FULL_WAIT);
+                continue;
+            }
+        }
+
+        // Bind first: a guard inside the `match` would stay locked while this
+        // thread sleeps and starve every control call.
+        let produced = produce_chunk(&mut state.lock().unwrap(), &mut finished_epoch);
+        match produced {
+            Produced::Chunk(chunk) => {
+                pending = Some(chunk);
+                continue;
+            }
+            Produced::Starved => thread::sleep(STARVED_WAIT),
+            Produced::Idle => thread::sleep(IDLE_WAIT),
+        }
+    }
+}
+
+fn produce_chunk(st: &mut EngineState, finished_epoch: &mut Option<u64>) -> Produced {
+    if !st.has_track() {
+        return Produced::Idle;
+    }
+    st.apply_settings();
+    st.pump_until(AUDIO_CHUNK_FRAMES, PUMP_ITERS);
+    let epoch = st.epoch;
+    let frames = st.take_frames(AUDIO_CHUNK_FRAMES);
+    if !frames.is_empty() {
+        return Produced::Chunk(AudioChunk {
+            epoch,
+            frames,
+            last: false,
+        });
+    }
+    if !st.final_done {
+        return Produced::Starved;
+    }
+    if *finished_epoch == Some(epoch) {
+        return Produced::Idle;
+    }
+    *finished_epoch = Some(epoch);
+    Produced::Chunk(AudioChunk {
+        epoch,
+        frames: Vec::new(),
+        last: true,
+    })
+}
+
+impl EngineHandle {
+    pub(super) fn new(output_rate: u32, null_output: bool) -> Self {
+        let engine_state = EngineState::new(output_rate, null_output);
+        let snap = Arc::new(SnapshotShared::from_state(&engine_state));
+        let state = Arc::new(Mutex::new(engine_state));
+        let stop = Arc::new(AtomicBool::new(false));
+        let sender: Arc<Mutex<Option<ChunkSender>>> = Arc::new(Mutex::new(None));
+        let handle = {
+            let state = state.clone();
+            let snap = snap.clone();
+            let stop = stop.clone();
+            let sender = sender.clone();
+            thread::Builder::new()
+                .name("rustoke-audio-pump".to_string())
+                .spawn(move || producer_loop(&state, &snap, &stop, &sender))
+                .expect("spawn audio producer thread")
+        };
+        Self {
+            state,
+            snap,
+            producer: Arc::new(Producer {
+                stop,
+                sender,
+                thread: Mutex::new(Some(handle)),
+            }),
+        }
+    }
+
+    /// Create a fresh receiver for the real-time consumer and point the
+    /// producer at its matching sender.
+    pub(super) fn new_output_receiver(&self) -> Receiver<AudioChunk> {
+        let (tx, rx) = mpsc::sync_channel(AUDIO_CHUNK_CAPACITY);
+        *self.producer.sender.lock().unwrap() = Some(tx);
+        rx
+    }
+
+    pub fn snapshot(&self) -> EngineSnapshot {
+        self.snap.to_snapshot()
+    }
+
+    pub fn output_rate(&self) -> u32 {
+        self.state.lock().unwrap().output_rate
+    }
+
+    /// Decode both stems (blocking) and start the track.
+    pub fn load_wavs(&self, instrumental: &Path, vocals: &Path) -> Result<(), String> {
+        let rate = self.output_rate();
+        // Decoding + resampling dominates the gap between songs, so do both
+        // stems at the same time.
+        let (ins, voc) = thread::scope(|scope| {
+            let vocals = scope.spawn(|| decode_wav_stereo(vocals, rate));
+            let ins = decode_wav_stereo(instrumental, rate);
+            let voc = vocals
+                .join()
+                .unwrap_or_else(|_| Err("ถอดรหัสไฟล์เสียงร้องหยุดผิดปกติ".to_string()));
+            (ins, voc)
+        });
+        self.load_pcm(ins?, voc?, 0.0)
+    }
+
+    /// Install already-decoded stereo PCM into the engine and start playing it.
+    pub fn load_pcm(
+        &self,
+        instrumental: Vec<StereoFrame>,
+        vocals: Vec<StereoFrame>,
+        vocal_gain: f32,
+    ) -> Result<(), String> {
+        if instrumental.is_empty() && vocals.is_empty() {
+            return Err("ไฟล์เสียงว่างเปล่า".to_string());
+        }
+        self.restart_stream(|st| {
+            st.load(instrumental, vocals, vocal_gain);
+        });
+        Ok(())
+    }
+
+    /// Stop playback and drop decoded audio from memory.
+    pub fn stop(&self) {
+        self.restart_stream(EngineState::unload);
+    }
+
+    pub fn seek(&self, secs: f64) {
+        self.restart_stream(|st| {
+            let frame = (secs.max(0.0) * st.output_rate.max(1) as f64).round() as usize;
+            if st.has_track() {
+                st.restart_from(frame);
+            }
+        });
+    }
+
+    pub fn play(&self) {
+        self.set_paused(|_| false);
+    }
+
+    pub fn toggle_play(&self) {
+        self.set_paused(|paused| !paused);
+    }
+
+    pub fn set_pitch(&self, semitones: f32) {
+        self.update(|st| st.pitch_semitones = semitones.clamp(MIN_PITCH, MAX_PITCH));
+    }
+
+    pub fn set_speed(&self, speed: f32) {
+        self.update(|st| st.speed = speed.clamp(MIN_SPEED, MAX_SPEED));
+    }
+
+    pub fn set_vocal_gain(&self, gain: f32) {
+        self.update(|st| st.vocal_gain = gain.clamp(0.0, MAX_GAIN));
+    }
+
+    pub fn set_volume(&self, volume: f32) {
+        self.update(|st| st.volume = volume.clamp(0.0, MAX_GAIN));
+    }
+
+    fn set_paused(&self, next: impl FnOnce(bool) -> bool) {
+        self.update(|st| {
+            if st.has_track() && !self.snap.is_ended() {
+                st.paused = next(st.paused);
+            }
+        });
+    }
+
+    /// Change a setting and publish it to snapshot readers.
+    fn update(&self, change: impl FnOnce(&mut EngineState)) {
+        let mut st = self.state.lock().unwrap();
+        change(&mut st);
+        self.snap.store(&st);
+    }
+
+    /// Run a change that may restart the stream; when it did, announce the new
+    /// epoch and position to the audio callback and snapshot readers.
+    fn restart_stream(&self, change: impl FnOnce(&mut EngineState)) {
+        let mut st = self.state.lock().unwrap();
+        let old_epoch = st.epoch;
+        change(&mut st);
+        if st.epoch != old_epoch {
+            let frame = st.input_pos;
+            self.snap.set_ended(false);
+            self.snap
+                .anchor_position(frame as f64 / st.output_rate.max(1) as f64);
+            self.snap.begin_epoch(st.epoch, frame as u64);
+            self.snap.store(&st);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::test_support::sine;
+    use super::*;
+
+    #[test]
+    fn controls_are_not_blocked_by_the_waiting_producer() {
+        let engine = EngineHandle::new(44100, true);
+        let started = std::time::Instant::now();
+        for i in 0..200 {
+            engine.set_volume(i as f32 / 200.0);
+            thread::sleep(Duration::from_micros(500));
+        }
+        // Waiting for even one in ten idle sleeps would add 400 ms.
+        let elapsed = started.elapsed();
+        assert!(elapsed < Duration::from_millis(500), "took {elapsed:?}");
+    }
+
+    #[test]
+    fn realtime_stretcher_starts_and_finishes() {
+        // A short synthetic stereo track run through the engine state directly.
+        let rate = 44100u32;
+        let mut st = EngineState::new(rate, true);
+        st.load(sine(rate, 0.5), Vec::new(), 0.0);
+        assert!((st.duration_secs() - 0.5).abs() < 0.01);
+
+        let mut rendered = 0usize;
+        for _ in 0..500 {
+            st.pump_until(1024, PUMP_ITERS);
+            rendered += st.take_frames(1024).len();
+            if st.final_done && st.fifo.is_empty() {
+                break;
+            }
+        }
+        assert!(st.final_done, "playback should finish");
+        let secs = rendered as f64 / rate as f64;
+        assert!(
+            (0.35..0.75).contains(&secs),
+            "output should be close to half a second, got {secs}"
+        );
+    }
+
+    #[test]
+    fn mixing_applies_vocal_gain_and_pads_short_stems() {
+        let track = LoadedTrack {
+            instrumental: vec![[0.25, 0.5]; 4],
+            vocals: vec![[0.5, 0.25]; 2],
+            stretcher: make_stretcher(44100, 1.0, 0.0),
+        };
+        let (mut l, mut r) = ([9.0f32; 4], [9.0f32; 4]);
+        track.mix_into(1, 1.0, &mut l, &mut r);
+        assert_eq!(l, [0.75, 0.25, 0.25, 0.0]);
+        assert_eq!(r, [0.75, 0.5, 0.5, 0.0]);
+        track.mix_into(1, 0.0, &mut l, &mut r);
+        assert_eq!(l, [0.25, 0.25, 0.25, 0.0]);
+        track.mix_into(10, 1.0, &mut l, &mut r);
+        assert_eq!(l, [0.0; 4]);
+    }
+}

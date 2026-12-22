@@ -1,3 +1,5 @@
+//! Command-line options, environment overrides and saved settings.
+
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -5,6 +7,10 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_PORT: u16 = 8787;
 pub const DEFAULT_QUEUE_LIMIT: usize = 3;
 pub const DEFAULT_SEARCH_LIMIT: usize = 8;
+/// Program names looked up on PATH when nothing else is configured.
+pub const FFMPEG_DEFAULT: &str = "ffmpeg";
+pub const DEMUCS_DEFAULT: &str = "demucs";
+pub const CLOUDFLARED_DEFAULT: &str = "cloudflared";
 pub const MAX_SONG_DURATION_SECS: f64 = 20.0 * 60.0;
 
 /// Default separation model on first launch.
@@ -37,11 +43,7 @@ impl SherpaModel {
 
 /// Resolve a model name (including common aliases) to a Sherpa-ONNX model.
 pub fn sherpa_model(raw: &str) -> Option<SherpaModel> {
-    let key = raw
-        .trim()
-        .to_ascii_lowercase()
-        .replace('_', "-")
-        .replace(' ', "-");
+    let key = raw.trim().to_ascii_lowercase().replace(['_', ' '], "-");
     match key.as_str() {
         "spleeter-2stems" | "spleeter-2-stems" => Some(SherpaModel::Spleeter2Stems),
         "uvr-mdxnet-9482" | "uvr-mdxnet-9482.onnx" => Some(SherpaModel::UvrMdxnet9482),
@@ -76,9 +78,9 @@ impl Default for Config {
             port: DEFAULT_PORT,
             queue_limit: DEFAULT_QUEUE_LIMIT,
             search_limit: DEFAULT_SEARCH_LIMIT,
-            ffmpeg: "ffmpeg".to_string(),
-            demucs: "demucs".to_string(),
-            cloudflared: "cloudflared".to_string(),
+            ffmpeg: FFMPEG_DEFAULT.to_string(),
+            demucs: DEMUCS_DEFAULT.to_string(),
+            cloudflared: CLOUDFLARED_DEFAULT.to_string(),
             demucs_model: DEFAULT_SEPARATION_MODEL.to_string(),
             no_tunnel: false,
             headless: false,
@@ -136,23 +138,18 @@ pub fn save_demucs_model(raw: &str) -> Result<String, String> {
 
 fn save_demucs_model_to(path: &Path, raw: &str) -> Result<String, String> {
     let model = validate_demucs_model(raw)?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
-    }
-    let mut obj = std::fs::read_to_string(path)
+    let mut settings = std::fs::read_to_string(path)
         .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v.as_object().cloned())
+        .and_then(|s| serde_json::from_str::<serde_json::Map<_, _>>(&s).ok())
         .unwrap_or_default();
-    obj.insert(
-        "demucs_model".to_string(),
-        serde_json::Value::String(model.clone()),
-    );
-    let json = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
-        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
-    std::fs::write(path, json)
-        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
+    settings.insert("demucs_model".to_string(), model.clone().into());
+    let write = || {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&settings)?)
+    };
+    write().map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
     Ok(model)
 }
 
@@ -185,44 +182,7 @@ impl Config {
         if let Some(model) = load_saved_demucs_model() {
             cfg.demucs_model = model;
         }
-
-        if let Ok(v) = std::env::var("RUSTOKE_PORT") {
-            if let Ok(p) = v.trim().parse::<u16>() {
-                cfg.port = p;
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_QUEUE_LIMIT") {
-            if let Ok(n) = v.trim().parse::<usize>() {
-                if n > 0 {
-                    cfg.queue_limit = n;
-                }
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_FFMPEG") {
-            if !v.trim().is_empty() {
-                cfg.ffmpeg = v;
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_DEMUCS") {
-            if !v.trim().is_empty() {
-                cfg.demucs = v;
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_CLOUDFLARED") {
-            if !v.trim().is_empty() {
-                cfg.cloudflared = v;
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_DEMUCS_MODEL") {
-            if !v.trim().is_empty() {
-                cfg.demucs_model = v;
-            }
-        }
-        if let Ok(v) = std::env::var("RUSTOKE_NO_TUNNEL") {
-            if matches!(v.trim(), "1" | "true" | "yes" | "on") {
-                cfg.no_tunnel = true;
-            }
-        }
+        cfg.apply_env();
 
         let mut iter = args.into_iter().skip(1);
         while let Some(arg) = iter.next() {
@@ -231,22 +191,17 @@ impl Config {
                 "--headless" => cfg.headless = true,
                 "--no-tunnel" => cfg.no_tunnel = true,
                 "--port" => {
-                    let val = iter
+                    let value = iter
                         .next()
                         .ok_or_else(|| "--port ต้องระบุหมายเลขพอร์ต".to_string())?;
-                    cfg.port = val
-                        .parse::<u16>()
-                        .map_err(|_| format!("พอร์ตไม่ถูกต้อง: {val}"))?;
+                    cfg.port = parse_port(&value)?;
                 }
-                other => {
-                    if let Some(val) = other.strip_prefix("--port=") {
-                        cfg.port = val
-                            .parse::<u16>()
-                            .map_err(|_| format!("พอร์ตไม่ถูกต้อง: {val}"))?;
-                    } else {
+                other => match other.strip_prefix("--port=") {
+                    Some(value) => cfg.port = parse_port(value)?,
+                    None => {
                         return Err(format!("ไม่รู้จักตัวเลือก: {other}\n\n{}", help_text()));
                     }
-                }
+                },
             }
         }
         // Scope the ephemeral cache by port so multiple instances don't clash.
@@ -257,6 +212,41 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Apply `RUSTOKE_*` variables; blank or invalid values are ignored.
+    fn apply_env(&mut self) {
+        if let Some(port) = env_value("RUSTOKE_PORT").and_then(|v| v.trim().parse().ok()) {
+            self.port = port;
+        }
+        if let Some(limit) = env_value("RUSTOKE_QUEUE_LIMIT").and_then(|v| v.trim().parse().ok())
+            && limit > 0
+        {
+            self.queue_limit = limit;
+        }
+        for (name, field) in [
+            ("RUSTOKE_FFMPEG", &mut self.ffmpeg),
+            ("RUSTOKE_DEMUCS", &mut self.demucs),
+            ("RUSTOKE_CLOUDFLARED", &mut self.cloudflared),
+            ("RUSTOKE_DEMUCS_MODEL", &mut self.demucs_model),
+        ] {
+            if let Some(value) = env_value(name) {
+                *field = value;
+            }
+        }
+        if env_value("RUSTOKE_NO_TUNNEL")
+            .is_some_and(|v| matches!(v.trim(), "1" | "true" | "yes" | "on"))
+        {
+            self.no_tunnel = true;
+        }
+    }
+}
+
+/// Environment variable, unless unset or blank.
+fn env_value(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+fn parse_port(value: &str) -> Result<u16, String> {
+    value.parse().map_err(|_| format!("พอร์ตไม่ถูกต้อง: {value}"))
 }
 
 #[cfg(test)]
@@ -299,20 +289,37 @@ mod tests {
 
     #[test]
     fn sherpa_model_aliases() {
-        assert_eq!(sherpa_model("spleeter-2stems"), Some(SherpaModel::Spleeter2Stems));
-        assert_eq!(sherpa_model("UVR_MDXNET_9482"), Some(SherpaModel::UvrMdxnet9482));
+        assert_eq!(
+            sherpa_model("spleeter-2stems"),
+            Some(SherpaModel::Spleeter2Stems)
+        );
+        assert_eq!(
+            sherpa_model("UVR_MDXNET_9482"),
+            Some(SherpaModel::UvrMdxnet9482)
+        );
         assert_eq!(sherpa_model("htdemucs"), None);
-        assert_eq!(model_display_name(SPLEETER_2STEMS_MODEL), "Spleeter 2-stems");
+        assert_eq!(
+            model_display_name(SPLEETER_2STEMS_MODEL),
+            "Spleeter 2-stems"
+        );
         assert_eq!(model_display_name("htdemucs"), "htdemucs");
     }
 
     #[test]
     fn saved_model_roundtrip() {
-        let path = std::env::temp_dir()
-            .join(format!("rustoke-settings-test-{}.json", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
         assert_eq!(load_demucs_model_from(&path), None);
-        assert_eq!(save_demucs_model_to(&path, " mdx_extra_q ").unwrap(), "mdx_extra_q");
-        assert_eq!(load_demucs_model_from(&path).as_deref(), Some("mdx_extra_q"));
+        assert_eq!(
+            save_demucs_model_to(&path, " mdx_extra_q ").unwrap(),
+            "mdx_extra_q"
+        );
+        assert_eq!(
+            load_demucs_model_from(&path).as_deref(),
+            Some("mdx_extra_q")
+        );
         let _ = std::fs::remove_file(&path);
     }
 

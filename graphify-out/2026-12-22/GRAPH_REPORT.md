@@ -1,11 +1,11 @@
 # Graph Report - rustoke  (2026-12-22)
 
 ## Corpus Check
-- 17 files · ~40,084 words
+- 17 files · ~40,075 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 719 nodes · 2134 edges · 34 communities (12 shown, 22 thin omitted)
+- 719 nodes · 2133 edges · 34 communities (12 shown, 22 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -146,6 +146,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `audio.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.07086183310533516 - nodes in this community are weakly interconnected._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.062059775366457265 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0618694079573577 - nodes in this community are weakly interconnected._
 - **Should `gui.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.08069458631256383 - nodes in this community are weakly interconnected._
