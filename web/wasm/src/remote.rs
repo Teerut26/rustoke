@@ -1,0 +1,497 @@
+//! The page's behaviour. React calls these methods and draws the view it is sent.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use js_sys::Function;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::spawn_local;
+
+use crate::api::{SearchResult, State};
+use crate::browser;
+use crate::model::{Model, Tone};
+use crate::text::{added_message, looks_like_url, signed};
+use crate::view::view;
+
+const CID_KEY: &str = "rustoke_cid";
+const NAME_KEY: &str = "rustoke_name";
+const MAX_NAME: usize = 20;
+const MAX_KEY: i32 = 6;
+const POLL_MS: i32 = 2_000;
+const REFRESH_TIMEOUT_MS: i32 = 10_000;
+const TOAST_MS: i32 = 3_400;
+const STATUS_MS: i32 = 4_500;
+
+#[derive(Default)]
+struct Refresh {
+    sent: u32,
+    applied: u32,
+    pending: u32,
+}
+
+struct App {
+    model: RefCell<Model>,
+    refresh: RefCell<Refresh>,
+    client_id: String,
+    on_change: Function,
+    last_view: RefCell<String>,
+    started: Cell<bool>,
+}
+
+#[derive(Deserialize)]
+struct SearchResp {
+    #[serde(default)]
+    results: Vec<SearchResult>,
+}
+
+#[wasm_bindgen]
+pub struct Remote(Rc<App>);
+
+#[wasm_bindgen]
+impl Remote {
+    /// `on_change` receives the view as JSON whenever it changes.
+    #[wasm_bindgen(constructor)]
+    pub fn new(on_change: Function) -> Remote {
+        let client_id = browser::load(CID_KEY)
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                let id = browser::new_client_id();
+                browser::save(CID_KEY, &id);
+                id
+            });
+        let name = browser::load(NAME_KEY).unwrap_or_default();
+        let model = Model {
+            name_dialog: name.is_empty().then(String::new),
+            name,
+            ..Model::default()
+        };
+        Remote(Rc::new(App {
+            model: RefCell::new(model),
+            refresh: RefCell::default(),
+            client_id,
+            on_change,
+            last_view: RefCell::default(),
+            started: Cell::new(false),
+        }))
+    }
+
+    /// Send the first view and keep the state fresh.
+    pub fn start(&self) {
+        if self.0.started.replace(true) {
+            return;
+        }
+        self.0.emit();
+        let app = self.0.clone();
+        spawn_local(async move { app.refresh().await });
+        let app = self.0.clone();
+        browser::every(POLL_MS, move || app.poll());
+    }
+
+    /// Refresh now, unless the page is hidden or already waiting.
+    pub fn poll(&self) {
+        self.0.poll();
+    }
+
+    pub fn set_query(&self, query: String) {
+        self.0.update(|m| m.query = query);
+    }
+
+    pub fn set_mode(&self, mode: String) {
+        self.0.update(|m| m.mode = mode);
+    }
+
+    /// Key for the next song to be added.
+    pub fn step_add_key(&self, step: i32) {
+        self.0
+            .update(|m| m.key = (m.key + step).clamp(-MAX_KEY, MAX_KEY));
+    }
+
+    /// The search box was submitted: add a pasted link, or search.
+    pub fn submit(&self) {
+        let (query, busy) = {
+            let m = self.0.model.borrow();
+            (m.query.trim().to_string(), m.adding || m.searching)
+        };
+        if query.is_empty() {
+            self.0.toast("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube ก่อนนะ", false);
+            return;
+        }
+        if !self.0.require_name() || busy {
+            return;
+        }
+        let app = self.0.clone();
+        if looks_like_url(&query) {
+            spawn_local(async move { app.add_url(query).await });
+        } else {
+            spawn_local(async move { app.search(query).await });
+        }
+    }
+
+    pub fn add_result(&self, video_id: String) {
+        let found = {
+            let m = self.0.model.borrow();
+            if m.adding {
+                return;
+            }
+            let query = m.last_query.clone();
+            m.results
+                .iter()
+                .find(|r| r.video_id == video_id)
+                .map(|r| (r.clone(), query))
+        };
+        let Some((result, query)) = found else { return };
+        if !self.0.require_name() {
+            return;
+        }
+        let query = if query.is_empty() {
+            result.title.clone()
+        } else {
+            query
+        };
+        let song = json!({
+            "video_id": result.video_id,
+            "title": result.title,
+            "artist": result.artist,
+            "duration_secs": result.duration_secs,
+            "query": query,
+        });
+        let app = self.0.clone();
+        spawn_local(async move {
+            let added = match app.submit_song(song).await {
+                Ok(()) => true,
+                Err(message) => message.contains("อยู่ในคิวแล้ว"),
+            };
+            if added {
+                app.update(|m| {
+                    m.added.insert(video_id);
+                });
+            }
+        });
+    }
+
+    /// Queue the song at `index` of the history again, with its own mode and key.
+    pub fn sing_again(&self, index: usize) {
+        let song = {
+            let m = self.0.model.borrow();
+            if m.adding {
+                return;
+            }
+            let entry = m.data.as_ref().and_then(|d| d.history.get(index));
+            entry.map(|s| {
+                json!({
+                    "video_id": s.video_id,
+                    "title": s.title,
+                    "artist": s.artist,
+                    "duration_secs": s.duration_secs,
+                    "mode": s.mode,
+                    "key": s.key,
+                    "exact": true,
+                })
+            })
+        };
+        let Some(song) = song else { return };
+        if !self.0.require_name() {
+            return;
+        }
+        let app = self.0.clone();
+        spawn_local(async move {
+            let _ = app.submit_song(song).await;
+        });
+    }
+
+    /// One button of the owner's remote.
+    pub fn control(&self, action: String, step: i32) {
+        let song_id = {
+            let m = self.0.model.borrow();
+            let now = m.data.as_ref().and_then(|d| d.now_playing.as_ref());
+            now.filter(|n| n.is_mine).map(|n| n.id.clone())
+        };
+        let Some(song_id) = song_id else { return };
+        if action == "skip" && !browser::confirm("ข้ามเพลงนี้เลยไหม?")
+        {
+            return;
+        }
+        let body = json!({
+            "client_id": self.0.client_id,
+            "song_id": song_id,
+            "action": action,
+            "step": step,
+        });
+        self.0.post_and_refresh("/control", body);
+    }
+
+    pub fn move_song(&self, song_id: String, up: bool) {
+        let body = json!({ "client_id": self.0.client_id, "song_id": song_id, "up": up });
+        self.0.post_and_refresh("/reorder", body);
+    }
+
+    pub fn remove(&self, song_id: String) {
+        if !self.0.model.borrow_mut().removing.insert(song_id.clone()) {
+            return;
+        }
+        self.0.emit();
+        let body = json!({ "client_id": self.0.client_id, "song_id": song_id });
+        let app = self.0.clone();
+        spawn_local(async move {
+            match browser::post::<Value>("/remove", &body).await {
+                Ok(_) => {
+                    app.toast("ลบเพลงออกจากคิวแล้ว", false);
+                    app.refresh().await;
+                }
+                Err(message) => app.toast(message, true),
+            }
+            app.update(|m| {
+                m.removing.remove(&song_id);
+            });
+        });
+    }
+
+    pub fn cheer(&self, kind: String) {
+        if !self.0.require_name() {
+            return;
+        }
+        let name = self.0.model.borrow().name.clone();
+        let body = json!({ "client_id": self.0.client_id, "name": name, "kind": kind });
+        let app = self.0.clone();
+        spawn_local(async move {
+            if let Err(message) = browser::post::<Value>("/react", &body).await {
+                app.toast(message, true);
+            }
+        });
+    }
+
+    pub fn install_retry(&self) {
+        self.0.install("/install/retry", "เริ่มติดตั้งอีกครั้ง");
+    }
+
+    pub fn install_cancel(&self) {
+        self.0.install("/install/cancel", "กำลังยกเลิกการติดตั้ง...");
+    }
+
+    pub fn open_name(&self) {
+        self.0.update(|m| m.name_dialog = Some(String::new()));
+    }
+
+    pub fn close_name(&self) {
+        self.0.update(|m| m.name_dialog = None);
+    }
+
+    pub fn save_name(&self, value: String) {
+        let name: String = value.trim().chars().take(MAX_NAME).collect();
+        if name.is_empty() {
+            self.0
+                .update(|m| m.name_dialog = Some("กรุณาพิมพ์ชื่อเล่นก่อนนะ".to_string()));
+            return;
+        }
+        let is_new = self.0.model.borrow().name.is_empty();
+        browser::save(NAME_KEY, &name);
+        let message = if is_new {
+            format!("ยินดีต้อนรับ {name}")
+        } else {
+            "บันทึกชื่อแล้ว".to_string()
+        };
+        self.0.update(|m| {
+            m.name = name;
+            m.name_dialog = None;
+        });
+        self.0.toast(message, false);
+    }
+}
+
+impl App {
+    fn emit(&self) {
+        let next = serde_json::to_string(&view(&self.model.borrow())).unwrap_or_default();
+        if *self.last_view.borrow() == next {
+            return;
+        }
+        self.last_view.borrow_mut().clone_from(&next);
+        // No borrow is held here: React may call back in while handling it.
+        let _ = self.on_change.call1(&JsValue::NULL, &next.into());
+    }
+
+    fn update(&self, change: impl FnOnce(&mut Model)) {
+        change(&mut self.model.borrow_mut());
+        self.emit();
+    }
+
+    fn toast(self: &Rc<Self>, message: impl Into<String>, error: bool) {
+        let id = {
+            let mut m = self.model.borrow_mut();
+            m.toast_seq += 1;
+            m.toast = Some((message.into(), error, m.toast_seq));
+            m.toast_seq
+        };
+        self.emit();
+        let app = self.clone();
+        browser::after(TOAST_MS, move || {
+            app.update(|m| {
+                if m.toast.as_ref().is_some_and(|t| t.2 == id) {
+                    m.toast = None;
+                }
+            });
+        });
+    }
+
+    fn require_name(&self) -> bool {
+        let named = !self.model.borrow().name.is_empty();
+        if !named {
+            self.update(|m| m.name_dialog = Some(String::new()));
+        }
+        named
+    }
+
+    fn poll(self: &Rc<Self>) {
+        if browser::is_visible() && self.refresh.borrow().pending == 0 {
+            let app = self.clone();
+            spawn_local(async move { app.refresh().await });
+        }
+    }
+
+    async fn refresh(&self) {
+        let seq = {
+            let mut r = self.refresh.borrow_mut();
+            r.sent += 1;
+            r.pending += 1;
+            r.sent
+        };
+        let id = String::from(js_sys::encode_uri_component(&self.client_id));
+        let answer =
+            browser::get::<State>(&format!("/state?client_id={id}"), REFRESH_TIMEOUT_MS).await;
+        // Answers can arrive out of order; never go back to an older one.
+        let current = {
+            let mut r = self.refresh.borrow_mut();
+            r.pending -= 1;
+            let current = seq > r.applied;
+            if current && answer.is_ok() {
+                r.applied = seq;
+            }
+            current
+        };
+        if current {
+            self.update(|m| match answer {
+                Ok(state) => {
+                    m.data = Some(state);
+                    m.offline = false;
+                }
+                Err(_) => m.offline = true,
+            });
+        }
+    }
+
+    fn post_and_refresh(self: &Rc<Self>, path: &'static str, body: Value) {
+        let app = self.clone();
+        spawn_local(async move {
+            match browser::post::<Value>(path, &body).await {
+                Ok(_) => app.refresh().await,
+                Err(message) => app.toast(message, true),
+            }
+        });
+    }
+
+    fn install(self: &Rc<Self>, path: &'static str, message: &'static str) {
+        if self.model.borrow().install_busy {
+            return;
+        }
+        self.update(|m| m.install_busy = true);
+        let app = self.clone();
+        spawn_local(async move {
+            match browser::post::<Value>(path, &json!({})).await {
+                Ok(_) => {
+                    app.toast(message, false);
+                    app.refresh().await;
+                }
+                Err(message) => app.toast(message, true),
+            }
+            app.update(|m| m.install_busy = false);
+        });
+    }
+
+    async fn search(self: Rc<Self>, query: String) {
+        self.update(|m| {
+            m.searching = true;
+            m.last_query.clone_from(&query);
+            m.set_status("กำลังค้นหา YouTube...", Tone::Info);
+        });
+        let answer = browser::post::<SearchResp>("/search", &json!({ "q": query })).await;
+        self.update(|m| {
+            m.searching = false;
+            match answer {
+                Ok(found) => {
+                    m.results = found.results;
+                    match m.results.len() {
+                        0 => m.set_status("ไม่พบผลการค้นหา ลองคำอื่นดูนะ", Tone::Error),
+                        n => m.set_status(
+                            format!("พบ {n} เพลง — เลือกเพลงที่ต้องการแล้วกด “เข้าคิว”"),
+                            Tone::Info,
+                        ),
+                    }
+                }
+                Err(message) => {
+                    m.results.clear();
+                    m.set_status(message, Tone::Error);
+                }
+            }
+        });
+    }
+
+    async fn add_url(self: Rc<Self>, url: String) {
+        self.update(|m| m.set_status("กำลังตรวจสอบลิงก์ YouTube...", Tone::Info));
+        match self.submit_song(json!({ "url": url })).await {
+            Ok(()) => {
+                const DONE: &str = "เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...";
+                self.update(|m| {
+                    m.query.clear();
+                    m.results.clear();
+                    m.set_status(DONE, Tone::Ok);
+                });
+                let app = self.clone();
+                browser::after(STATUS_MS, move || {
+                    app.update(|m| {
+                        if m.search_status.as_ref().is_some_and(|s| s.0 == DONE) {
+                            m.search_status = None;
+                        }
+                    });
+                });
+            }
+            Err(message) => self.update(|m| m.set_status(message, Tone::Error)),
+        }
+    }
+
+    /// Add a song to the queue in the selected mode; fields of `song` win.
+    async fn submit_song(self: &Rc<Self>, song: Value) -> Result<(), String> {
+        let mut body = {
+            let m = self.model.borrow();
+            json!({
+                "client_id": self.client_id,
+                "name": m.name,
+                "mode": m.mode,
+                "key": m.key,
+            })
+        };
+        if let (Some(body), Value::Object(song)) = (body.as_object_mut(), song) {
+            body.extend(song);
+        }
+        self.update(|m| m.adding = true);
+        let answer = browser::post::<Value>("/queue", &body).await;
+        match &answer {
+            Ok(_) => {
+                let mode = body["mode"].as_str().unwrap_or_default();
+                let key = body["key"].as_i64().unwrap_or(0);
+                let mut message = added_message(mode).to_string();
+                if key != 0 {
+                    message.push_str(&format!(" (คีย์ {})", signed(key)));
+                }
+                self.toast(message, false);
+                if body["exact"] != Value::Bool(true) {
+                    self.update(|m| m.key = 0);
+                }
+                self.refresh().await;
+            }
+            Err(message) => self.toast(message.clone(), true),
+        }
+        self.update(|m| m.adding = false);
+        answer.map(|_| ())
+    }
+}

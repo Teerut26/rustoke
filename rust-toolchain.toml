@@ -1,0 +1,4 @@
+[toolchain]
+channel = "stable"
+# The phone remote in web/ is compiled to WebAssembly.
+targets = ["wasm32-unknown-unknown"]

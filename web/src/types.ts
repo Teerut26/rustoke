@@ -1,0 +1,83 @@
+// Mirrors `View` in wasm/src/view.rs.
+
+export type Mode = 'karaoke' | 'video' | 'video_karaoke'
+
+export interface Install {
+  installing: boolean
+  message: string
+  progress: number
+  detail: string
+  error: string
+  busy: boolean
+}
+
+export interface Result {
+  video_id: string
+  title: string
+  meta: string[]
+  button: 'add' | 'added' | 'full' | 'adding'
+}
+
+export interface Search {
+  query: string
+  submit_label: string
+  busy: boolean
+  is_url: boolean
+  mode: Mode
+  mode_hint: string
+  key: string
+  quota_left: number | null
+  quota_limit: number | null
+  status: string | null
+  status_tone: 'info' | 'ok' | 'error'
+  results: Result[]
+}
+
+export interface RemoteControls {
+  ready: boolean
+  key: string
+  speed: string
+  vocal: string | null
+  lyrics: string | null
+}
+
+export interface NowPlaying {
+  id: string
+  title: string
+  meta: string[]
+  is_mine: boolean
+  mode: string
+  duration: string
+  paused: boolean
+  remote: RemoteControls | null
+}
+
+export interface QueueSong {
+  id: string
+  title: string
+  meta: string[]
+  status: string
+  status_tone: 'ready' | 'queued' | 'working'
+  working: boolean
+  progress: number | null
+  is_mine: boolean
+  movable: boolean
+  can_up: boolean
+  can_down: boolean
+  removing: boolean
+}
+
+export interface View {
+  user_name: string
+  offline: boolean
+  dep_warning: string | null
+  install: Install | null
+  search: Search
+  now: NowPlaying | null
+  cheers: boolean
+  queue: QueueSong[]
+  failed: { id: string; title: string; error: string; removing: boolean }[]
+  history: { title: string; meta: string[] }[]
+  name_dialog: { title: string; initial: string; error: string; can_cancel: boolean } | null
+  toast: { id: number; message: string; error: boolean } | null
+}

@@ -37,7 +37,8 @@ fn router(shared: Arc<Shared>) -> Router {
 }
 
 async fn index() -> Html<&'static str> {
-    Html(include_str!("../web/index.html"))
+    // Built from `web/` by build.rs.
+    Html(include_str!(concat!(env!("OUT_DIR"), "/web/index.html")))
 }
 
 #[derive(Deserialize)]

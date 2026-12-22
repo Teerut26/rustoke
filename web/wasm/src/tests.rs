@@ -1,0 +1,84 @@
+use serde_json::{Value, json};
+
+use crate::model::Model;
+use crate::text::*;
+use crate::view::view;
+
+fn render(m: &Model) -> Value {
+    serde_json::to_value(view(m)).unwrap()
+}
+
+fn model(state: Value) -> Model {
+    Model {
+        data: Some(serde_json::from_value(state).unwrap()),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn links_are_told_apart_from_searches() {
+    for url in [
+        "https://www.youtube.com/watch?v=a",
+        " youtu.be/a",
+        "HTTP://music.youtube.com/watch?v=a",
+        "m.youtube.com/shorts/a",
+    ] {
+        assert!(looks_like_url(url), "{url}");
+    }
+    for query in ["ลาวดวงเดือน", "youtube", "https://example.com/youtu.be/a"]
+    {
+        assert!(!looks_like_url(query), "{query}");
+    }
+}
+
+#[test]
+fn formatting() {
+    assert_eq!(fmt_time(65.4), "1:05");
+    assert_eq!(signed(3), "+3");
+    assert_eq!(signed(-2), "-2");
+    assert_eq!(signed(0.5), "+0.5");
+    assert_eq!(key_text(0), "");
+}
+
+#[test]
+fn a_full_quota_disables_results() {
+    let mut m = model(json!({ "me": { "pending_count": 3, "limit": 3 } }));
+    m.results = vec![serde_json::from_value(json!({ "video_id": "a", "title": "A" })).unwrap()];
+    assert_eq!(render(&m)["search"]["results"][0]["button"], "full");
+    m.added.insert("a".to_string());
+    assert_eq!(render(&m)["search"]["results"][0]["button"], "added");
+}
+
+#[test]
+fn only_the_owner_gets_the_remote() {
+    let song = |is_mine| {
+        model(json!({ "now_playing": {
+            "id": "1", "is_mine": is_mine, "speed": 1.0, "cuts_vocals": false,
+            "synced_lyrics": true, "lyrics_offset_ms": -500,
+        }}))
+    };
+    assert!(render(&song(false))["now"]["remote"].is_null());
+    let remote = render(&song(true))["now"]["remote"].clone();
+    assert_eq!(remote["speed"], "1.00x");
+    assert!(remote["vocal"].is_null());
+    assert_eq!(remote["lyrics"], "-0.5 วิ");
+}
+
+#[test]
+fn download_status_shows_progress_and_time() {
+    let m = model(json!({ "queue": [{
+        "id": "1", "status": "downloading", "progress_pct": 40, "elapsed_secs": 75,
+    }]}));
+    assert_eq!(render(&m)["queue"][0]["status"], "กำลังโหลด 40% · 1:15");
+}
+
+#[test]
+fn missing_tools_are_reported() {
+    let m = model(json!({ "server": {
+        "tunnel_status": "ปิดอยู่", "separation_model": "uvr_x",
+        "deps": { "checked": true, "ffmpeg": true, "sherpa": false, "demucs": false, "cloudflared": false },
+    }}));
+    let warning = render(&m)["dep_warning"].as_str().unwrap().to_string();
+    assert!(warning.contains("Sherpa-ONNX"));
+    assert!(!warning.contains("Demucs") && !warning.contains("cloudflared"));
+}

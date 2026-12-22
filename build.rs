@@ -1,0 +1,91 @@
+//! Builds the phone remote in `web/` (React + Rust WASM) into one HTML file
+//! that `src/server.rs` embeds. Needs Node.js.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn main() {
+    let root = PathBuf::from(env("CARGO_MANIFEST_DIR"));
+    let web = root.join("web");
+    let out = PathBuf::from(env("OUT_DIR")).join("web");
+
+    for input in [
+        "index.html",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "src",
+        "wasm/Cargo.toml",
+        "wasm/Cargo.lock",
+        "wasm/src",
+    ] {
+        // `src/wasm-pkg` is rewritten by every build, so list `src` without it.
+        watch(&web.join(input));
+    }
+
+    // Kept inside the project, so a broken per-user npm cache cannot stop the build.
+    let cache = root.join("target").join("npm-cache");
+    let installed = web.join("node_modules/.package-lock.json");
+    if modified(&installed) < modified(&web.join("package-lock.json")) {
+        let mut install = npm(&web);
+        install.args(["ci", "--no-audit", "--no-fund", "--cache"]);
+        run(install.arg(&cache), "npm ci");
+    }
+    let mut build = npm(&web);
+    build.args(["run", "build"]).env("RUSTOKE_WEB_OUT", &out);
+    run(&mut build, "npm run build");
+}
+
+fn env(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("{name} is set by Cargo"))
+}
+
+fn watch(path: &Path) {
+    if path.file_name().is_some_and(|name| name == "wasm-pkg") {
+        return;
+    }
+    match path.read_dir() {
+        Ok(entries) if path.ends_with("web/src") => {
+            entries.flatten().for_each(|entry| watch(&entry.path()));
+        }
+        _ => println!("cargo:rerun-if-changed={}", path.display()),
+    }
+}
+
+fn modified(path: &Path) -> Option<std::time::SystemTime> {
+    path.metadata().and_then(|m| m.modified()).ok()
+}
+
+fn npm(web: &Path) -> Command {
+    // On Windows npm is a batch file, which only `cmd` can start.
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", "npm"]);
+        command
+    } else {
+        Command::new("npm")
+    };
+    command.current_dir(web);
+    // The nested wasm build must not inherit the flags of the app's build.
+    for name in [
+        "CARGO_ENCODED_RUSTFLAGS",
+        "RUSTFLAGS",
+        "CARGO_TARGET_DIR",
+        "CARGO_BUILD_TARGET",
+        "RUSTC",
+        "RUSTC_WRAPPER",
+        "RUSTC_WORKSPACE_WRAPPER",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
+fn run(command: &mut Command, what: &str) {
+    match command.status() {
+        Ok(status) if status.success() => {}
+        Ok(status) => panic!("{what} in web/ failed: {status}"),
+        Err(e) => panic!("cannot run {what}: {e}. Building Rustoke needs Node.js 22 or newer."),
+    }
+}
