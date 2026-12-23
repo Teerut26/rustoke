@@ -175,15 +175,15 @@ fn status_label(item: &GuiQueueItem) -> (String, Color32) {
         (label, ACCENT)
     };
     match item.status {
-        SongStatus::Ready => ("พร้อมเล่น".to_string(), ACCENT),
+        SongStatus::Ready => match item.progress_pct {
+            Some(pct) => (format!("พร้อมเล่น · ตัดเสียงร้อง {pct}%"), ACCENT),
+            None => ("พร้อมเล่น".to_string(), ACCENT),
+        },
         SongStatus::Queued => ("รอคิว".to_string(), MUTED),
         SongStatus::Downloading => match item.progress_pct {
             Some(pct) => working(&format!("กำลังโหลด {pct}%")),
             None => working("กำลังโหลด"),
         },
-        SongStatus::WaitingSeparation => ("รอแยกเสียง".to_string(), MUTED),
-        SongStatus::Separating => working("กำลังแยกเสียงร้อง"),
-        SongStatus::FetchingLyrics => working("กำลังโหลดเนื้อเพลง"),
         SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED),
     }
 }

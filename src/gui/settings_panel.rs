@@ -5,28 +5,9 @@ use eframe::egui::{self, FontId, Label, RichText, Ui};
 use super::View;
 use super::theme::*;
 use super::widgets::*;
-use crate::config::{self, SPLEETER_2STEMS_MODEL, UVR_MDXNET_9482_MODEL};
+use crate::sing::MODELS;
 use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
-
-/// Selectable separation models (name, Thai description).
-const MODEL_PRESETS: &[(&str, &str)] = &[
-    ("htdemucs", "ค่าเริ่มต้นของ Demucs — สมดุลคุณภาพและความเร็ว"),
-    ("htdemucs_ft", "คุณภาพสูงสุด — ช้ากว่า htdemucs ประมาณ 4 เท่า"),
-    ("htdemucs_6s", "แยก 6 stems (ร้อง/เบส/กลอง/เปียโน/กีตาร์/อื่น ๆ)"),
-    ("mdx_extra_q", "quantized — เบาและเร็วขึ้น คุณภาพต่ำกว่า htdemucs"),
-    ("mdx_q", "quantized เล็กที่สุด — เร็วและเบาที่สุด"),
-    ("mdx_extra", "MDX extra — คุณภาพสูงกว่าแบบ quantized แต่ช้ากว่า"),
-    ("hdemucs_mmi", "รุ่นก่อนหน้า — เร็วกว่าแต่คุณภาพต่ำกว่า htdemucs"),
-    (
-        SPLEETER_2STEMS_MODEL,
-        "Spleeter 2-stems (Sherpa-ONNX) — เร็วมาก แยก 2 stems ร้อง/ดนตรี",
-    ),
-    (
-        UVR_MDXNET_9482_MODEL,
-        "UVR_MDXNET_9482 (Sherpa-ONNX) — คุณภาพสูงกว่าแต่ช้ากว่า Spleeter",
-    ),
-];
 
 fn cheers_section(ui: &mut Ui, view: &View) {
     ui.label(heading("อีโมจิเชียร์", 14.0));
@@ -35,32 +16,6 @@ fn cheers_section(ui: &mut Ui, view: &View) {
     if ui.checkbox(&mut on, label).changed() {
         view.shared.set_reactions_enabled(on);
     }
-}
-
-fn parallel_section(ui: &mut Ui, view: &View) {
-    ui.label(heading("แยกเสียงพร้อมกัน", 14.0));
-    ui.add_space(4.0);
-    let current = view.shared.parallel_separations();
-    ui.horizontal(|ui| {
-        for count in 1..=config::MAX_PARALLEL_SEPARATIONS {
-            let label = format!("{count} เพลง");
-            if ui.selectable_label(current == count, label).clicked()
-                && current != count
-                && let Err(error) = view.shared.set_parallel_separations(count)
-            {
-                eprintln!("[settings] {error}");
-            }
-        }
-    });
-    ui.add_space(4.0);
-    wrapped(
-        ui,
-        text(
-            "ใช้กับทุกโหมดที่ตัดเสียง · ยิ่งมากเครื่องยิ่งทำงานหนัก ถ้าเพลงที่เล่นอยู่กระตุกให้ลดลง · เพลงที่กำลังแยกอยู่จะทำต่อจนเสร็จ",
-            12.0,
-            DIM,
-        ),
-    );
 }
 
 fn queue_limit_section(ui: &mut Ui, view: &View) {
@@ -118,19 +73,12 @@ fn video_section(ui: &mut Ui, view: &View) {
     );
 }
 
+#[derive(Default)]
 pub struct SettingsPanel {
-    model_input: String,
     model_error: Option<String>,
 }
 
 impl SettingsPanel {
-    pub fn new(model: String) -> Self {
-        Self {
-            model_input: model,
-            model_error: None,
-        }
-    }
-
     pub fn show(&mut self, ui: &mut Ui, view: &View) {
         let height = ui.available_height().max(120.0);
         egui::ScrollArea::vertical()
@@ -139,8 +87,6 @@ impl SettingsPanel {
             .max_height(height)
             .show(ui, |ui| {
                 self.model_section(ui, view);
-                divider(ui, 16.0);
-                parallel_section(ui, view);
                 divider(ui, 16.0);
                 queue_limit_section(ui, view);
                 divider(ui, 16.0);
@@ -153,65 +99,27 @@ impl SettingsPanel {
     }
 
     fn model_section(&mut self, ui: &mut Ui, view: &View) {
-        let current = &view.server.separation_model;
-        let current_label = config::model_display_name(current);
-        ui.horizontal(|ui| {
-            ui.label(heading("โมเดลแยกเสียง", 14.0));
-            right_aligned(ui, |ui| badge(ui, &current_label, ACCENT));
-        });
+        ui.label(heading("การตัดเสียงร้อง", 14.0));
         ui.add_space(4.0);
-
-        let mut chosen: Option<String> = None;
-        egui::ComboBox::from_id_salt("demucs_model_preset")
-            .selected_text(text(&current_label, 12.5, TEXT))
-            .width(ui.available_width())
-            .show_ui(ui, |ui| {
-                for (name, description) in MODEL_PRESETS {
-                    let selected = current == name;
-                    let option = ui
-                        .selectable_label(selected, config::model_display_name(name))
-                        .on_hover_text(*description);
-                    if option.clicked() && !selected {
-                        chosen = Some(name.to_string());
-                    }
-                }
-            });
-
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let width = (ui.available_width() - 66.0).max(120.0);
-            let hint = "หรือพิมพ์ชื่อโมเดลเอง";
-            let (_, enter) = text_input(ui, &mut self.model_input, hint, width);
-            let apply = ui
-                .add(primary_btn("ใช้", 13.0, [56.0, 34.0]))
-                .on_hover_text("ใช้โมเดลนี้กับเพลงถัดไป");
-            if apply.clicked() || enter {
-                chosen = Some(self.model_input.clone());
+        let current = view.shared.separation_model();
+        for model in &MODELS {
+            let selected = model.id == current.id;
+            let label = text(model.label, 12.5, TEXT);
+            let option = ui.radio(selected, label).on_hover_text(model.id);
+            if option.clicked() && !selected {
+                self.model_error = view.shared.set_separation_model(model).err();
             }
-        });
-
-        let description = MODEL_PRESETS
-            .iter()
-            .find(|(name, _)| current == name)
-            .map_or("โมเดลกำหนดเอง", |(_, description)| description);
-        wrapped(ui, text(description, 12.0, MUTED));
+        }
+        ui.add_space(4.0);
+        wrapped(ui, text(current.description, 12.0, MUTED));
         wrapped(
             ui,
             text(
-                "ใช้กับเพลงถัดไปทันที (เพลงที่กำลังแยกเสียงอยู่ใช้โมเดลเดิม) · ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะติดตั้ง/ดาวน์โหลดโมเดลอัตโนมัติ ต้องต่ออินเทอร์เน็ต",
+                "เปลี่ยนแล้วมีผลกับเพลงที่เล่นอยู่และเพลงในคิวด้วย · ครั้งแรกที่ใช้ ระบบจะดาวน์โหลดโมเดลให้ ต้องต่ออินเทอร์เน็ต",
                 12.0,
                 DIM,
             ),
         );
-        if let Some(name) = chosen {
-            match view.shared.set_demucs_model(&name) {
-                Ok(saved) => {
-                    self.model_input = saved;
-                    self.model_error = None;
-                }
-                Err(error) => self.model_error = Some(error),
-            }
-        }
         if let Some(error) = &self.model_error {
             wrapped(ui, warning(error, 12.0));
         }

@@ -696,7 +696,7 @@ async fn convert_to_wav(
         "-ac",
         "2",
         "-ar",
-        "44100",
+        &cfg.audio_rate.to_string(),
         "-f",
         "wav",
         &out,

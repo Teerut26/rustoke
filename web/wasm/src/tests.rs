@@ -83,14 +83,28 @@ fn download_status_shows_progress_and_time() {
 }
 
 #[test]
+fn a_playable_song_shows_how_much_of_its_vocal_is_removed() {
+    let status = |progress: serde_json::Value| {
+        let m =
+            model(json!({ "queue": [{ "id": "1", "status": "ready", "progress_pct": progress }]}));
+        render(&m)["queue"][0]["status"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(status(json!(40)), "พร้อมเล่น · ตัดเสียงร้อง 40%");
+    assert_eq!(status(json!(null)), "พร้อมเล่น");
+}
+
+#[test]
 fn missing_tools_are_reported() {
     let m = model(json!({ "server": {
-        "tunnel_status": "ปิดอยู่", "separation_model": "uvr_x",
-        "deps": { "checked": true, "ffmpeg": true, "sherpa": false, "demucs": false, "cloudflared": false },
+        "tunnel_status": "ปิดอยู่",
+        "deps": { "checked": true, "ffmpeg": true, "separation": false, "cloudflared": false },
     }}));
     let warning = render(&m)["dep_warning"].as_str().unwrap().to_string();
-    assert!(warning.contains("Sherpa-ONNX"));
-    assert!(!warning.contains("Demucs") && !warning.contains("cloudflared"));
+    assert!(warning.contains("ตัวตัดเสียงร้อง"));
+    assert!(!warning.contains("cloudflared"));
 }
 
 #[test]

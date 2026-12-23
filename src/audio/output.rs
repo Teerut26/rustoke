@@ -207,7 +207,7 @@ where
                     return;
                 }
                 // Buffer underrun/overrun is usually a transient CPU spike
-                // (e.g. while Demucs separates stems). Rate-limit the log
+                // (e.g. while vocals are separated). Rate-limit the log
                 // and never surface it as a device failure.
                 let mut last = last_xrun_log.lock().unwrap_or_else(|e| e.into_inner());
                 if last.is_none_or(|t| t.elapsed() >= XRUN_LOG_INTERVAL) {

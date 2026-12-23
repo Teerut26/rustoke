@@ -101,7 +101,7 @@ impl RustokeApp {
             tab: None,
             qr: QrPanel::new(),
             history: HistoryPanel::default(),
-            settings: SettingsPanel::new(shared.demucs_model()),
+            settings: SettingsPanel::default(),
             add: AddDialog::new(),
             lyrics: None,
             picture,

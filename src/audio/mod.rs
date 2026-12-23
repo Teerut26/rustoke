@@ -10,6 +10,7 @@ mod engine;
 mod output;
 mod snapshot;
 
+pub(crate) use decode::decode_wav_stereo;
 pub use decode::parse_pcm_f32le_stereo;
 pub use engine::EngineHandle;
 #[cfg(test)]

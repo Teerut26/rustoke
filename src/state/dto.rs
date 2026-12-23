@@ -38,6 +38,8 @@ struct NowPlayingDto {
     speed: f32,
     vocal_percent: u8,
     cuts_vocals: bool,
+    /// The singer is still heard: this part is not separated yet.
+    vocal_pending: bool,
     synced_lyrics: bool,
     lyrics_offset_ms: i64,
 }
@@ -82,7 +84,7 @@ pub struct ServerDto {
     pub tunnel_error: Option<String>,
     pub local_url: String,
     pub queue_limit: usize,
-    pub separation_model: String,
+    pub separation_error: Option<String>,
     pub deps: Deps,
     pub install: InstallDto,
 }
@@ -115,13 +117,18 @@ pub struct QueueSnapshot {
     pub current: Option<Song>,
 }
 
-/// Progress + elapsed time shown while a song is being prepared.
+/// Progress + elapsed time shown while a song is downloaded, then while its
+/// vocal is separated.
 fn progress_view(song: &Song) -> (Option<u8>, Option<u64>) {
     match song.status {
-        SongStatus::Downloading | SongStatus::Separating | SongStatus::FetchingLyrics => (
+        SongStatus::Downloading => (
             song.progress_pct,
             song.prep_started.map(|t| t.elapsed().as_secs()),
         ),
+        SongStatus::Ready => {
+            let made = song.stems.as_ref().map(|stems| stems.percent());
+            (made.filter(|pct| *pct < 100), None)
+        }
         _ => (None, None),
     }
 }
@@ -199,6 +206,7 @@ impl Shared {
             speed: (snap.speed * 100.0).round() / 100.0,
             vocal_percent: (snap.vocal_gain * 100.0).clamp(0.0, 100.0).round() as u8,
             cuts_vocals: s.mode.cuts_vocals(),
+            vocal_pending: snap.vocal_pending,
             synced_lyrics: !s.lyrics.synced.is_empty(),
             lyrics_offset_ms: s.lyrics_offset_ms,
         });
@@ -244,7 +252,7 @@ impl Shared {
             tunnel_error: tunnel.error,
             local_url: self.local_url.clone(),
             queue_limit: self.queue_limit(),
-            separation_model: self.demucs_model(),
+            separation_error: self.separation_error(),
             deps: self.deps.lock().unwrap().clone(),
             install: self.install.lock().unwrap().to_dto(),
         }

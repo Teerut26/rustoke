@@ -7,7 +7,6 @@ use super::qr_panel::QrPanel;
 use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
-use crate::config;
 use crate::installer::{InstallDto, InstallStatus};
 use crate::model::SongStatus;
 use crate::state::{GuiQueueItem, ServerDto, Shared};
@@ -136,7 +135,6 @@ fn queue_summary(ui: &mut Ui, queue: &[GuiQueueItem]) {
 
 fn missing_dependencies(server: &ServerDto) -> Vec<&'static str> {
     let deps = &server.deps;
-    let uses_sherpa = config::sherpa_model(&server.separation_model).is_some();
     let tunnel_disabled = server.tunnel_status.contains("ปิด");
     [
         (
@@ -144,12 +142,8 @@ fn missing_dependencies(server: &ServerDto) -> Vec<&'static str> {
             "ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงานจนกว่าจะติดตั้งเสร็จ",
         ),
         (
-            uses_sherpa && !deps.sherpa,
-            "ไม่พบ Sherpa-ONNX — แยกเสียงร้อง/ดนตรีด้วย Spleeter/UVR ไม่ได้",
-        ),
-        (
-            !uses_sherpa && !deps.demucs,
-            "ไม่พบ Demucs — แยกเสียงร้อง/ดนตรีไม่ได้ (ติดตั้ง demucs)",
+            !deps.separation,
+            "ยังไม่มีตัวตัดเสียงร้อง — เพลงจะเล่นโดยมีเสียงร้องต้นฉบับจนกว่าจะติดตั้งเสร็จ",
         ),
         (
             !deps.cloudflared && !tunnel_disabled,
@@ -176,10 +170,6 @@ fn install_card(ui: &mut Ui, shared: &Arc<Shared>, install: &InstallDto) {
                         .desired_width(ui.available_width())
                         .desired_height(6.0),
                 );
-                if let Some(detail) = &install.detail {
-                    ui.add_space(4.0);
-                    truncated(ui, text(detail, 12.0, MUTED));
-                }
                 ui.add_space(6.0);
                 if ui.add(small_btn("ยกเลิกการติดตั้ง")).clicked() {
                     shared.cancel_install();

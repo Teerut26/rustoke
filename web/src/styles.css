@@ -119,7 +119,6 @@ h2 { display: flex; align-items: center; justify-content: space-between; margin-
 .banner.error { background: var(--red-soft); color: var(--red); }
 .install-head { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
 .install-pct { margin-left: auto; color: var(--muted); font-size: 12px; }
-.install-detail { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar { align-self: stretch; height: 4px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .bar > div { height: 100%; background: var(--accent); transition: width 0.25s; }
 

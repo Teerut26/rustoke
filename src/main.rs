@@ -12,6 +12,7 @@ mod lyrics_sync;
 mod media;
 mod model;
 mod server;
+mod sing;
 mod state;
 mod tunnel;
 mod util;
@@ -25,6 +26,8 @@ use state::{Cmd, Shared};
 use tokio::sync::mpsc;
 
 fn main() {
+    // Started by this program itself, to separate vocals.
+    sing::worker::run_if_asked();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().skip(1).any(|a| a == "--help" || a == "-h") {
         println!("{}", config::help_text());
@@ -72,6 +75,11 @@ fn run(cfg: Config) -> Result<(), String> {
         .build()
         .map_err(|e| format!("เริ่ม tokio runtime ไม่สำเร็จ: {e}"))?;
     shared.set_runtime_handle(runtime.handle().clone());
+    let separation = (shared.clone(), runtime.handle().clone());
+    std::thread::Builder::new()
+        .name("rustoke-separation".to_string())
+        .spawn(move || state::separation_loop(&separation.0, &separation.1))
+        .expect("spawn separation thread");
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let services = run_services(shared.clone(), listener, cmd_rx);
     let runtime_thread = std::thread::Builder::new()

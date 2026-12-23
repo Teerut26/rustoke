@@ -1,6 +1,6 @@
 # Rustoke 🎤
 
-คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหาเพลงและดึงเสียงจาก **YouTube Music** (ดัดแปลงจาก [ytm-rs](https://github.com/grapedjuice/ytm-rs)) ในโหมดคาราโอเกะ, เล่นวิดีโอ/วางลิงก์ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, แยกเสียงร้อง/ดนตรีด้วย **Sherpa-ONNX (Spleeter 2-stems / UVR_MDXNET_9482)** หรือ **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
+คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหาเพลงและดึงเสียงจาก **YouTube Music** (ดัดแปลงจาก [ytm-rs](https://github.com/grapedjuice/ytm-rs)) ในโหมดคาราโอเกะ, เล่นวิดีโอ/วางลิงก์ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, ตัดเสียงร้องสดระหว่างเล่นด้วย **MDX-Net (Kim_Vocal_2 / UVR_MDXNET_KARA_2)** แบบเดียวกับ ytm-rs, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
 
 รองรับ **Linux** และ **Windows**
 
@@ -21,7 +21,7 @@
 - **รีโมตของเจ้าของเพลง**: ตอนเพลงของตัวเองเล่น มือถือกดหยุด/เล่นต่อ เริ่มใหม่ ข้าม และปรับคีย์ ความเร็ว เสียงร้องนำ จังหวะเนื้อเพลงได้
 - **เลือกคีย์ก่อนถึงคิว**: ตั้งคีย์ตอนเพิ่มเพลง พอถึงคิวจะเริ่มด้วยคีย์นั้นเลย
 - **นับถอยหลัง 3-2-1**: ก่อนเข้าเนื้อหลังอินโทรหรือช่วงดนตรียาว
-- **จัดจังหวะเนื้อเพลงอัตโนมัติ**: หลังแยกเสียง ระบบเทียบเวลาเนื้อเพลงกับเสียงร้อง ถ้าเหลื่อมทั้งเพลงอย่างชัดเจน (ไม่เกิน ±60 วินาที) จะเลื่อนให้ก่อนเริ่มเล่น ถ้าไม่มั่นใจจะใช้เวลาเดิม
+- **จัดจังหวะเนื้อเพลงอัตโนมัติ**: เมื่อแยกเสียงร้องครบทั้งเพลง ระบบเทียบเวลาเนื้อเพลงกับเสียงร้อง ถ้าเหลื่อมทั้งเพลงอย่างชัดเจน (ไม่เกิน ±60 วินาที) จะเลื่อนให้เอง ถ้าไม่มั่นใจหรือมีคนปรับเองไปแล้วจะไม่แตะ
 - **แก้จังหวะเอง**: กด “ตรงนี้” ตอนนักร้องเริ่มท่อน เพื่อจัดท่อนนั้นและท่อนถัดไปให้ตรง หรือเลื่อนทั้งเพลงทีละ 0.5 วินาที (สูงสุด ±10 วินาที) จากจอหลักหรือมือถือของเจ้าของเพลง
 - **จัดการคิว**: คนร้องสลับลำดับเพลงของตัวเองได้; เจ้าภาพกด “เล่นถัดไป” แทรกเพลงได้จากจอหลัก โดยไม่นับเป็นรอบของเจ้าของเพลง
 - **อีโมจิเชียร์**: ผู้ฟังส่งจากมือถือให้ลอยขึ้นจอพร้อมชื่อ (คนละครั้งต่อประมาณ 1 วินาที; ปิดได้ในหน้าตั้งค่า)
@@ -31,7 +31,8 @@
 - **ค้นหาเพลงจาก YouTube Music (โหมดคาราโอเกะ)**: ค้นหาเพลง อัลบั้ม ศิลปิน หรือเพลย์ลิสต์ แล้วเปิดดูเพลงข้างในได้, เลื่อนลงเพื่อโหลดผลลัพธ์เพิ่ม และแก้คำที่พิมพ์ผิดให้
 - **ดึงเสียงหลายทาง (โหมดคาราโอเกะ)**: ถ้า YouTube ปฏิเสธทางหนึ่งจะลองทางถัดไปเอง (ไฟล์เสียง → HLS → client สำรอง) โหมดนี้ไม่ใช้บัญชีที่ล็อกอิน เพลงที่จำกัดอายุหรือต้องล็อกอินจึงใช้ไม่ได้
 - **โหมดวิดีโอและการอ่านลิงก์ใช้ `innertube-rs`**: เรียกผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
-- **แยกเสียง 2 stems**: `vocals.wav` + `instrumental.wav` แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดลได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที) โดยค่าเริ่มต้นคือ **Spleeter 2-stems** และมี **UVR_MDXNET_9482** (ผ่าน Sherpa-ONNX) รวมถึงโมเดล Demucs (`htdemucs` ฯลฯ) ให้เลือกในเมนูเดียวกัน
+- **ตัดเสียงร้องสดระหว่างเล่น**: ดาวน์โหลดเสร็จแล้วเล่นทันที เพลงแรกจะมีเสียงนักร้องเดิมอยู่ครู่หนึ่งแล้วค่อย ๆ เฟดออก ส่วนเพลงถัดไปในคิวถูกเตรียมล่วงหน้าจึงเริ่มแบบไม่มีเสียงร้องได้เลย ถ้าแยกไม่ทันหรือกระโดดไปช่วงที่ยังไม่ได้แยก เพลงเล่นต่อโดยมีเสียงร้องชั่วคราว ไม่หยุดรอ
+- **เลือกได้ 2 โมเดลในหน้าตั้งค่า** (มีผลทันทีกับเพลงที่เล่นอยู่และเพลงในคิว): **Kim_Vocal_2** ตัดเสียงร้องทั้งหมด (ค่าเริ่มต้น) และ **UVR_MDXNET_KARA_2** ตัดเฉพาะนักร้องนำ เหลือเสียงประสานไว้
 - **เนื้อเพลงซิงค์**: ค้นพร้อมกันจาก BiniLyrics, LyricsPlus, Musixmatch, [LRCLIB](https://lrclib.net), NetEase, QQ Music, KuGou, Genie และ ALSong แล้วเลือกผลที่ตรงที่สุด ถ้ามีเวลาระดับคำจะไล่สีตามคำ — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง กรองตามแหล่ง หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
 - **แคชชั่วคราวอัตโนมัติ**: ลบไฟล์เพลงทันทีเมื่อเล่นจบ/ข้าม/ลบ/ล้มเหลว และล้างแคชทั้งโฟลเดอร์ตอนเริ่มโปรแกรม; ไม่มีคลังเพลงถาวร
@@ -45,12 +46,11 @@
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
 | Node.js 22+ | build หน้าเว็บรีโมต (เฉพาะตอนคอมไพล์ ผู้ใช้แอปไม่ต้องมี) | <https://nodejs.org> — `cargo build` เรียก `npm` ให้เอง |
 | `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับแยกเสียง | ใช้ตัวใน `PATH` (หรือ `RUSTOKE_FFMPEG`); ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ |
-| Sherpa-ONNX + โมเดล Spleeter 2-stems / UVR_MDXNET_9482 | แยกเสียงร้อง/ดนตรี (ค่าเริ่มต้น) | ระบบติดตั้งรันไทม์และดาวน์โหลดโมเดลให้อัตโนมัติในพื้นหลัง |
-| `demucs` (+ `numpy`) | แยกเสียงร้อง/ดนตรี (ตัวเลือกเสริม) | ใช้เมื่อเลือกโมเดล Demucs; ต้องอยู่ใน `PATH` หรือกำหนด `RUSTOKE_DEMUCS` (ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติเมื่อเลือกใช้) |
+| ONNX Runtime + โมเดล MDX-Net | ตัดเสียงร้อง | ระบบดาวน์โหลดให้อัตโนมัติในพื้นหลังและตรวจ SHA-256 ก่อนใช้ |
 | `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
 
-> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบรันไทม์/โมเดลแยกเสียงที่เลือก (ค่าเริ่มต้น Spleeter 2-stems ผ่าน Sherpa-ONNX) ffmpeg หรือ cloudflared (และไม่ได้ปิด tunnel) จะเริ่มติดตั้ง/ดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ — Sherpa-ONNX และโมเดลเก็บในโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) และ Demucs (เมื่อเลือกโมเดล Demucs) จะถูกติดตั้งใน virtual environment ของแอป (`demucs-venv`) แสดงความคืบหน้า/ยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต และพร้อมใช้งานทันทีเมื่อติดตั้งเสร็จ (Demucs ครั้งแรกจะดาวน์โหลด PyTorch ประมาณหลายร้อย MB)
+> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบตัวตัดเสียงร้อง (ONNX Runtime และโมเดลที่เลือก), ffmpeg หรือ cloudflared (เมื่อไม่ได้ปิด tunnel) จะดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ ตัวตัดเสียงร้องเก็บใน `sing/` ของโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) ดูความคืบหน้าและยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต
 
 ### Ubuntu / Debian
 
@@ -59,16 +59,7 @@ sudo apt update
 sudo apt install -y build-essential pkg-config clang libclang-dev \
   libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
   libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
-  ffmpeg python3 python3-venv
-
-# Demucs (แนะนำแยก venv; ใช้ CPU torch เพื่อไม่ดาวน์โหลด CUDA ก้อนใหญ่)
-python3 -m venv ~/.venvs/demucs
-~/.venvs/demucs/bin/pip install --upgrade pip
-~/.venvs/demucs/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-~/.venvs/demucs/bin/pip install demucs numpy
-# เพื่อให้ Rustoke เรียกเจอ: ใส่ PATH หรือกำหนด RUSTOKE_DEMUCS
-echo 'export PATH="$HOME/.venvs/demucs/bin:$PATH"' >> ~/.bashrc
-# ถ้ามี NVIDIA GPU ใช้ torch เวอร์ชัน CUDA แทน đểแยกเสียงเร็วขึ้น
+  ffmpeg
 
 # cloudflared: ติดตั้งตาม https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
 # (หรือดาวน์โหลดไบนารีไปไว้ใน PATH)
@@ -85,22 +76,9 @@ echo 'export PATH="$HOME/.venvs/demucs/bin:$PATH"' >> ~/.bashrc
 ```powershell
 winget install --id Gyan.FFmpeg -e
 winget install --id Cloudflare.cloudflared -e
-winget install --id Python.Python.3.12 -e
 ```
 
-3. ติดตั้ง Demucs (CPU):
-
-```powershell
-py -m venv $env:USERPROFILE\demucs-venv
-$env:USERPROFILE\demucs-venv\Scripts\python -m pip install --upgrade pip
-$env:USERPROFILE\demucs-venv\Scripts\pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-$env:USERPROFILE\demucs-venv\Scripts\pip install demucs numpy
-# วิธีง่ายสุด: กำหนดตำแหน่ง demucs.exe ให้ Rustoke
-$env:RUSTOKE_DEMUCS = "$env:USERPROFILE\demucs-venv\Scripts\demucs.exe"
-# หรือเพิ่มเข้า PATH ถาวร
-```
-
-4. ตอนคอมไพล์ ให้ชี้ `libclang` ของ LLVM:
+3. ตอนคอมไพล์ ให้ชี้ `libclang` ของ LLVM:
 
 ```powershell
 $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
@@ -108,7 +86,7 @@ cargo build --release
 .\target\release\rustoke.exe
 ```
 
-> ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดรันไทม์/โมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต) — Spleeter 2-stems เร็วมาก, UVR_MDXNET_9482 คุณภาพสูงกว่าแต่ช้ากว่า, ส่วน Demucs จะดาวน์โหลดโมเดล `htdemucs` และใช้ CPU/เวลามากกว่า (ขึ้นกับเครื่อง)
+> ครั้งแรกที่ใช้แต่ละโมเดลต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลด (Kim_Vocal_2 ประมาณ 64 MB, UVR_MDXNET_KARA_2 ประมาณ 50 MB)
 
 ---
 
@@ -137,7 +115,7 @@ cargo build --release
 เปิดแล้ว:
 1. รอแถบสถานะมุมขวาบนขึ้น **Cloudflare Tunnel ออนไลน์** และ QR Code ปรากฏบนแผงขวา
 2. เพิ่มเพลงได้ 2 ทาง: กด **＋ เพิ่มเพลง** บนหน้าจอหลักเพื่อค้นหาหรือวางลิงก์ YouTube ในโปรแกรมเลย หรือให้เพื่อนสแกน QR → เปิดเว็บรีโมต → ตั้งชื่อเล่น → ค้นหาหรือวางลิงก์ YouTube → กดเพิ่มเข้าคิว
-3. ระบบจะดาวน์โหลด → แยกเสียงด้วย Demucs → ดึงเนื้อเพลง → เล่นอัตโนมัติเมื่อพร้อม (ถ้าระหว่างรอเพลงแรกยังไม่มีอะไรเล่น จะขึ้นหน้าจอ "พร้อมร้องเพลง")
+3. ระบบจะดาวน์โหลดแล้วเล่นทันที ระหว่างนั้นตัดเสียงร้องและดึงเนื้อเพลงไปพร้อมกัน (ถ้าระหว่างรอเพลงแรกยังไม่มีอะไรเล่น จะขึ้นหน้าจอ "พร้อมร้องเพลง")
 
 ปุ่มลัดบนหน้าจอหลัก: `Space` เล่น/หยุดชั่วคราว, `F11` เต็มจอ
 
@@ -158,9 +136,8 @@ cargo build --release
 | `RUSTOKE_PORT` | `8787` | พอร์ตเซิร์ฟเวอร์เว็บรีโมต |
 | `RUSTOKE_QUEUE_LIMIT` | `0` (ไม่จำกัด) | จำนวนเพลงสูงสุดต่อคนในคิว (ไม่นับเพลงที่กำลังเล่น/ล้มเหลว) ตั้งค่าในหน้าตั้งค่าได้ด้วย ถ้ากำหนดตัวแปรนี้จะใช้ค่านี้ตอนเปิดโปรแกรม |
 | `RUSTOKE_FFMPEG` | `ffmpeg` | path/ชื่อคำสั่ง ffmpeg |
-| `RUSTOKE_DEMUCS` | `demucs` | path/ชื่อคำสั่ง demucs |
 | `RUSTOKE_CLOUDFLARED` | `cloudflared` | path/ชื่อคำสั่ง cloudflared |
-| `RUSTOKE_DEMUCS_MODEL` | `spleeter-2stems` | ชื่อโมเดลแยกเสียง: `spleeter-2stems`, `uvr-mdxnet-9482` (Sherpa-ONNX) หรือชื่อโมเดล Demucs เช่น `htdemucs` (ถ้าตั้งไว้จะมากกว่าค่าที่เลือกและบันทึกจาก GUI) |
+| `RUSTOKE_SEPARATION_MODEL` | `Kim_Vocal_2` | โมเดลตัดเสียงร้อง: `Kim_Vocal_2` หรือ `UVR_MDXNET_KARA_2` (ถ้าตั้งไว้จะใช้แทนค่าที่บันทึกจาก GUI) |
 | `RUSTOKE_NO_TUNNEL` | – | `1` = ปิด tunnel เหมือน `--no-tunnel` |
 | `RUSTOKE_RENDERER` | อัตโนมัติ | บังคับระบบแสดงผล `wgpu` หรือ `glow` (OpenGL) — ปกติใช้ wgpu (Metal/Vulkan/DX12) และสลับไป OpenGL เองเมื่อการ์ดจอไม่รองรับ |
 | `RUSTOKE_DATA_DIR` | ตามระบบปฏิบัติการ | ตำแหน่งโฟลเดอร์ข้อมูลแอป/เครื่องมือที่ติดตั้งอัตโนมัติ |
@@ -181,11 +158,11 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-  YouTube Music + ffmpeg  Sherpa-ONNX / Demucs 2 stems    lyrics providers
-     (input.wav)           (vocals.wav, instrumental.wav)  (synced/plain)
+  YouTube Music + ffmpeg    MDX-Net ทีละช่วง ~6 วินาที      lyrics providers
+     (input.wav)             (vocals.pcm)                  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
-                       Director เลือกเพลงถัดไปที่พร้อม
+                       Director เล่นทันทีที่มี input.wav
                                       ▼
                  egui จอคาราโอเกะ + เครื่องเสียง (cpal + Rubber Band)
                                       │
@@ -196,7 +173,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 - โควตาคิวต่อคนปรับได้ที่ **ตั้งค่า → โควตาคิวของมือถือ** (ค่าเริ่มต้นคือไม่จำกัด) แต่ละคนระบุด้วย `client_id` ที่สุ่มเก็บใน `localStorage` ของเบราว์เซอร์ เพลงที่ล้มเหลวไม่นับและลบรายการได้ ส่วนเครื่องหลักเพิ่มได้ไม่จำกัดเสมอ และยังเข้าร่วมคิวแบบสลับรอบตามปกติ
 - **เพิ่มจาก playlist**: วางลิงก์ playlist หรือ Mix ของ YouTube (ทั้งบนมือถือและเครื่องหลัก) แล้วเลือกเพิ่มทีละเพลงหรือ “เพิ่มทั้งหมด” แสดงได้สูงสุด 200 เพลง ลิงก์ที่มีทั้งวิดีโอและ playlist จะถามก่อน
-- ระบบดาวน์โหลดและแยกเสียงตามลำดับที่จะได้ร้อง ครั้งละไม่กี่เพลง playlist ยาวจึงไม่ทำให้เพลงของคนอื่นต้องรอ
+- ระบบดาวน์โหลดและตัดเสียงร้องตามลำดับที่จะได้ร้อง ครั้งละไม่กี่เพลง playlist ยาวจึงไม่ทำให้เพลงของคนอื่นต้องรอ
 - เพิ่มเพลงเดิมซ้ำได้ทั้งจากเครื่องหลักและมือถือ แม้เพลงนั้นยังอยู่ในคิวหรือกำลังเล่น (มือถือนับรวมในโควตาต่อคนตามปกติ) ส่วน “เพิ่มทั้งหมด” ของ playlist จะเพิ่มเฉพาะเพลงที่ยังไม่ได้กดเพิ่มจากรายการนั้น
 - ลำดับคิวคำนวณแบบ **round-robin**: เลือกเจ้าของคิวที่ "ได้เล่นล่าสุดนานที่สุด" ก่อน (ถ้ายังไม่เคยเล่นมาก่อน เรียงตามเวลาที่เพิ่มเพลง) ภายในคิวของคนคนเดียวกันเรียงตามลำดับที่เพิ่ม (FIFO)
 - เจ้าของเพลงลบเพลงของตัวเองในคิว/รายการที่ล้มเหลวได้; เครื่องหลัก (หน้าจอ egui) ลบ/ข้ามเพลงใดก็ได้
@@ -205,10 +182,10 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 ### ไฟล์และแคชชั่วคราว
 
 - แคชอยู่ที่ `<temp>/rustoke/p<port>/cache/<song-id>/` (Linux: `/tmp/rustoke/p8787/cache/...`, Windows: `%TEMP%\rustoke\p8787\cache\...`)
-- ระหว่างเตรียมเพลงจะมี `input.wav` แล้วเปลี่ยนเป็น `vocals.wav` + `instrumental.wav` (ลบโฟลเดอร์ `separated/` และ `input.wav` ทิ้ง)
+- แต่ละเพลงมี `input.wav` (เพลงเต็ม) และ `vocals.pcm` (เสียงร้องที่แยกแล้ว เขียนเพิ่มทีละช่วง)
 - เมื่อเพลงเล่นจบ, ถูกข้าม, ถูกลบก่อนเล่น, หรือล้มเหลว → ลบโฟลเดอร์เพลงนั้นทันที และตอนเริ่มโปรแกรมจะล้างแคชของพอร์ตนั้นทิ้ง (ไม่เก็บคลังเพลงถาวร)
-- ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; แยกเสียงพร้อมกันได้ 1–4 เพลง ค่าเริ่มต้น 2 ปรับได้ในแผงตั้งค่าบนเครื่องหลัก (Demucs/UVR ใช้ซีพียูหนัก), ดาวน์โหลดพร้อมกันได้ 2 เพลง
-- การตั้งค่าจาก GUI (เช่น โมเดลแยกเสียง) เก็บที่ `<app-data>/rustoke/settings.json` (`RUSTOKE_DATA_DIR` ถ้ากำหนด) — ครั้งแรกที่ใช้โมเดลใหม่ ระบบจะดาวน์โหลดรันไทม์/โมเดลให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต)
+- ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; ตัดเสียงร้องทีละเพลง ดาวน์โหลดพร้อมกันได้ 2 เพลง
+- การตั้งค่าจาก GUI (เช่น โมเดลแยกเสียง) เก็บที่ `<app-data>/rustoke/settings.json` (`RUSTOKE_DATA_DIR` ถ้ากำหนด) — ครั้งแรกที่ใช้แต่ละโมเดล ระบบจะดาวน์โหลดให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต)
 
 ### เนื้อเพลง
 
@@ -220,7 +197,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 
 ### เสียง
 
-- โหลด `instrumental.wav` + `vocals.wav` เข้าหน่วยความจำ, resample เป็น sample rate ของอุปกรณ์ (Catmull-Rom), ผสมตามสัดส่วนเสียงร้อง (`vocal_gain` 0 = คาราโอเกะ, 1 = ต้นฉบับ)
+- แปลงเพลงเป็น sample rate ของอุปกรณ์ตั้งแต่ตอนดาวน์โหลด เล่นเพลงเต็มแล้วหักเสียงร้องที่แยกได้ออกตามระดับเสียงร้อง (`vocal_gain` 0 = คาราโอเกะ, 1 = ต้นฉบับ) เฟด 0.4 วินาทีเมื่อเริ่มหรือหยุดตัด
 - Rubber Band แบบ realtime (R3/Finer + Formant Preserved) ทำหน้าที่ pitch shift และ time stretch อิสระต่อกัน
 - ถ้าไม่พบอุปกรณ์เสียงเอาต์พุต จะ fallback เป็นโหมด null audio (คิว/เวลาเดินต่อแต่ไม่มีเสียง) พร้อมแจ้งเตือนบนหน้าจอ
 
@@ -230,7 +207,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 - ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
 - วิดีโอ YouTube บางคลิปอาจเล่น/ดาวน์โหลดไม่ได้ถ้าต้องล็อกอิน จำกัดอายุ หรือถูกจำกัดตามภูมิภาค/IP ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่ง OAuth token ของ YouTube on TV (`Authorization: Bearer`) ให้ InnerTube โดยตรง และจะลองแบบไม่ล็อกอินให้อีกทางสำหรับคลิปสาธารณะ
 - ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json`, สิทธิ์ 600 บน Unix) — ห้ามแชร์ไฟล์นี้ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
-- ครั้งแรกของแต่ละโมเดลต้องอินเทอร์เน็ตสำหรับดาวน์โหลดรันไทม์/โมเดล; Spleeter 2-stems เร็ว (เร็วกว่าเวลาจริงหลายเท่า), UVR_MDXNET_9482 ช้ากว่าเล็กน้อย, ส่วน Demucs บน CPU ล้วนใช้เวลาประมาณความยาวเพลงหรือมากกว่า
+- ตัวตัดเสียงร้องรันแยกเป็นโปรเซสลูก (`rustoke --sing-worker`) ใช้ CoreML บน macOS, DirectML บน Windows และซีพียูบน Linux ถ้า GPU ใช้ไม่ได้จะสลับไปซีพียูเอง และปิดตัวเมื่อว่าง 2 นาที
+- ระหว่างตัดเสียงใช้หน่วยความจำมาก: วัดบน Mac M1 ได้ประมาณ 4.2 GB (Kim_Vocal_2) และ 3.5 GB (UVR_MDXNET_KARA_2) เครื่องที่ช้ากว่าเวลาจริงจะได้ยินเสียงร้องเป็นช่วง ๆ ในเพลงแรก
 
 ---
 
@@ -245,10 +223,11 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/ytm/` | YouTube Music สำหรับโหมดคาราโอเกะ ดัดแปลงจาก ytm-rs: ค้นหาและเปิดอัลบั้ม/ศิลปิน/เพลย์ลิสต์ (`mod.rs`, `parse.rs`), เรียก API (`api.rs`), ดึงเสียงหลายทาง (`player.rs`) |
 | `src/youtube/` | ค้นหาวิดีโอ/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
 | `src/youtube_auth/` | ล็อกอิน YouTube แบบ Smart TV: สถานะและ client ที่ล็อกอิน (`mod.rs`), device code (`oauth.rs`), เก็บ OAuth token (`tokens.rs`) |
-| `src/media.rs` | แยกเสียง 2 stems (Sherpa-ONNX Spleeter/UVR และ Demucs), ตรวจ dependency, helper รันคำสั่ง |
+| `src/sing/` | ตัดเสียงร้องสด ดัดแปลงจาก ytm-rs: รายการโมเดล (`mod.rs`), ไฟล์ที่ต้องดาวน์โหลด (`files.rs`), โปรเซสลูกที่รันโมเดล (`worker.rs`), เริ่ม/คุยกับโปรเซสลูก (`client.rs`, `proto.rs`), เสียงร้องที่แยกแล้วของแต่ละเพลง (`stems.rs`) |
+| `src/media.rs` | ตรวจ dependency, helper รันคำสั่ง |
 | `src/video.rs` | ถอดรหัสวิดีโอด้วย ffmpeg ให้ตรงกับเวลาเพลง |
-| `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), `sherpa.rs`, `demucs.rs`, `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
-| `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), อีโมจิ (`reactions.rs`), เตรียมเพลง (`pipeline.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
+| `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), ตัวตัดเสียงร้อง (`sing.rs`), `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
+| `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), อีโมจิ (`reactions.rs`), เตรียมเพลง (`pipeline.rs`), เลือกช่วงที่จะตัดเสียงร้องต่อไป (`separation.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
 | `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน cpal/null audio (`output.rs`, `consumer.rs`), decode/resample (`decode.rs`), `snapshot.rs` |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |

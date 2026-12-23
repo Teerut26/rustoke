@@ -115,10 +115,17 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
         return;
     }
     let karaoke = view.engine.vocal_gain < 0.01;
+    // The singer is still heard until this part is separated.
+    let error = view.server.separation_error.as_deref();
+    let (karaoke_label, karaoke_hint) = match (karaoke && view.engine.vocal_pending, error) {
+        (false, _) => ("คาราโอเกะ", "ตัดเสียงร้องออก"),
+        (true, None) => ("กำลังตัดเสียง…", "เสียงร้องจะหายไปเมื่อแยกช่วงนี้เสร็จ"),
+        (true, Some(error)) => ("ตัดเสียงไม่ได้", error),
+    };
     let width = SOUND_BTN[0] * 2.0 + gap;
     centered_row(ui, Vec2::new(width, SOUND_BTN[1]), |ui| {
         for (label, hint, selected, gain) in [
-            ("คาราโอเกะ", "ตัดเสียงร้องออก", karaoke, 0.0),
+            (karaoke_label, karaoke_hint, karaoke, 0.0),
             ("เสียงต้นฉบับ", "เปิดเสียงร้องต้นฉบับ", !karaoke, 1.0),
         ] {
             let button = choice_btn(label, selected && enabled).min_size(SOUND_BTN.into());

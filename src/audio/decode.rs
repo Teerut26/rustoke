@@ -26,7 +26,7 @@ pub fn parse_pcm_f32le_stereo(bytes: &[u8]) -> Vec<StereoFrame> {
 }
 
 /// Decode a WAV file to stereo f32 frames, resampled to `target_rate`.
-pub(super) fn decode_wav_stereo(path: &Path, target_rate: u32) -> Result<Vec<StereoFrame>, String> {
+pub fn decode_wav_stereo(path: &Path, target_rate: u32) -> Result<Vec<StereoFrame>, String> {
     let reader = hound::WavReader::open(path)
         .map_err(|e| format!("เปิดไฟล์เสียง {} ไม่สำเร็จ: {e}", path.display()))?;
     let spec = reader.spec();

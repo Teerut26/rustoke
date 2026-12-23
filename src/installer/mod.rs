@@ -1,60 +1,47 @@
-//! Automatic installation of external tools: ffmpeg, Sherpa-ONNX + models,
-//! Demucs and cloudflared.
+//! Automatic installation of external tools: ffmpeg, vocal separation (ONNX
+//! Runtime + models) and cloudflared.
 
 mod cloudflared;
-mod demucs;
 mod ffmpeg;
 mod paths;
 mod process;
-mod sherpa;
+mod sing;
 
 use std::sync::Arc;
 
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::config::{self, SherpaModel};
+use crate::sing::{Model, files};
 use crate::state::{Shared, refresh_dependencies};
 
-pub use demucs::ensure_demucs_diffq;
 pub use ffmpeg::ensure_ffmpeg_ready;
-use paths::sherpa_model_ready;
-pub use paths::{
-    app_data_dir, managed_sherpa_program, model_needs_diffq, resolve_cloudflared, resolve_demucs,
-    resolve_ffmpeg, sherpa_available, sherpa_ready_for, spleeter_accompaniment_path,
-    spleeter_vocals_path, uvr_model_path,
-};
+pub use paths::{app_data_dir, resolve_cloudflared, resolve_ffmpeg};
 use process::or_cancelled;
-pub use sherpa::ensure_sherpa_ready;
+pub use sing::{ensure_separation_ready, remove_damaged};
 
 /// Something the installer can set up.
 #[derive(Clone, Copy, Debug)]
 enum Tool {
     Cloudflared,
-    Demucs,
     Ffmpeg,
-    Sherpa,
-    SherpaModel,
+    Separation,
 }
 
 impl Tool {
     fn key(self) -> &'static str {
         match self {
             Tool::Cloudflared => "cloudflared",
-            Tool::Demucs => "demucs",
             Tool::Ffmpeg => "ffmpeg",
-            Tool::Sherpa => "sherpa-onnx",
-            Tool::SherpaModel => "sherpa-model",
+            Tool::Separation => "separation",
         }
     }
 
     fn label(self) -> &'static str {
         match self {
             Tool::Cloudflared => "cloudflared",
-            Tool::Demucs => "Demucs",
             Tool::Ffmpeg => "ffmpeg",
-            Tool::Sherpa => "Sherpa-ONNX",
-            Tool::SherpaModel => "โมเดลแยกเสียง Sherpa-ONNX",
+            Tool::Separation => "ตัวตัดเสียงร้อง",
         }
     }
 }
@@ -74,7 +61,6 @@ pub struct InstallState {
     status: InstallStatus,
     tool: Option<&'static str>,
     message: String,
-    detail: Option<String>,
     progress: u8,
     error: Option<String>,
     cancel: Option<CancellationToken>,
@@ -86,7 +72,6 @@ impl InstallState {
             status: self.status,
             tool: self.tool,
             message: self.message.clone(),
-            detail: self.detail.clone(),
             progress: self.progress,
             error: self.error.clone(),
         }
@@ -98,7 +83,6 @@ pub struct InstallDto {
     pub status: InstallStatus,
     pub tool: Option<&'static str>,
     pub message: String,
-    pub detail: Option<String>,
     pub progress: u8,
     pub error: Option<String>,
 }
@@ -159,27 +143,14 @@ fn set_progress(shared: &Shared, tool: Tool, message: &str, progress: u8) {
     }
     st.tool = Some(tool.key());
     st.message = message.to_string();
-    st.detail = None;
     st.progress = progress.min(100);
     st.error = None;
-}
-
-fn set_detail(shared: &Shared, line: &str) {
-    let mut st = shared.install.lock().unwrap();
-    if st.status != InstallStatus::Installing {
-        return;
-    }
-    let clean: String = line.chars().take(180).collect();
-    if !clean.is_empty() {
-        st.detail = Some(clean);
-    }
 }
 
 fn finish_success(shared: &Shared, message: &str) {
     let mut st = shared.install.lock().unwrap();
     st.status = InstallStatus::Success;
     st.message = message.to_string();
-    st.detail = None;
     st.progress = 100;
     st.error = None;
     st.cancel = None;
@@ -190,7 +161,6 @@ fn finish_failed(shared: &Shared, error: &str) {
     let mut st = shared.install.lock().unwrap();
     st.status = InstallStatus::Failed;
     st.message = "ติดตั้งอัตโนมัติไม่สำเร็จ".to_string();
-    st.detail = None;
     st.error = Some(error.to_string());
     st.cancel = None;
 }
@@ -205,17 +175,8 @@ fn missing_tools(shared: &Shared) -> Vec<Tool> {
     if !deps.cloudflared && !shared.config.no_tunnel {
         missing.push(Tool::Cloudflared);
     }
-    match config::sherpa_model(&shared.demucs_model()) {
-        Some(model) => {
-            if !sherpa_available() {
-                missing.push(Tool::Sherpa);
-            }
-            if !sherpa_model_ready(model) {
-                missing.push(Tool::SherpaModel);
-            }
-        }
-        None if !deps.demucs => missing.push(Tool::Demucs),
-        None => {}
+    if !files::installed(shared.separation_model()) {
+        missing.push(Tool::Separation);
     }
     missing
 }
@@ -247,7 +208,7 @@ async fn install_missing(
         return Ok("ทุกอย่างพร้อมใช้งานแล้ว");
     }
     // Keep installing the model that was selected when the work was planned.
-    let model = config::sherpa_model(&shared.demucs_model());
+    let model = shared.separation_model();
     let mut problems: Vec<String> = Vec::new();
     for tool in tools {
         if cancel.is_cancelled() {
@@ -279,16 +240,12 @@ async fn install_missing(
 async fn install_tool(
     shared: &Shared,
     tool: Tool,
-    model: Option<SherpaModel>,
+    model: &'static Model,
     cancel: &CancellationToken,
 ) -> Result<(), InstallError> {
-    match (tool, model) {
-        (Tool::Cloudflared, _) => cloudflared::install(shared, cancel).await,
-        (Tool::Ffmpeg, _) => ffmpeg::install(shared, cancel).await,
-        (Tool::Demucs, _) => demucs::install(shared, cancel).await,
-        (Tool::Sherpa, _) => sherpa::install_runtime(shared, cancel).await,
-        (Tool::SherpaModel, Some(model)) => sherpa::install_model(shared, model, cancel).await,
-        // The user switched to a Demucs model in the meantime.
-        (Tool::SherpaModel, None) => Ok(()),
+    match tool {
+        Tool::Cloudflared => cloudflared::install(shared, cancel).await,
+        Tool::Ffmpeg => ffmpeg::install(shared, cancel).await,
+        Tool::Separation => sing::install(shared, model, cancel).await,
     }
 }

@@ -6,7 +6,6 @@ export interface Install {
   installing: boolean
   message: string
   progress: number
-  detail: string
   error: string
   busy: boolean
 }

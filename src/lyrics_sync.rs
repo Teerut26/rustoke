@@ -1,8 +1,7 @@
 //! Fit synced lyrics to the separated vocal track: find the one time shift that
 //! best puts the line starts where the singer actually comes in.
 
-use std::path::Path;
-
+use crate::audio::StereoFrame;
 use crate::model::Lyrics;
 
 /// Length of one loudness frame.
@@ -23,50 +22,28 @@ const SHIFT_COST: f32 = 0.002;
 
 /// Milliseconds to add to the lyric times (positive: show later), or `None`
 /// when the vocals do not point clearly enough to a shift.
-pub fn estimate_offset_ms(vocals: &Path, lyrics: &Lyrics) -> Option<i64> {
-    best_shift(&voice_activity(vocals)?, lyrics)
+pub fn estimate_offset_ms(vocal: &[StereoFrame], rate: u32, lyrics: &Lyrics) -> Option<i64> {
+    best_shift(&voice_activity(vocal, rate)?, lyrics)
 }
 
-/// Which frames of the vocal track have singing in them.
-fn voice_activity(path: &Path) -> Option<Vec<bool>> {
-    let mut reader = hound::WavReader::open(path).ok()?;
-    let spec = reader.spec();
-    let per_frame =
-        (i64::from(spec.sample_rate) * i64::from(spec.channels) * FRAME_MS / 1000) as usize;
+/// Which frames of the vocal have singing in them.
+fn voice_activity(vocal: &[StereoFrame], rate: u32) -> Option<Vec<bool>> {
+    let per_frame = (i64::from(rate) * FRAME_MS / 1000) as usize;
     if per_frame == 0 {
         return None;
     }
-    let loudness = match spec.sample_format {
-        hound::SampleFormat::Float => frame_db(reader.samples::<f32>(), 1.0, per_frame),
-        hound::SampleFormat::Int => {
-            let full_scale = (1u64 << (spec.bits_per_sample.max(1) - 1)) as f32;
-            frame_db(reader.samples::<i32>(), full_scale, per_frame)
-        }
-    }?;
+    let loudness: Vec<f32> = vocal
+        .chunks_exact(per_frame)
+        .map(|frame| {
+            let sum: f64 = frame.iter().flatten().map(|&v| f64::from(v).powi(2)).sum();
+            10.0 * (sum / (2 * per_frame) as f64).max(1e-12).log10() as f32
+        })
+        .collect();
     let mut sorted = loudness.clone();
     sorted.sort_by(f32::total_cmp);
     let loud = *sorted.get(sorted.len() * 95 / 100)?;
     let threshold = (loud - SILENCE_DB).max(-50.0);
     Some(loudness.iter().map(|&db| db > threshold).collect())
-}
-
-fn frame_db<S: Into<f64>>(
-    samples: impl Iterator<Item = Result<S, hound::Error>>,
-    full_scale: f32,
-    per_frame: usize,
-) -> Option<Vec<f32>> {
-    let mut frames = Vec::new();
-    let (mut sum, mut count) = (0.0f64, 0usize);
-    for sample in samples {
-        let value = sample.ok()?.into() / f64::from(full_scale);
-        sum += value * value;
-        count += 1;
-        if count == per_frame {
-            frames.push(10.0 * (sum / count as f64).max(1e-12).log10() as f32);
-            (sum, count) = (0.0, 0);
-        }
-    }
-    Some(frames)
 }
 
 fn best_shift(active: &[bool], lyrics: &Lyrics) -> Option<i64> {
@@ -155,22 +132,10 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_wav_file() {
-        let path = std::env::temp_dir().join(format!("rustoke-{}.wav", uuid::Uuid::new_v4()));
-        let spec = hound::WavSpec {
-            channels: 1,
-            sample_rate: 8_000,
-            bits_per_sample: 16,
-            sample_format: hound::SampleFormat::Int,
-        };
-        let mut writer = hound::WavWriter::create(&path, spec).unwrap();
-        for i in 0..1_600 {
-            writer
-                .write_sample(if i < 800 { 0i16 } else { 8_000 })
-                .unwrap();
-        }
-        writer.finalize().unwrap();
-        assert_eq!(voice_activity(&path).unwrap(), [false, false, true, true]);
-        std::fs::remove_file(path).unwrap();
+    fn singing_is_told_from_silence() {
+        let mut vocal = vec![[0.0, 0.0]; 800];
+        vocal.extend([[0.25, 0.25]; 800]);
+        let active = voice_activity(&vocal, 8_000).unwrap();
+        assert_eq!(active, [false, false, true, true]);
     }
 }

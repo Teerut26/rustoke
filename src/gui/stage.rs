@@ -42,7 +42,7 @@ pub fn show(
     } else {
         let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่";
         let position = view.engine.position_secs - song.lyrics_offset_secs();
-        lyrics_view(ui, &song.lyrics, position, MAIN_MAX_LINE, Some(hint));
+        lyrics_view(ui, song, position, MAIN_MAX_LINE, Some(hint));
     }
 }
 
@@ -57,7 +57,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
         let position = view.engine.position_secs - song.lyrics_offset_secs();
-        lyrics_view(ui, &song.lyrics, position, DISPLAY_MAX_LINE, None);
+        lyrics_view(ui, song, position, DISPLAY_MAX_LINE, None);
     }
 }
 
@@ -233,11 +233,12 @@ impl VideoPicture {
 /// `missing_hint` tells the operator how to load lyrics when there are none.
 fn lyrics_view(
     ui: &mut Ui,
-    lyrics: &Lyrics,
+    song: &Song,
     position_secs: f64,
     max_line: f32,
     missing_hint: Option<&str>,
 ) {
+    let lyrics = &song.lyrics;
     if !lyrics.synced.is_empty() {
         synced_lyrics(ui, lyrics, position_secs, max_line);
     } else if let Some(plain) = lyrics.plain.as_deref().filter(|p| !p.trim().is_empty()) {
@@ -261,6 +262,11 @@ fn lyrics_view(
                     }
                 });
             });
+    } else if song.lyrics_loading {
+        centered_block(ui, "lyrics_loading", 480.0, |ui| {
+            ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));
+            ui.label(heading("กำลังหาเนื้อเพลง...", 18.0));
+        });
     } else {
         centered_block(ui, "no_lyrics", 480.0, |ui| {
             ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));

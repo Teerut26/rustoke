@@ -5,13 +5,14 @@ use std::sync::Arc;
 use super::{Shared, TUNNEL_DISABLED_STATUS};
 use crate::installer;
 use crate::media::{self, Deps};
+use crate::sing::files;
 
 /// Probe external tools and publish the result. `None` when shutting down.
 async fn check_and_publish(shared: &Shared) -> Option<Deps> {
     let deps = media::check_dependencies(
         &shared.ffmpeg_program(),
-        &shared.demucs_program(),
         &shared.cloudflared_program(),
+        files::installed(shared.separation_model()),
     )
     .await;
     if shared.shutdown.is_cancelled() {
@@ -40,10 +41,10 @@ pub async fn dependency_check_task(shared: Arc<Shared>) {
         t.error = Some("ไม่พบโปรแกรม cloudflared ใน PATH (ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED)".to_string());
     }
 
-    // Auto-install ffmpeg, what the selected model needs (Demucs or Sherpa-ONNX runtime +
-    // model), plus cloudflared only when the tunnel is enabled.
+    // Auto-install ffmpeg, what the selected model needs, plus cloudflared only when
+    // the tunnel is enabled.
     let needs_cloudflared = tunnel_enabled && !deps.cloudflared;
-    if (!deps.ffmpeg || shared.separation_needs_install(deps.demucs) || needs_cloudflared)
+    if (!deps.ffmpeg || !deps.separation || needs_cloudflared)
         && let Err(e) = installer::start(shared.clone())
     {
         eprintln!("[install] เริ่มติดตั้งอัตโนมัติไม่ได้: {e}");

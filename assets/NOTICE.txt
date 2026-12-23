@@ -5,8 +5,15 @@ Source: https://github.com/googlefonts/noto-fonts / https://fonts.google.com/not
 
 Bundled unmodified for rendering Thai text in the Rustoke egui interface.
 
-ytm-rs (src/ytm/)
+ytm-rs (src/ytm/, src/sing/)
 Licensed under the GNU General Public License, version 3 only (see LICENSE).
 Source: https://github.com/grapedjuice/ytm-rs (revision 7b8b6f0)
 
-Its YouTube Music search and audio stream code was adapted for Rustoke's karaoke mode.
+Its YouTube Music search, audio stream and live vocal separation code was adapted for Rustoke.
+
+Downloaded when first needed, not bundled:
+
+ONNX Runtime (https://github.com/microsoft/onnxruntime), Copyright (c) Microsoft Corporation, MIT License.
+DirectML (Windows only, https://www.nuget.org/packages/Microsoft.AI.DirectML), under Microsoft's own license terms.
+Kim_Vocal_2 and UVR_MDXNET_KARA_2 vocal separation models, from the Ultimate Vocal Remover model
+repository (https://github.com/TRvlvr/model_repo).

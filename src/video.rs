@@ -659,9 +659,7 @@ mod tests {
         assert!(wait_until(6.0, || video.poll_ready().unwrap()));
 
         let rate = engine.output_rate() as usize;
-        engine
-            .load_pcm(vec![[0.0; 2]; rate * 60], Vec::new(), 1.0)
-            .unwrap();
+        engine.load_pcm(vec![[0.0; 2]; rate * 60]).unwrap();
         player.start(video, engine.clone());
         let first = player.take_frame_if_new(0).expect("a picture at once");
         assert!(wait_until(1.0, || {
@@ -726,9 +724,7 @@ mod tests {
             println!("{quality:?}: opened in {:?}", start.elapsed());
 
             let rate = engine.output_rate() as usize;
-            engine
-                .load_pcm(vec![[0.0; 2]; rate * 200], Vec::new(), 1.0)
-                .unwrap();
+            engine.load_pcm(vec![[0.0; 2]; rate * 200]).unwrap();
             player.start(video, engine.clone());
             for target in [64.0, 150.0, 20.0] {
                 thread::sleep(Duration::from_secs(2));

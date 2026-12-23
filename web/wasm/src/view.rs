@@ -27,7 +27,6 @@ struct InstallView {
     installing: bool,
     message: String,
     progress: u8,
-    detail: String,
     error: String,
     busy: bool,
 }
@@ -224,13 +223,8 @@ fn dep_warning(server: &Server) -> Option<String> {
     if deps.ffmpeg == Some(false) {
         messages.push("เครื่องหลักยังไม่พร้อม: ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่สำเร็จ");
     }
-    let model = &server.separation_model;
-    if model.starts_with("spleeter") || model.starts_with("uvr") {
-        if deps.sherpa == Some(false) {
-            messages.push("เครื่องหลักยังไม่พร้อม: ไม่พบ Sherpa-ONNX — จะแยกเสียงร้องไม่ได้");
-        }
-    } else if deps.demucs == Some(false) {
-        messages.push("เครื่องหลักยังไม่พร้อม: ไม่พบ Demucs — จะแยกเสียงร้องไม่ได้");
+    if deps.separation == Some(false) {
+        messages.push("เครื่องหลักยังไม่มีตัวตัดเสียงร้อง — เพลงจะมีเสียงร้องต้นฉบับจนกว่าจะติดตั้งเสร็จ");
     }
     if deps.cloudflared == Some(false) && !server.tunnel_status.contains("ปิด") {
         messages.push("เครื่องหลักยังไม่พร้อม: ไม่พบ cloudflared — เปิด Cloudflare Quick Tunnel ไม่ได้");
@@ -257,7 +251,6 @@ fn install(server: &Server, busy: bool) -> Option<InstallView> {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| fallback.to_string()),
         progress: install.progress.unwrap_or(0.0).clamp(0.0, 100.0).round() as u8,
-        detail: install.detail.clone().unwrap_or_default(),
         error: install.error.clone().unwrap_or_default(),
         busy,
     })
@@ -379,7 +372,12 @@ fn now(np: &NowPlaying) -> NowView {
             ready: np.ready,
             key: signed(np.key),
             speed: format!("{:.2}x", np.speed),
-            vocal: np.cuts_vocals.then(|| format!("{}%", np.vocal_percent)),
+            vocal: np
+                .cuts_vocals
+                .then(|| match np.vocal_pending && np.vocal_percent == 0 {
+                    true => "กำลังตัด…".to_string(),
+                    false => format!("{}%", np.vocal_percent),
+                }),
             lyrics: np
                 .synced_lyrics
                 .then(|| format!("{} วิ", signed(np.lyrics_offset_ms as f64 / 1000.0))),
@@ -391,9 +389,6 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
     let (label, tone) = match item.status.as_str() {
         "ready" => ("พร้อมเล่น", "ready"),
         "downloading" => ("กำลังโหลด", "working"),
-        "waiting_separation" => ("รอแยกเสียง", "queued"),
-        "separating" => ("กำลังแยกเสียงร้อง", "working"),
-        "fetching" => ("กำลังโหลดเนื้อเพลง", "working"),
         "queued" | "" => ("รอคิว", "queued"),
         other => (other, "queued"),
     };
@@ -402,6 +397,9 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
     let progress = item.progress_pct.filter(|_| item.status == "downloading");
     if let Some(pct) = progress {
         status.push_str(&format!(" {pct}%"));
+    }
+    if let Some(pct) = item.progress_pct.filter(|_| item.status == "ready") {
+        status.push_str(&format!(" · ตัดเสียงร้อง {pct}%"));
     }
     if let Some(secs) = item.elapsed_secs.filter(|_| working) {
         status.push_str(&format!(" · {}", fmt_time(secs as f64)));

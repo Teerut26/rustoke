@@ -86,7 +86,10 @@ impl Shared {
         let id = song.id.clone();
         {
             let mut inner = self.inner.lock().unwrap();
-            inner.current.take_if(|current| current.id == id);
+            // The copy in the queue may have got its lyrics since.
+            if let Some(current) = inner.current.take_if(|current| current.id == id) {
+                song = current;
+            }
             self.stop_playback();
             if youtube::is_download_blocked_error(&message) {
                 inner.pending.push(song);
@@ -100,8 +103,7 @@ impl Shared {
                 song = inner.pending.pop().expect("pushed above");
             }
             song.status = SongStatus::Failed(message);
-            song.instrumental_path = None;
-            song.vocal_path = None;
+            song.stems = None;
             inner.pending.push(song);
         }
         let _ = std::fs::remove_dir_all(workdir);
@@ -148,18 +150,16 @@ impl Shared {
         };
         if song.mode == PlayMode::Video {
             let (video, pcm) = video.ok_or("ไม่ได้รับข้อมูลเสียงจากวิดีโอ".to_string())?;
-            self.load_blocking(move |engine| engine.load_pcm(pcm, Vec::new(), 1.0))
+            self.load_blocking(move |engine| engine.load_pcm(pcm))
                 .await
                 .map_err(|e| format!("โหลดเสียงจากสตรีมวิดีโอไม่สำเร็จ: {e}"))?;
             return Ok(Some(video));
         }
 
-        let (Some(instrumental), Some(vocals)) =
-            (song.instrumental_path.clone(), song.vocal_path.clone())
-        else {
-            return Err("ไม่พบไฟล์เสียงที่แยกไว้".to_string().into());
+        let Some(stems) = song.stems.clone() else {
+            return Err("ไม่พบไฟล์เสียงของเพลง".to_string().into());
         };
-        self.load_blocking(move |engine| engine.load_wavs(&instrumental, &vocals))
+        self.load_blocking(move |engine| engine.load_stems(stems))
             .await
             .map_err(|e| format!("โหลดไฟล์เสียงไม่สำเร็จ: {e}"))?;
         Ok(video.map(|(video, _)| video))
@@ -203,7 +203,7 @@ impl Shared {
     }
 
     /// Resolve fresh stream URLs (they expire over time), then open the picture
-    /// while decoding the audio. URLs may hit client-specific range gates/403s,
+    /// while decoding the audio (only for songs that play it as it is). URLs may hit client-specific range gates/403s,
     /// so retry with another client. If only the picture keeps failing, the
     /// song is played without it.
     async fn open_video_streams(
@@ -233,7 +233,12 @@ impl Shared {
                     quality: streams.quality,
                 },
             );
-            match self.decode_stream_audio(&streams).await {
+            let audio = if song.mode.cuts_vocals() {
+                Ok(Vec::new())
+            } else {
+                self.decode_stream_audio(&streams).await
+            };
+            match audio {
                 Ok(pcm) => {
                     let ready = match video {
                         Ok(video) => self.wait_for_picture(video, song, rx).await,

@@ -30,6 +30,7 @@ pub struct NowPlaying {
     pub speed: f64,
     pub vocal_percent: u8,
     pub cuts_vocals: bool,
+    pub vocal_pending: bool,
     pub synced_lyrics: bool,
     pub lyrics_offset_ms: i64,
 }
@@ -72,7 +73,6 @@ pub struct Me {
 #[serde(default)]
 pub struct Server {
     pub tunnel_status: String,
-    pub separation_model: String,
     pub deps: Deps,
     pub install: Install,
 }
@@ -82,8 +82,7 @@ pub struct Server {
 pub struct Deps {
     pub checked: bool,
     pub ffmpeg: Option<bool>,
-    pub sherpa: Option<bool>,
-    pub demucs: Option<bool>,
+    pub separation: Option<bool>,
     pub cloudflared: Option<bool>,
 }
 
@@ -93,7 +92,6 @@ pub struct Install {
     pub status: String,
     pub message: Option<String>,
     pub progress: Option<f64>,
-    pub detail: Option<String>,
     pub error: Option<String>,
 }
 

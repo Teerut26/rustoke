@@ -6,11 +6,11 @@ mod deps;
 mod director;
 mod dto;
 mod history;
-mod limiter;
 mod lyrics;
 mod pipeline;
 mod queue;
 mod reactions;
+mod separation;
 mod youtube;
 
 use std::collections::HashMap;
@@ -37,10 +37,10 @@ pub use director::director_loop;
 pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
 use history::History;
 pub use history::HistoryEntry;
-use limiter::Limiter;
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
+pub use separation::separation_loop;
 use youtube::SearchCacheEntry;
 
 const TUNNEL_DISABLED_STATUS: &str = "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost";
@@ -73,8 +73,9 @@ impl Default for TunnelState {
 
 pub struct Shared {
     pub config: Config,
-    /// Currently active separation model (changeable from the desktop GUI at runtime).
-    demucs_model: Mutex<String>,
+    /// The separation model in use, by its place in `sing::MODELS`.
+    separation_model: AtomicUsize,
+    separation_error: Mutex<Option<String>>,
     inner: Mutex<Inner>,
     history: Mutex<History>,
     reactions: Mutex<Reactions>,
@@ -84,7 +85,7 @@ pub struct Shared {
     pub notify: Notify,
     pub deps: Mutex<Deps>,
     pub install: Mutex<InstallState>,
-    /// Serializes background auto-install and on-demand Sherpa-ONNX downloads.
+    /// Serializes background auto-install and on-demand downloads.
     pub install_lock: AsyncMutex<()>,
     /// YouTube Smart TV login state (desktop only).
     pub youtube_auth: Mutex<youtube_auth::State>,
@@ -104,7 +105,6 @@ pub struct Shared {
     runtime: OnceLock<tokio::runtime::Handle>,
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
     download_sem: Semaphore,
-    demucs_limit: Limiter,
     queue_limit: AtomicUsize,
     pub shutdown: CancellationToken,
     cmd_tx: mpsc::UnboundedSender<Cmd>,
@@ -132,12 +132,13 @@ impl Shared {
             .connect_timeout(Duration::from_secs(8))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
-        let demucs_model = config.demucs_model.clone();
+        let model = config.separation_model;
         let queue_limit = AtomicUsize::new(config.queue_limit);
-        Arc::new(Self {
+        let shared = Arc::new(Self {
             config,
             queue_limit,
-            demucs_model: Mutex::new(demucs_model),
+            separation_model: AtomicUsize::new(0),
+            separation_error: Mutex::new(None),
             inner: Mutex::new(Inner::default()),
             history: Mutex::new(History::load(
                 installer::app_data_dir().join("history.json"),
@@ -160,13 +161,13 @@ impl Shared {
             tools_changed: Notify::new(),
             runtime: OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
-            // Separation is the CPU-heavy stage; the host picks how many run at once.
             download_sem: Semaphore::new(2),
-            demucs_limit: Limiter::new(config::load_saved_parallel_separations()),
             shutdown: CancellationToken::new(),
             cmd_tx,
             local_url,
-        })
+        });
+        shared.use_separation_model(model);
+        shared
     }
 
     pub fn tunnel_target(&self) -> String {
@@ -184,39 +185,6 @@ impl Shared {
         } else {
             tokio::spawn(fut);
         }
-    }
-
-    pub fn demucs_program(&self) -> String {
-        installer::resolve_demucs(&self.config.demucs)
-    }
-
-    /// Demucs model currently used for songs that have not started separating yet.
-    pub fn demucs_model(&self) -> String {
-        self.demucs_model.lock().unwrap().clone()
-    }
-
-    /// Persist a new separation model and activate it for the next song immediately.
-    /// Starts the background installer if the selected model's runtime/model is missing.
-    pub fn set_demucs_model(self: &Arc<Self>, name: &str) -> Result<String, String> {
-        let saved = config::save_demucs_model(name)?;
-        *self.demucs_model.lock().unwrap() = saved.clone();
-        let needs_install = self.separation_needs_install(self.deps.lock().unwrap().demucs);
-        if needs_install {
-            let _ = installer::start(self.clone());
-        }
-        Ok(saved)
-    }
-
-    /// How many songs may have their vocals separated at the same time.
-    pub fn parallel_separations(&self) -> usize {
-        self.demucs_limit.limit()
-    }
-
-    /// Persist and apply the separation limit, including to songs already waiting.
-    pub fn set_parallel_separations(&self, count: usize) -> Result<(), String> {
-        let saved = config::save_parallel_separations(count)?;
-        self.demucs_limit.set_limit(saved);
-        Ok(())
     }
 
     /// Songs one phone may have waiting; 0 is unlimited.
@@ -240,14 +208,6 @@ impl Shared {
         config::save_video_quality(quality)?;
         *self.video_quality.lock().unwrap() = quality;
         Ok(())
-    }
-
-    /// True when the selected model's runtime or files are missing.
-    fn separation_needs_install(&self, demucs_available: bool) -> bool {
-        match config::sherpa_model(&self.demucs_model()) {
-            Some(model) => !installer::sherpa_ready_for(model),
-            None => !demucs_available,
-        }
     }
 
     /// Skip the current song (desktop control).

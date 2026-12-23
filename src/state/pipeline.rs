@@ -1,6 +1,6 @@
-//! Song preparation: download → vocal separation → lyrics.
+//! Song preparation: the download, with the lyrics looked up meanwhile. Vocals
+//! are separated afterwards, while the song waits or plays (`separation`).
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -9,23 +9,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::Shared;
 use super::queue::is_prep_turn;
-use crate::config;
-use crate::installer;
-use crate::lyrics;
-use crate::lyrics_sync;
-use crate::media;
-use crate::model::{Lyrics, PlayMode, Song, SongStatus};
+use crate::model::{PlayMode, Song, SongStatus};
+use crate::sing::Stems;
 use crate::youtube;
 
 const CANCELLED_MSG: &str = "__cancelled__";
-
-struct Prepared {
-    instrumental: PathBuf,
-    vocals: PathBuf,
-    lyrics: Lyrics,
-    lyrics_offset_ms: i64,
-    duration_secs: Option<f64>,
-}
 
 pub(super) fn fmt_size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
@@ -116,7 +104,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
     // Video mode without vocal removal streams directly from YouTube: nothing
     // to download or separate before it can play. A song whose picture was
     // refused still has its separated files.
-    let result = if song.mode == PlayMode::Video || song.instrumental_path.is_some() {
+    let result = if song.mode == PlayMode::Video || song.stems.is_some() {
         Ok(None)
     } else {
         run_pipeline(&shared, &song, &cancel).await.map(Some)
@@ -141,24 +129,18 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
                 s.prep_started = None;
             })
         }
-        Ok(Some(prepared)) => {
+        Ok(Some(stems)) => {
             song_log(
                 &song_id,
                 format!(
-                    "✓ พร้อมเล่น \"{}\" (ใช้เวลารวม {elapsed} · เนื้อเพลง synced={} lines, plain={} · ความยาว {})",
+                    "✓ พร้อมเล่น \"{}\" (ใช้เวลารวม {elapsed} · ความยาว {:.1}s)",
                     song.title,
-                    prepared.lyrics.synced.len(),
-                    prepared.lyrics.plain.is_some(),
-                    prepared
-                        .duration_secs
-                        .map_or_else(|| "ไม่ทราบ".to_string(), |d| format!("{d:.1}s"))
+                    stems.duration_secs()
                 ),
             );
             shared.update_song(&song_id, |s| {
-                s.instrumental_path = Some(prepared.instrumental);
-                s.vocal_path = Some(prepared.vocals);
-                s.set_lyrics(Arc::new(prepared.lyrics), prepared.lyrics_offset_ms);
-                s.duration_secs = prepared.duration_secs.or(s.duration_secs);
+                s.duration_secs = Some(stems.duration_secs());
+                s.stems = Some(Arc::new(stems));
                 s.progress_pct = None;
                 s.status = SongStatus::Ready;
             })
@@ -193,7 +175,7 @@ async fn run_pipeline(
     shared: &Arc<Shared>,
     song: &Song,
     cancel: &CancellationToken,
-) -> Result<Prepared, String> {
+) -> Result<Stems, String> {
     std::fs::create_dir_all(&song.workdir).map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"))?;
     song_log(
         &song.id,
@@ -202,8 +184,16 @@ async fn run_pipeline(
 
     wait_for_turn(shared, &song.id, cancel).await?;
     shared.set_stage(&song.id, SongStatus::Downloading);
-    song_log(&song.id, "ขั้นที่ 1/3 ดาวน์โหลดเสียงจาก YouTube…");
-    let stage_started = Instant::now();
+    // Video modes never show lyrics.
+    let wants_lyrics = song.mode == PlayMode::Karaoke && song.lyrics.is_empty();
+    if wants_lyrics {
+        shared.update_song(&song.id, |s| s.lyrics_loading = true);
+        if song.duration_secs.is_some() {
+            spawn_lyrics(shared, song, song.duration_secs);
+        }
+    }
+    song_log(&song.id, "ดาวน์โหลดเสียงจาก YouTube…");
+    let started = Instant::now();
     let wav = {
         let _permit = acquire(
             shared.download_sem.acquire(),
@@ -225,33 +215,21 @@ async fn run_pipeline(
         &song.id,
         format!(
             "✓ ดาวน์โหลด + แปลง WAV เสร็จ ({})",
-            fmt_dur(stage_started.elapsed())
+            fmt_dur(started.elapsed())
         ),
     );
     check_cancelled(cancel)?;
-
-    let (instrumental, vocals) = separate(shared, song, &wav, cancel).await?;
-    check_cancelled(cancel)?;
-
-    let duration_secs = media::wav_duration_secs(&instrumental).or(song.duration_secs);
-    let lyrics = fetch_lyrics(shared, song, duration_secs).await;
-    check_cancelled(cancel)?;
-
-    let lyrics_offset_ms = lyrics_sync::estimate_offset_ms(&vocals, &lyrics).unwrap_or(0);
-    if lyrics_offset_ms != 0 {
-        song_log(
-            &song.id,
-            format!("✓ เลื่อนเนื้อเพลงตามเสียงร้อง {lyrics_offset_ms:+} ms"),
-        );
+    let stems = Stems::open(&wav)?;
+    if wants_lyrics && song.duration_secs.is_none() {
+        spawn_lyrics(shared, song, Some(stems.duration_secs()));
     }
+    Ok(stems)
+}
 
-    Ok(Prepared {
-        instrumental,
-        vocals,
-        lyrics_offset_ms,
-        lyrics,
-        duration_secs,
-    })
+/// Look the lyrics up without holding the song back.
+fn spawn_lyrics(shared: &Arc<Shared>, song: &Song, duration_secs: Option<f64>) {
+    let (shared, id) = (shared.clone(), song.id.clone());
+    tokio::spawn(async move { shared.load_lyrics(&id, duration_secs).await });
 }
 
 /// Hold a song until it is near the front of the queue.
@@ -269,93 +247,4 @@ async fn wait_for_turn(
     // The elapsed time shown on screen starts now, not when the song was added.
     shared.update_song(song_id, |s| s.prep_started = Some(Instant::now()));
     Ok(())
-}
-
-/// Split the song into instrumental + vocals with the selected model.
-async fn separate(
-    shared: &Arc<Shared>,
-    song: &Song,
-    wav: &Path,
-    cancel: &CancellationToken,
-) -> Result<(PathBuf, PathBuf), String> {
-    shared.set_stage(&song.id, SongStatus::WaitingSeparation);
-    let _permit = acquire(shared.demucs_limit.acquire(), cancel, "ระบบแยกเสียงหยุดทำงาน").await?;
-    // Read the model at separation time so a GUI change applies to queued songs
-    // that have not begun separating yet (a song already separating keeps its model).
-    let selected = shared.demucs_model();
-    shared.set_stage(&song.id, SongStatus::Separating);
-    let started = Instant::now();
-    let (instrumental, vocals) = if let Some(model) = config::sherpa_model(&selected) {
-        song_log(
-            &song.id,
-            format!(
-                "ขั้นที่ 2/3 แยกเสียงร้องด้วย Sherpa-ONNX (โมเดล: {})…",
-                model.label()
-            ),
-        );
-        installer::ensure_sherpa_ready(shared, model, cancel).await?;
-        let program = installer::managed_sherpa_program();
-        media::separate_vocals_sherpa(
-            model,
-            &program.to_string_lossy(),
-            wav,
-            &song.workdir,
-            media::sherpa_threads(shared.parallel_separations()),
-            cancel,
-        )
-        .await
-        .map_err(|e| e.message("Sherpa-ONNX"))?
-    } else {
-        song_log(
-            &song.id,
-            format!("ขั้นที่ 2/3 แยกเสียงร้องด้วย Demucs (โมเดล: {selected})…"),
-        );
-        if installer::model_needs_diffq(&selected) {
-            installer::ensure_demucs_diffq(cancel).await?;
-        }
-        media::separate_vocals(
-            &shared.demucs_program(),
-            &selected,
-            wav,
-            &song.workdir,
-            cancel,
-        )
-        .await
-        .map_err(|e| e.message("Demucs"))?
-    };
-    song_log(
-        &song.id,
-        format!(
-            "✓ แยกเสียงร้องเสร็จ ({}) → ดนตรี: {} · ร้อง: {}",
-            fmt_dur(started.elapsed()),
-            instrumental.display(),
-            vocals.display()
-        ),
-    );
-    Ok((instrumental, vocals))
-}
-
-/// Lyrics from the best provider (non-fatal). Video modes never show lyrics.
-async fn fetch_lyrics(shared: &Shared, song: &Song, duration_secs: Option<f64>) -> Lyrics {
-    if song.mode.is_video() {
-        song_log(&song.id, "โหมดวิดีโอ (ตัดเสียงร้อง): ข้ามการโหลดเนื้อเพลง");
-        return Lyrics::default();
-    }
-    shared.set_stage(&song.id, SongStatus::FetchingLyrics);
-    song_log(&song.id, "ขั้นที่ 3/3 โหลดเนื้อเพลงจากทุกแหล่ง…");
-    let started = Instant::now();
-    let (lyrics, source) =
-        lyrics::fetch_lyrics(&shared.http, &song.title, &song.artist, duration_secs).await;
-    song_log(
-        &song.id,
-        format!(
-            "✓ เนื้อเพลง source={} synced={} lines, words={}, plain={} ({})",
-            source.map_or("-", |provider| provider.name()),
-            lyrics.synced.len(),
-            lyrics.synced.iter().any(|line| !line.words.is_empty()),
-            lyrics.plain.is_some(),
-            fmt_dur(started.elapsed())
-        ),
-    );
-    lyrics
 }

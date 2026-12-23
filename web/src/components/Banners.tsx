@@ -34,7 +34,6 @@ export function Banners({ view }: { view: View }) {
               <div style={{ width: `${install.progress}%` }} />
             </div>
           )}
-          {install.installing && install.detail && <div className="install-detail">{install.detail}</div>}
           {!install.installing && install.error && <div className="error-text">{install.error}</div>}
           <button
             type="button"

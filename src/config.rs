@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::sing::{self, MODELS, Model};
 use crate::video::VideoQuality;
 
 pub const DEFAULT_PORT: u16 = 8787;
@@ -12,54 +13,8 @@ pub const DEFAULT_QUEUE_LIMIT: usize = 0;
 pub const DEFAULT_SEARCH_LIMIT: usize = 8;
 /// Program names looked up on PATH when nothing else is configured.
 pub const FFMPEG_DEFAULT: &str = "ffmpeg";
-pub const DEMUCS_DEFAULT: &str = "demucs";
 pub const CLOUDFLARED_DEFAULT: &str = "cloudflared";
 pub const MAX_SONG_DURATION_SECS: f64 = 20.0 * 60.0;
-
-/// Default separation model on first launch.
-pub const DEFAULT_SEPARATION_MODEL: &str = SPLEETER_2STEMS_MODEL;
-pub const SPLEETER_2STEMS_MODEL: &str = "spleeter-2stems";
-pub const UVR_MDXNET_9482_MODEL: &str = "uvr-mdxnet-9482";
-
-/// Models handled by the bundled Sherpa-ONNX source-separation runtime.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SherpaModel {
-    Spleeter2Stems,
-    UvrMdxnet9482,
-}
-
-impl SherpaModel {
-    pub fn id(self) -> &'static str {
-        match self {
-            SherpaModel::Spleeter2Stems => SPLEETER_2STEMS_MODEL,
-            SherpaModel::UvrMdxnet9482 => UVR_MDXNET_9482_MODEL,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            SherpaModel::Spleeter2Stems => "Spleeter 2-stems",
-            SherpaModel::UvrMdxnet9482 => "UVR_MDXNET_9482",
-        }
-    }
-}
-
-/// Resolve a model name (including common aliases) to a Sherpa-ONNX model.
-pub fn sherpa_model(raw: &str) -> Option<SherpaModel> {
-    let key = raw.trim().to_ascii_lowercase().replace(['_', ' '], "-");
-    match key.as_str() {
-        "spleeter-2stems" | "spleeter-2-stems" => Some(SherpaModel::Spleeter2Stems),
-        "uvr-mdxnet-9482" | "uvr-mdxnet-9482.onnx" => Some(SherpaModel::UvrMdxnet9482),
-        _ => None,
-    }
-}
-
-/// Human-readable label for a stored model name.
-pub fn model_display_name(name: &str) -> String {
-    sherpa_model(name)
-        .map(|m| m.label().to_string())
-        .unwrap_or_else(|| name.to_string())
-}
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -67,9 +22,10 @@ pub struct Config {
     pub queue_limit: usize,
     pub search_limit: usize,
     pub ffmpeg: String,
-    pub demucs: String,
     pub cloudflared: String,
-    pub demucs_model: String,
+    pub separation_model: &'static Model,
+    /// Sample rate songs are converted to: the audio device's.
+    pub audio_rate: u32,
     pub no_tunnel: bool,
     pub headless: bool,
     pub cache_root: PathBuf,
@@ -82,9 +38,9 @@ impl Default for Config {
             queue_limit: DEFAULT_QUEUE_LIMIT,
             search_limit: DEFAULT_SEARCH_LIMIT,
             ffmpeg: FFMPEG_DEFAULT.to_string(),
-            demucs: DEMUCS_DEFAULT.to_string(),
             cloudflared: CLOUDFLARED_DEFAULT.to_string(),
-            demucs_model: DEFAULT_SEPARATION_MODEL.to_string(),
+            separation_model: &MODELS[0],
+            audio_rate: sing::MODEL_RATE,
             no_tunnel: false,
             headless: false,
             cache_root: std::env::temp_dir().join("rustoke").join("cache"),
@@ -94,13 +50,11 @@ impl Default for Config {
 
 #[derive(Default, Debug, Serialize, Deserialize)]
 struct SavedSettings {
-    #[serde(default)]
-    demucs_model: Option<String>,
+    separation_model: Option<String>,
     #[serde(default)]
     use_lan_link: bool,
     #[serde(default)]
     reactions_off: bool,
-    parallel_separations: Option<usize>,
     queue_limit: Option<usize>,
     /// Picture height.
     video_quality: Option<u32>,
@@ -110,51 +64,19 @@ pub fn saved_settings_path() -> PathBuf {
     crate::installer::app_data_dir().join("settings.json")
 }
 
-/// Trim and validate a separation model name typed by the user.
-pub fn validate_demucs_model(raw: &str) -> Result<String, String> {
-    let name = raw.trim();
-    if name.is_empty() {
-        return Err("กรุณาเลือกหรือพิมพ์ชื่อโมเดลแยกเสียง".to_string());
-    }
-    if let Some(model) = sherpa_model(name) {
-        return Ok(model.id().to_string());
-    }
-    if name.chars().count() > 80 {
-        return Err("ชื่อโมเดลยาวเกินไป (สูงสุด 80 ตัวอักษร)".to_string());
-    }
-    if name.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("ชื่อโมเดลต้องไม่มีช่องว่างหรืออักขระควบคุม".to_string());
-    }
-    Ok(name.to_string())
-}
-
-/// Load the model saved from the desktop GUI, if any.
-pub fn load_saved_demucs_model() -> Option<String> {
-    load_demucs_model_from(&saved_settings_path())
-}
-
 fn read_settings(path: &Path) -> Option<SavedSettings> {
     let text = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-fn load_demucs_model_from(path: &Path) -> Option<String> {
-    read_settings(path)?
-        .demucs_model
-        .as_deref()
-        .and_then(|m| validate_demucs_model(m).ok())
+/// The separation model chosen in the desktop GUI, if any.
+fn load_separation_model_from(path: &Path) -> Option<&'static Model> {
+    sing::model(&read_settings(path)?.separation_model?)
 }
 
-/// Persist the selected model for future launches (keeps any other settings fields).
-pub fn save_demucs_model(raw: &str) -> Result<String, String> {
-    save_demucs_model_to(&saved_settings_path(), raw)
-}
-
-fn save_demucs_model_to(path: &Path, raw: &str) -> Result<String, String> {
-    let model = validate_demucs_model(raw)?;
-    write_setting(path, "demucs_model", model.clone().into())
-        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))?;
-    Ok(model)
+pub fn save_separation_model(model: &Model) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "separation_model", model.id.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลไม่สำเร็จ: {e}"))
 }
 
 /// Whether the phone remote link was last switched to Wi-Fi / LAN.
@@ -180,32 +102,6 @@ pub fn load_saved_reactions_off() -> bool {
 pub fn save_reactions_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "reactions_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าอีโมจิไม่สำเร็จ: {e}"))
-}
-
-pub const DEFAULT_PARALLEL_SEPARATIONS: usize = 2;
-pub const MAX_PARALLEL_SEPARATIONS: usize = 4;
-
-/// How many songs to separate at once, as chosen in the desktop GUI.
-pub fn load_saved_parallel_separations() -> usize {
-    load_parallel_separations_from(&saved_settings_path())
-}
-
-fn load_parallel_separations_from(path: &Path) -> usize {
-    read_settings(path)
-        .and_then(|s| s.parallel_separations)
-        .map_or(DEFAULT_PARALLEL_SEPARATIONS, clamp_parallel_separations)
-}
-
-fn clamp_parallel_separations(count: usize) -> usize {
-    count.clamp(1, MAX_PARALLEL_SEPARATIONS)
-}
-
-/// Persist the separation limit and return the value actually saved.
-pub fn save_parallel_separations(count: usize) -> Result<usize, String> {
-    let count = clamp_parallel_separations(count);
-    write_setting(&saved_settings_path(), "parallel_separations", count.into())
-        .map_err(|e| format!("บันทึกการตั้งค่าจำนวนเพลงไม่สำเร็จ: {e}"))?;
-    Ok(count)
 }
 
 /// Per-phone queue limit chosen in the desktop GUI (0 is unlimited).
@@ -268,11 +164,11 @@ pub fn help_text() -> &'static str {
   --help, -h          แสดงข้อความนี้
 
 ตัวแปรสภาพแวดล้อม:
-  RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_FFMPEG, RUSTOKE_DEMUCS,
-  RUSTOKE_CLOUDFLARED, RUSTOKE_DEMUCS_MODEL, RUSTOKE_NO_TUNNEL=1,
+  RUSTOKE_PORT, RUSTOKE_QUEUE_LIMIT, RUSTOKE_FFMPEG,
+  RUSTOKE_CLOUDFLARED, RUSTOKE_SEPARATION_MODEL, RUSTOKE_NO_TUNNEL=1,
   RUSTOKE_DATA_DIR, RUSTOKE_RENDERER=wgpu|glow (บังคับระบบแสดงผล)
-  โมเดลแยกเสียง: htdemucs, htdemucs_ft, ... (Demucs), spleeter-2stems,
-  uvr-mdxnet-9482 (Sherpa-ONNX)
+  โมเดลแยกเสียง: Kim_Vocal_2 (ตัดเสียงร้องทั้งหมด),
+  UVR_MDXNET_KARA_2 (ตัดเฉพาะเสียงร้องนำ)
 "
 }
 
@@ -281,8 +177,8 @@ impl Config {
     /// (including `--help`, which the caller should print and exit successfully).
     pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Self, String> {
         let mut cfg = Config::default();
-        if let Some(model) = load_saved_demucs_model() {
-            cfg.demucs_model = model;
+        if let Some(model) = load_separation_model_from(&saved_settings_path()) {
+            cfg.separation_model = model;
         }
         if let Some(limit) = load_queue_limit_from(&saved_settings_path()) {
             cfg.queue_limit = limit;
@@ -327,13 +223,14 @@ impl Config {
         }
         for (name, field) in [
             ("RUSTOKE_FFMPEG", &mut self.ffmpeg),
-            ("RUSTOKE_DEMUCS", &mut self.demucs),
             ("RUSTOKE_CLOUDFLARED", &mut self.cloudflared),
-            ("RUSTOKE_DEMUCS_MODEL", &mut self.demucs_model),
         ] {
             if let Some(value) = env_value(name) {
                 *field = value;
             }
+        }
+        if let Some(model) = env_value("RUSTOKE_SEPARATION_MODEL").and_then(|v| sing::model(&v)) {
+            self.separation_model = model;
         }
         if env_value("RUSTOKE_NO_TUNNEL")
             .is_some_and(|v| matches!(v.trim(), "1" | "true" | "yes" | "on"))
@@ -361,8 +258,7 @@ mod tests {
         let c = Config::default();
         assert_eq!(c.port, DEFAULT_PORT);
         assert_eq!(c.queue_limit, 0);
-        assert_eq!(c.demucs_model, DEFAULT_SEPARATION_MODEL);
-        assert_eq!(c.demucs_model, SPLEETER_2STEMS_MODEL);
+        assert_eq!(c.separation_model.id, "Kim_Vocal_2");
     }
 
     #[test]
@@ -376,69 +272,21 @@ mod tests {
     }
 
     #[test]
-    fn validate_model_names() {
-        assert_eq!(validate_demucs_model(" htdemucs ").unwrap(), "htdemucs");
-        assert!(validate_demucs_model("").is_err());
-        assert!(validate_demucs_model("ht demucs").is_err());
-        assert_eq!(
-            validate_demucs_model(" Spleeter 2-stems ").unwrap(),
-            SPLEETER_2STEMS_MODEL
-        );
-        assert_eq!(
-            validate_demucs_model("UVR_MDXNET_9482").unwrap(),
-            UVR_MDXNET_9482_MODEL
-        );
-    }
-
-    #[test]
-    fn sherpa_model_aliases() {
-        assert_eq!(
-            sherpa_model("spleeter-2stems"),
-            Some(SherpaModel::Spleeter2Stems)
-        );
-        assert_eq!(
-            sherpa_model("UVR_MDXNET_9482"),
-            Some(SherpaModel::UvrMdxnet9482)
-        );
-        assert_eq!(sherpa_model("htdemucs"), None);
-        assert_eq!(
-            model_display_name(SPLEETER_2STEMS_MODEL),
-            "Spleeter 2-stems"
-        );
-        assert_eq!(model_display_name("htdemucs"), "htdemucs");
-    }
-
-    #[test]
-    fn saved_model_roundtrip() {
+    fn saved_choices_keep_each_other_and_old_models_are_ignored() {
         let path = std::env::temp_dir().join(format!(
             "rustoke-settings-test-{}.json",
             uuid::Uuid::new_v4()
         ));
-        assert_eq!(load_demucs_model_from(&path), None);
-        assert_eq!(
-            save_demucs_model_to(&path, " mdx_extra_q ").unwrap(),
-            "mdx_extra_q"
-        );
-        assert_eq!(
-            load_demucs_model_from(&path).as_deref(),
-            Some("mdx_extra_q")
-        );
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn saved_link_choice_keeps_other_settings() {
-        let path = std::env::temp_dir().join(format!(
-            "rustoke-settings-test-{}.json",
-            uuid::Uuid::new_v4()
-        ));
+        let model = || load_separation_model_from(&path).map(|m| m.id);
+        assert_eq!(model(), None);
         assert!(!load_use_lan_link_from(&path));
-        save_demucs_model_to(&path, "htdemucs").unwrap();
+        write_setting(&path, "demucs_model", "htdemucs".into()).unwrap();
+        write_setting(&path, "separation_model", "htdemucs".into()).unwrap();
+        assert_eq!(model(), None);
+        write_setting(&path, "separation_model", "uvr_mdxnet_kara_2".into()).unwrap();
         write_setting(&path, "use_lan_link", true.into()).unwrap();
         assert!(load_use_lan_link_from(&path));
-        assert_eq!(load_demucs_model_from(&path).as_deref(), Some("htdemucs"));
-        write_setting(&path, "use_lan_link", false.into()).unwrap();
-        assert!(!load_use_lan_link_from(&path));
+        assert_eq!(model(), Some("UVR_MDXNET_KARA_2"));
         let _ = std::fs::remove_file(&path);
     }
 

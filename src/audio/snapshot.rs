@@ -26,6 +26,8 @@ pub struct EngineSnapshot {
     pub pitch_semitones: f32,
     pub speed: f32,
     pub vocal_gain: f32,
+    /// The singer is still heard because this part is not separated yet.
+    pub vocal_pending: bool,
     pub volume: f32,
     pub device_error: Option<String>,
     pub null_output: bool,
@@ -47,6 +49,7 @@ pub(super) struct SnapshotShared {
     pitch_bits: AtomicU32,
     speed_bits: AtomicU32,
     vocal_bits: AtomicU32,
+    vocal_pending: AtomicBool,
     volume_bits: AtomicU32,
     null_output: bool,
     device_error: Mutex<Option<String>>,
@@ -94,6 +97,10 @@ impl SnapshotShared {
     pub(super) fn mark_ended(&self) {
         self.set_ended(true);
         self.playing.store(false, Ordering::Relaxed);
+    }
+
+    pub(super) fn set_vocal_pending(&self, pending: bool) {
+        self.vocal_pending.store(pending, Ordering::Relaxed);
     }
 
     pub(super) fn is_ended(&self) -> bool {
@@ -162,6 +169,7 @@ impl SnapshotShared {
             pitch_semitones: load_f32(&self.pitch_bits),
             speed,
             vocal_gain: load_f32(&self.vocal_bits),
+            vocal_pending: self.vocal_pending.load(Ordering::Relaxed),
             volume: load_f32(&self.volume_bits),
             device_error: self
                 .device_error

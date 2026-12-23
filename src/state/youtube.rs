@@ -364,6 +364,7 @@ impl Shared {
         installer::ensure_ffmpeg_ready(self, cancel).await?;
         let mut config = self.config.clone();
         config.ffmpeg = self.ffmpeg_program();
+        config.audio_rate = self.engine.output_rate();
         song_log(song_id, format!("ดึงเสียงเพลงจาก YouTube Music: {url}"));
         let on_stage = |stage| self.report_download(song_id, stage);
         self.ytm
@@ -384,6 +385,7 @@ impl Shared {
         installer::ensure_ffmpeg_ready(self, cancel).await?;
         let mut config = self.config.clone();
         config.ffmpeg = self.ffmpeg_program();
+        config.audio_rate = self.engine.output_rate();
         let download = async |client: Arc<Innertube>| {
             youtube::download_audio(&config, &client, url, workdir, cancel, Some(&on_stage)).await
         };

@@ -160,9 +160,7 @@ mod tests {
         let rx = engine.new_output_receiver();
         let snap = engine.snap.clone();
         let mut consumer = AudioConsumer::new(rx, rate as f64);
-        engine
-            .load_pcm(sine(rate, 1.0 / 3.0), Vec::new(), 1.0)
-            .unwrap();
+        engine.load_pcm(sine(rate, 1.0 / 3.0)).unwrap();
         let mut out = vec![0.0f32; 512 * 2];
         let deadline = Instant::now() + Duration::from_secs(3);
         let mut max_peak = 0.0f32;

@@ -180,9 +180,9 @@ impl Shared {
             added_seq: 0,
             mode,
             status: SongStatus::Queued,
-            instrumental_path: None,
-            vocal_path: None,
+            stems: None,
             lyrics: Arc::default(),
+            lyrics_loading: false,
             key: key.clamp(-MAX_KEY, MAX_KEY),
             lyrics_offset_ms: 0,
             auto_offset_ms: 0,
@@ -326,10 +326,10 @@ pub fn pick_candidate(inner: &Inner) -> Option<usize> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn song(seq: u64, owner: &str, status: SongStatus) -> Song {
+    pub(in crate::state) fn song(seq: u64, owner: &str, status: SongStatus) -> Song {
         Song {
             id: format!("id-{seq}"),
             video_id: format!("vid{seq:06}"),
@@ -343,9 +343,9 @@ mod tests {
             mode: PlayMode::Karaoke,
             status,
             workdir: std::env::temp_dir().join(format!("rustoke-test-{seq}")),
-            instrumental_path: None,
-            vocal_path: None,
+            stems: None,
             lyrics: Arc::default(),
+            lyrics_loading: false,
             key: 0,
             lyrics_offset_ms: 0,
             auto_offset_ms: 0,

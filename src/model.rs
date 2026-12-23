@@ -4,14 +4,13 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::sing::Stems;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SongStatus {
     Queued,
     Downloading,
-    /// Downloaded, waiting for a free separation slot.
-    WaitingSeparation,
-    Separating,
-    FetchingLyrics,
+    /// Can start. Its vocal may still be on its way (`Song::stems`).
     Ready,
     Failed(String),
 }
@@ -22,9 +21,6 @@ impl SongStatus {
         match self {
             SongStatus::Queued => "queued",
             SongStatus::Downloading => "downloading",
-            SongStatus::WaitingSeparation => "waiting_separation",
-            SongStatus::Separating => "separating",
-            SongStatus::FetchingLyrics => "fetching",
             SongStatus::Ready => "ready",
             SongStatus::Failed(_) => "failed",
         }
@@ -316,7 +312,7 @@ impl PlayMode {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Song {
     pub id: String,
     pub video_id: String,
@@ -330,10 +326,12 @@ pub struct Song {
     pub mode: PlayMode,
     pub status: SongStatus,
     pub workdir: PathBuf,
-    pub instrumental_path: Option<PathBuf>,
-    pub vocal_path: Option<PathBuf>,
+    /// The downloaded sound and its vocal, in modes that remove it.
+    pub stems: Option<Arc<Stems>>,
     /// Shared so UI snapshots do not copy the whole text.
     pub lyrics: Arc<Lyrics>,
+    /// Lyrics are being looked up.
+    pub lyrics_loading: bool,
     /// Key chosen when the song was added, in semitones.
     pub key: i32,
     /// Lyric timing correction; positive shows lines later.
