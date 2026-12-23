@@ -29,6 +29,7 @@ use crate::installer::{self, InstallState};
 use crate::media::Deps;
 use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
+use crate::ytm::Ytm;
 
 pub use control::Control;
 pub use deps::{dependency_check_task, refresh_dependencies};
@@ -93,6 +94,8 @@ pub struct Shared {
     pub yt_client: AsyncMutex<Option<Arc<Innertube>>>,
     /// Cached signed-in `TVHTML5` innertube-rs client (account fallback).
     pub yt_account_client: AsyncMutex<Option<Arc<Innertube>>>,
+    /// YouTube Music, for karaoke mode.
+    ytm: Ytm,
     pub tunnel: Mutex<TunnelState>,
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
@@ -150,6 +153,7 @@ impl Shared {
             youtube_refresh_lock: AsyncMutex::new(()),
             yt_client: AsyncMutex::new(None),
             yt_account_client: AsyncMutex::new(None),
+            ytm: Ytm::new(),
             tunnel: Mutex::new(tunnel),
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),

@@ -32,6 +32,7 @@ impl HistoryEntry {
             title: self.title.clone(),
             artist: self.artist.clone(),
             duration_secs: self.duration_secs,
+            song: false,
         }
     }
 }

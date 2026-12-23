@@ -4,12 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::Function;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::api::{Playlist, SearchResult, State};
+use crate::api::{Playlist, SearchPage, SearchResult, State};
 use crate::browser;
 use crate::model::{Model, PlaylistInfo, Tone};
 use crate::text::{LinkKind, added_message, link_kind, looks_like_url, signed};
@@ -38,12 +37,6 @@ struct App {
     on_change: Function,
     last_view: RefCell<String>,
     started: Cell<bool>,
-}
-
-#[derive(Deserialize)]
-struct SearchResp {
-    #[serde(default)]
-    results: Vec<SearchResult>,
 }
 
 #[wasm_bindgen]
@@ -104,6 +97,69 @@ impl Remote {
     pub fn set_mode(&self, mode: String) {
         self.0.update(|m| m.mode = mode);
         self.0.refresh_search();
+    }
+
+    /// What a karaoke search lists.
+    pub fn set_kind(&self, kind: String) {
+        self.0.update(|m| m.kind = kind);
+        self.0.refresh_search();
+    }
+
+    /// Search for the suggested spelling.
+    pub fn accept_spelling(&self) {
+        let query = {
+            let m = self.0.model.borrow();
+            if m.adding || m.searching {
+                return;
+            }
+            m.spelling.as_ref().map(|s| s.query.clone())
+        };
+        let Some(query) = query else { return };
+        self.0.update(|m| m.query.clone_from(&query));
+        let app = self.0.clone();
+        spawn_local(async move { app.search(query).await });
+    }
+
+    /// Load the next page; `retry` after it failed.
+    pub fn load_more(&self, retry: bool) {
+        let next = {
+            let m = self.0.model.borrow();
+            let waiting = m.searching || m.loading_more || m.playlist.is_some();
+            if waiting || (m.more_failed && !retry) {
+                return;
+            }
+            m.more.clone().zip(m.searched.clone())
+        };
+        let Some((token, kind)) = next else { return };
+        let app = self.0.clone();
+        spawn_local(async move { app.load_more(token, kind).await });
+    }
+
+    /// List the songs of the album, artist or playlist at `index`.
+    pub fn open_collection(&self, index: usize) {
+        let picked = {
+            let m = self.0.model.borrow();
+            if m.adding || m.searching {
+                return;
+            }
+            m.collections.get(index).cloned()
+        };
+        let Some(picked) = picked else { return };
+        let body = json!({ "kind": picked.kind, "id": picked.id });
+        let app = self.0.clone();
+        spawn_local(async move { app.list_songs("/collection", body).await });
+    }
+
+    /// From a collection's songs back to the search results.
+    pub fn close_collection(&self) {
+        if self.0.model.borrow().searching {
+            return;
+        }
+        self.0.update(|m| {
+            m.playlist = None;
+            m.results.clear();
+            m.search_status = None;
+        });
     }
 
     /// Key for the next song to be added.
@@ -208,9 +264,8 @@ impl Remote {
             "artist": result.artist,
             "duration_secs": result.duration_secs,
             "query": query,
-            // Playlist entries are picked videos, like a pasted link.
-            "exact": from_playlist,
-            "playlist": from_playlist,
+            "exact": is_picked_video(&result, from_playlist),
+            "playlist": is_picked_video(&result, from_playlist),
         });
         let app = self.0.clone();
         spawn_local(async move {
@@ -354,6 +409,11 @@ impl Remote {
     }
 }
 
+/// Videos in a playlist were picked as they are, like a pasted link.
+fn is_picked_video(result: &SearchResult, from_playlist: bool) -> bool {
+    from_playlist && !result.song
+}
+
 impl App {
     fn emit(&self) {
         let next = serde_json::to_string(&view(&self.model.borrow())).unwrap_or_default();
@@ -462,13 +522,11 @@ impl App {
         });
     }
 
-    /// Search again when the mode now lists the other kind of result.
+    /// Search again when the mode or tab now lists another kind of result.
     fn refresh_search(self: &Rc<Self>) {
         let query = {
             let m = self.model.borrow();
-            let stale = m
-                .searched_songs
-                .is_some_and(|songs| songs != (m.mode == "karaoke"));
+            let stale = m.searched.as_deref().is_some_and(|kind| kind != m.listed());
             (stale && !m.searching && !m.adding).then(|| m.last_query.clone())
         };
         if let Some(query) = query {
@@ -478,36 +536,38 @@ impl App {
     }
 
     async fn search(self: Rc<Self>, query: String) {
-        let mode = self.model.borrow().mode.clone();
+        let (mode, kind, listed) = {
+            let m = self.model.borrow();
+            (m.mode.clone(), m.kind.clone(), m.listed().to_string())
+        };
         self.update(|m| {
+            m.clear_results();
             m.searching = true;
-            m.searched_songs = Some(mode == "karaoke");
-            m.results.clear();
-            m.playlist = None;
+            m.searched = Some(listed);
             m.last_query.clone_from(&query);
             m.set_status("กำลังค้นหา YouTube...", Tone::Info);
         });
-        let answer =
-            browser::post::<SearchResp>("/search", &json!({ "q": query, "mode": mode })).await;
+        let body = json!({ "q": query, "mode": mode, "kind": kind });
+        let answer = browser::post::<SearchPage>("/search", &body).await;
         self.update(|m| {
             m.searching = false;
             match answer {
-                Ok(found) => {
-                    m.playlist = None;
-                    m.results = found.results;
-                    match m.results.len() {
-                        0 => m.set_status("ไม่พบผลการค้นหา ลองคำอื่นดูนะ", Tone::Error),
-                        n => m.set_status(
+                Ok(mut found) => {
+                    m.spelling = found.spelling.take();
+                    m.add_page(found);
+                    match (m.results.len(), m.collections.len()) {
+                        (0, 0) => m.set_status("ไม่พบผลการค้นหา ลองคำอื่นดูนะ", Tone::Error),
+                        (0, n) => m.set_status(
+                            format!("พบ {n} รายการ — กด “ดูเพลง” เพื่อเลือกเพลงข้างใน"),
+                            Tone::Info,
+                        ),
+                        (n, _) => m.set_status(
                             format!("พบ {n} เพลง — เลือกเพลงที่ต้องการแล้วกด “เข้าคิว”"),
                             Tone::Info,
                         ),
                     }
                 }
-                Err(message) => {
-                    m.playlist = None;
-                    m.results.clear();
-                    m.set_status(message, Tone::Error);
-                }
+                Err(message) => m.set_status(message, Tone::Error),
             }
         });
         // The mode may have changed while waiting.
@@ -515,14 +575,40 @@ impl App {
     }
 
     async fn load_playlist(self: Rc<Self>, url: String) {
+        self.update(Model::clear_results);
+        self.list_songs("/playlist", json!({ "url": url })).await;
+    }
+
+    async fn load_more(self: Rc<Self>, token: String, kind: String) {
+        let search_id = self.model.borrow().search_id;
+        self.update(|m| {
+            m.loading_more = true;
+            m.more_failed = false;
+        });
+        let body = json!({ "more": token, "kind": kind });
+        let answer = browser::post::<SearchPage>("/search", &body).await;
+        self.update(|m| {
+            if m.search_id != search_id {
+                return;
+            }
+            m.loading_more = false;
+            match answer {
+                Ok(page) => m.add_page(page),
+                Err(message) => {
+                    m.more_failed = true;
+                    m.set_status(message, Tone::Error);
+                }
+            }
+        });
+    }
+
+    /// List the songs `path` answers with.
+    async fn list_songs(self: &Rc<Self>, path: &str, body: Value) {
         self.update(|m| {
             m.searching = true;
-            m.searched_songs = None;
-            m.playlist = None;
-            m.results.clear();
-            m.set_status("กำลังโหลด playlist...", Tone::Info);
+            m.set_status("กำลังโหลดเพลง...", Tone::Info);
         });
-        let answer = browser::post::<Playlist>("/playlist", &json!({ "url": url })).await;
+        let answer = browser::post::<Playlist>(path, &body).await;
         self.update(|m| {
             m.searching = false;
             match answer {
@@ -538,6 +624,8 @@ impl App {
                 Err(message) => m.set_status(message, Tone::Error),
             }
         });
+        // The mode or tab may have changed while waiting.
+        self.refresh_search();
     }
 
     async fn add_songs(self: Rc<Self>, songs: Vec<SearchResult>) {
@@ -565,8 +653,8 @@ impl App {
                 "title": song.title,
                 "artist": song.artist,
                 "duration_secs": song.duration_secs,
-                "exact": true,
-                "playlist": true,
+                "exact": is_picked_video(&song, true),
+                "playlist": is_picked_video(&song, true),
             });
             match browser::post::<Value>("/queue", &body).await {
                 Ok(_) => {
@@ -604,9 +692,7 @@ impl App {
                 const DONE: &str = "เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...";
                 self.update(|m| {
                     m.query.clear();
-                    m.searched_songs = None;
-                    m.playlist = None;
-                    m.results.clear();
+                    m.clear_results();
                     m.set_status(DONE, Tone::Ok);
                 });
                 let app = self.clone();

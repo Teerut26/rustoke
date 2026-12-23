@@ -18,6 +18,7 @@ mod util;
 mod video;
 mod youtube;
 mod youtube_auth;
+mod ytm;
 
 use config::Config;
 use state::{Cmd, Shared};

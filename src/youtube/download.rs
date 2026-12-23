@@ -481,6 +481,17 @@ pub async fn download_audio(
     check_cancelled(cancel)?;
 
     let raw_path = download_raw_audio(client, &video_id, workdir, cancel, on_stage).await?;
+    finish_wav(cfg, &raw_path, workdir, cancel, on_stage).await
+}
+
+/// Convert a downloaded file to `input.wav` in `workdir` and remove it.
+pub async fn finish_wav(
+    cfg: &Config,
+    raw_path: &Path,
+    workdir: &Path,
+    cancel: &CancellationToken,
+    on_stage: Option<StageCallback<'_>>,
+) -> Result<PathBuf, String> {
     let notify = |stage| {
         if let Some(cb) = on_stage {
             cb(stage);
@@ -488,11 +499,128 @@ pub async fn download_audio(
     };
     notify(DownloadStage::ConvertingWav);
     let wav = workdir.join("input.wav");
-    let converted = convert_to_wav(cfg, &raw_path, &wav, cancel).await;
-    let _ = fs::remove_file(&raw_path).await;
+    let converted = convert_to_wav(cfg, raw_path, &wav, cancel).await;
+    let _ = fs::remove_file(raw_path).await;
     converted?;
     notify(DownloadStage::Converted);
     Ok(wav)
+}
+
+/// Download a whole file from `url` to `raw_path`.
+pub async fn fetch_file(
+    http: &reqwest::Client,
+    url: &str,
+    raw_path: &Path,
+    cancel: &CancellationToken,
+    on_stage: Option<StageCallback<'_>>,
+) -> Result<(), String> {
+    let transfer = Transfer {
+        http,
+        url,
+        raw_path: raw_path.to_path_buf(),
+        cancel,
+        on_stage,
+        started: Instant::now(),
+    };
+    transfer.run().await
+}
+
+/// Download the segments of a stream and join what `unwrap` keeps of each into
+/// `raw_path`. A segment is its URL and, when known, the same one on another
+/// host. `total` is about how many bytes they hold.
+pub async fn fetch_segments(
+    http: &reqwest::Client,
+    segments: Vec<(String, Option<String>)>,
+    total: Option<u64>,
+    unwrap: fn(&[u8]) -> &[u8],
+    raw_path: &Path,
+    cancel: &CancellationToken,
+    on_stage: Option<StageCallback<'_>>,
+) -> Result<(), String> {
+    let write_error = |e| format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}");
+    let transfer = Transfer {
+        http,
+        url: "",
+        raw_path: raw_path.to_path_buf(),
+        cancel,
+        on_stage,
+        started: Instant::now(),
+    };
+    let mut file = File::create(raw_path).await.map_err(create_error)?;
+    let mut waiting = segments.into_iter();
+    // In order, so the oldest is written as soon as it arrives. Aborted on drop.
+    let mut running = std::collections::VecDeque::new();
+    let mut written = 0u64;
+    let mut last_report: Option<Instant> = None;
+    loop {
+        while running.len() < PARALLEL_CONNECTIONS as usize
+            && let Some((url, other_host)) = waiting.next()
+        {
+            let task = fetch_segment(http.clone(), url, other_host, cancel.clone());
+            running.push_back(tokio_util::task::AbortOnDropHandle::new(tokio::spawn(task)));
+        }
+        let Some(next) = running.pop_front() else {
+            break;
+        };
+        let data = next
+            .await
+            .map_err(|e| format!("งานดาวน์โหลดท่อนหยุดผิดปกติ: {e}"))??;
+        let data = unwrap(&data);
+        written += data.len() as u64;
+        if written > MAX_AUDIO_BYTES {
+            return Err("ไฟล์เสียงที่ดาวน์โหลดมีขนาดใหญ่เกินไป".to_string());
+        }
+        file.write_all(data).await.map_err(write_error)?;
+        if last_report.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL) {
+            transfer.report(written, total);
+            last_report = Some(Instant::now());
+        }
+    }
+    file.flush().await.map_err(write_error)?;
+    if written == 0 {
+        return Err("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา".to_string());
+    }
+    transfer.report(written, Some(written));
+    Ok(())
+}
+
+async fn fetch_segment(
+    http: reqwest::Client,
+    url: String,
+    other_host: Option<String>,
+    cancel: CancellationToken,
+) -> Result<Vec<u8>, String> {
+    let mut attempt = 1;
+    loop {
+        // Every second try goes to the other host.
+        let url = other_host
+            .as_ref()
+            .filter(|_| attempt % 2 == 0)
+            .unwrap_or(&url);
+        let error = match send(http.get(url), CONNECT_TIMEOUT, &cancel).await {
+            Ok(resp) if resp.status().is_success() => {
+                match or_cancelled(&cancel, tokio::time::timeout(CHUNK_TIMEOUT, resp.bytes()))
+                    .await?
+                {
+                    Ok(Ok(bytes)) => return Ok(bytes.into()),
+                    Ok(Err(e)) => {
+                        format!("ดาวน์โหลดเสียงจาก YouTube ขาดกลางทาง: {}", e.without_url())
+                    }
+                    Err(_) => "ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string(),
+                }
+            }
+            Ok(resp) => format!(
+                "YouTube ปฏิเสธการดาวน์โหลดเสียง (HTTP {})",
+                resp.status().as_u16()
+            ),
+            Err(e) => e,
+        };
+        if error == CANCELLED_MSG || attempt == PART_ATTEMPTS {
+            return Err(error);
+        }
+        backoff(&cancel, attempt).await?;
+        attempt += 1;
+    }
 }
 
 /// Download the raw audio stream, moving on to the next InnerTube client when

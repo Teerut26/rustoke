@@ -7,7 +7,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{PlayMode, Playlist, SearchResult};
+use crate::model::{PlayMode, Playlist, SearchKind, SearchPage, SearchResult};
 use crate::state::{Control, Shared, StateDto};
 
 /// Serve the web remote until shutdown.
@@ -27,6 +27,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/state", get(api_state))
         .route("/api/search", post(api_search))
         .route("/api/playlist", post(api_playlist))
+        .route("/api/collection", post(api_collection))
         .route("/api/queue", post(api_queue))
         .route("/api/remove", post(api_remove))
         .route("/api/control", post(api_control))
@@ -57,13 +58,14 @@ async fn api_state(
 
 #[derive(Deserialize)]
 struct SearchReq {
+    #[serde(default)]
     q: String,
     mode: Option<String>,
-}
-
-#[derive(Serialize)]
-struct SearchResp {
-    results: Vec<SearchResult>,
+    /// What to list in karaoke mode.
+    #[serde(default)]
+    kind: SearchKind,
+    /// Token of a further page, instead of `q`.
+    more: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -122,10 +124,14 @@ fn bad_request(message: impl Into<String>) -> ApiError {
 async fn api_search(
     State(shared): State<Arc<Shared>>,
     Json(req): Json<SearchReq>,
-) -> Result<Json<SearchResp>, ApiError> {
+) -> Result<Json<SearchPage>, ApiError> {
     let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
-    match shared.search(&req.q, mode).await {
-        Ok(results) => Ok(Json(SearchResp { results })),
+    let found = match &req.more {
+        Some(token) => shared.search_more(token, req.kind).await,
+        None => shared.search(&req.q, mode, req.kind).await,
+    };
+    match found {
+        Ok(page) => Ok(Json(page)),
         Err(msg) => {
             let status = if msg.starts_with("เซิร์ฟเวอร์") {
                 StatusCode::SERVICE_UNAVAILABLE
@@ -153,6 +159,23 @@ async fn api_playlist(
         .map_err(bad_request)
 }
 
+#[derive(Deserialize)]
+struct CollectionReq {
+    kind: SearchKind,
+    id: String,
+}
+
+async fn api_collection(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<CollectionReq>,
+) -> Result<Json<Playlist>, ApiError> {
+    shared
+        .open_collection(req.kind, &req.id)
+        .await
+        .map(Json)
+        .map_err(bad_request)
+}
+
 async fn api_queue(
     State(shared): State<Arc<Shared>>,
     Json(req): Json<QueueReq>,
@@ -175,6 +198,7 @@ async fn api_queue(
                     title: req.title.unwrap_or_else(|| "ไม่ทราบชื่อเพลง".to_string()),
                     artist: req.artist.unwrap_or_else(|| "YouTube".to_string()),
                     duration_secs: req.duration_secs,
+                    song: !req.playlist,
                 },
                 req.exact,
             )

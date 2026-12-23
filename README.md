@@ -1,6 +1,6 @@
 # Rustoke 🎤
 
-คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหา/วางลิงก์ YouTube ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, ดาวน์โหลดเสียงด้วย **innertube-rs + ffmpeg**, แยกเสียงร้อง/ดนตรีด้วย **Sherpa-ONNX (Spleeter 2-stems / UVR_MDXNET_9482)** หรือ **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
+คาราโอเกะปาร์ตี้บนเดสก์ท็อป เขียนด้วย **Rust + egui** — ค้นหาเพลงและดึงเสียงจาก **YouTube Music** (ดัดแปลงจาก [ytm-rs](https://github.com/grapedjuice/ytm-rs)) ในโหมดคาราโอเกะ, เล่นวิดีโอ/วางลิงก์ผ่าน **YouTube InnerTube** (`innertube-rs`) พร้อมล็อกอินแบบ Smart TV, แยกเสียงร้อง/ดนตรีด้วย **Sherpa-ONNX (Spleeter 2-stems / UVR_MDXNET_9482)** หรือ **Demucs**, แสดง**เนื้อเพลงซิงค์**, ปรับคีย์/ความเร็ว/เสียงร้องได้ และให้เพื่อน ๆ สแกน **QR Code** เพื่อเพิ่มเพลงจากมือถือผ่านเว็บรีโมตที่เปิดผ่าน **Cloudflare Quick Tunnel**
 
 รองรับ **Linux** และ **Windows**
 
@@ -28,7 +28,9 @@
 - **ประวัติเพลง**: เก็บข้ามวันใน `history.json` (500 รายการล่าสุด, เก็บแค่ข้อมูลเพลง ไม่เก็บไฟล์) กด “ร้องอีก” ได้ทั้งจอหลักและมือถือ; ล้างได้จากจอหลัก — ใครมีลิงก์รีโมตจะเห็นชื่อเพลงและชื่อคนร้อง 30 รายการล่าสุด
 - **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
 - **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบเก็บ OAuth token ของ YouTube on TV ไว้ใช้กับ InnerTube (client `TVHTML5`) โดยตรง ไม่แลกคุกกี้เว็บและไม่ใช้ yt-dlp
-- **ค้นหา/ดาวน์โหลดด้วย `innertube-rs`**: ค้นหาและดาวน์โหลดผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
+- **ค้นหาเพลงจาก YouTube Music (โหมดคาราโอเกะ)**: ค้นหาเพลง อัลบั้ม ศิลปิน หรือเพลย์ลิสต์ แล้วเปิดดูเพลงข้างในได้, เลื่อนลงเพื่อโหลดผลลัพธ์เพิ่ม และแก้คำที่พิมพ์ผิดให้
+- **ดึงเสียงหลายทาง (โหมดคาราโอเกะ)**: ถ้า YouTube ปฏิเสธทางหนึ่งจะลองทางถัดไปเอง (ไฟล์เสียง → HLS → client สำรอง) โหมดนี้ไม่ใช้บัญชีที่ล็อกอิน เพลงที่จำกัดอายุหรือต้องล็อกอินจึงใช้ไม่ได้
+- **โหมดวิดีโอและการอ่านลิงก์ใช้ `innertube-rs`**: เรียกผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
 - **แยกเสียง 2 stems**: `vocals.wav` + `instrumental.wav` แยกเก็บในแคชชั่วคราว — เลือก/พิมพ์ชื่อโมเดลได้ในแผงขวาของโปรแกรม (บันทึกไว้ใช้ครั้งถัดไป และมีผลกับเพลงถัดไปทันที) โดยค่าเริ่มต้นคือ **Spleeter 2-stems** และมี **UVR_MDXNET_9482** (ผ่าน Sherpa-ONNX) รวมถึงโมเดล Demucs (`htdemucs` ฯลฯ) ให้เลือกในเมนูเดียวกัน
 - **เนื้อเพลงซิงค์**: ค้นพร้อมกันจาก BiniLyrics, LyricsPlus, Musixmatch, [LRCLIB](https://lrclib.net), NetEase, QQ Music, KuGou, Genie และ ALSong แล้วเลือกผลที่ตรงที่สุด ถ้ามีเวลาระดับคำจะไล่สีตามคำ — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง กรองตามแหล่ง หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
 - **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
@@ -179,7 +181,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-  innertube-rs + ffmpeg   Sherpa-ONNX / Demucs 2 stems    lyrics providers
+  YouTube Music + ffmpeg  Sherpa-ONNX / Demucs 2 stems    lyrics providers
      (input.wav)           (vocals.wav, instrumental.wav)  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
@@ -240,14 +242,15 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/config.rs` | ค่าเริ่มต้น, parse CLI/env, ตำแหน่งแคชตามพอร์ต |
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
 | `src/lyrics/` | ค้นและเลือกเนื้อเพลง (`mod.rs`), แหล่งเนื้อเพลง (`providers/`), อ่าน LRC/TTML/ทีละคำ (`lrc.rs`, `timing.rs`), จับคู่ชื่อเพลง (`matching.rs`) |
-| `src/youtube/` | ค้นหา/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
+| `src/ytm/` | YouTube Music สำหรับโหมดคาราโอเกะ ดัดแปลงจาก ytm-rs: ค้นหาและเปิดอัลบั้ม/ศิลปิน/เพลย์ลิสต์ (`mod.rs`, `parse.rs`), เรียก API (`api.rs`), ดึงเสียงหลายทาง (`player.rs`) |
+| `src/youtube/` | ค้นหาวิดีโอ/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
 | `src/youtube_auth/` | ล็อกอิน YouTube แบบ Smart TV: สถานะและ client ที่ล็อกอิน (`mod.rs`), device code (`oauth.rs`), เก็บ OAuth token (`tokens.rs`) |
 | `src/media.rs` | แยกเสียง 2 stems (Sherpa-ONNX Spleeter/UVR และ Demucs), ตรวจ dependency, helper รันคำสั่ง |
 | `src/video.rs` | ถอดรหัสวิดีโอด้วย ffmpeg ให้ตรงกับเวลาเพลง |
 | `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), `sherpa.rs`, `demucs.rs`, `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
 | `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), อีโมจิ (`reactions.rs`), เตรียมเพลง (`pipeline.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
 | `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน cpal/null audio (`output.rs`, `consumer.rs`), decode/resample (`decode.rs`), `snapshot.rs` |
-| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/queue`, `/api/remove`, `/api/install/*` |
+| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
 | `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), หน้าว่าง (`idle.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), หน้าต่างย่อย (`*_dialog.rs`), เปิดหน้าต่าง/เลือก wgpu หรือ OpenGL (`window.rs`), แปลงสีวิดีโอบน GPU (`yuv.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
 | `src/util.rs` | helper เล็ก ๆ ที่ใช้ร่วมกัน (ตัด ANSI, หาไฟล์, ตัดข้อความ) |
@@ -262,7 +265,8 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 |---|---|---|
 | `GET /` | – | หน้าเว็บรีโมต |
 | `GET /api/state?client_id=...` | – | สถานะคิว (เรียงแบบ round-robin), เพลงกำลังเล่น, เพลงของฉันที่ล้มเหลว, สถานะ tunnel/deps |
-| `POST /api/search` | `{"q":"ชื่อเพลง"}` | รายการผลค้นหา YouTube (แคช 5 นาที) |
+| `POST /api/search` | `{"q":"ชื่อเพลง","mode","kind"}` หรือ `{"more","kind"}`; `kind` = `songs` / `albums` / `artists` / `playlists` (เฉพาะโหมดคาราโอเกะ) | `{"results","collections","more","spelling"}` (แคช 5 นาที); ส่ง `more` กลับมาเพื่อขอหน้าถัดไป |
+| `POST /api/collection` | `{"kind","id"}` | เพลงในอัลบั้ม/ศิลปิน/เพลย์ลิสต์ที่ค้นเจอ |
 | `POST /api/queue` | `{"client_id","name","video_id","title","artist","duration_secs","mode","query"}` หรือ `{"client_id","name","url","mode"}` | `{"ok":true,"id":"..."}` (ตรวจชื่อ, ลิมิต, URL YouTube; `mode` = `karaoke` / `video` / `video_karaoke`; `key` = −6…+6; `exact: true` = ใช้ `video_id` นี้ตรง ๆ; โหมดวิดีโอจะค้นหา `<query> karaoke` แล้วสตรีมวิดีโอแรกให้อัตโนมัติ) |
 | `POST /api/remove` | `{"client_id","song_id"}` | ลบเพลงของตัวเองในคิว/รายการล้มเหลว |
 | `POST /api/control` | `{"client_id","song_id","action","step"}`; `action` = `play` / `pause` / `restart` / `skip` / `key` / `speed` / `vocal` / `lyrics`, `step` = `-1` หรือ `1` | ควบคุมเพลงของตัวเองที่กำลังเล่น |
@@ -279,6 +283,8 @@ cargo test                 # unit tests (คิว, LRC parser, resampler, realt
 cargo test live_fetch_yellow_has_synced_lyrics -- --ignored --nocapture   # ทดสอบเรียกแหล่งเนื้อเพลงจริง
 cargo test live_every_provider -- --ignored --nocapture             # ดูว่าแต่ละแหล่งยังตอบอยู่ไหม
 cargo test live_search_resolve_and_download_audio -- --ignored --nocapture  # ทดสอบค้นหา/ดาวน์โหลด YouTube จริง
+cargo test live_search_pages -- --ignored --nocapture       # ค้นหา YouTube Music จริง
+cargo test live_every_route -- --ignored --nocapture        # ดึงเสียงจริงครบทุกทาง
 cargo test --manifest-path web/wasm/Cargo.toml   # ตรรกะของเว็บรีโมต
 ```
 
@@ -293,5 +299,5 @@ curl "http://127.0.0.1:18787/api/state?client_id=demo"
 
 ## สัญญาอนุญาต
 
-- โปรเจกต์นี้ใช้สัญญาอนุญาต **GPL-2.0-or-later** เนื่องจากลิงก์กับ Rubber Band Library (GPL v2+)
+- โปรเจกต์นี้ใช้สัญญาอนุญาต **GPL-3.0-only** (ดู `LICENSE`) เนื่องจาก `src/ytm/` ดัดแปลงจาก [ytm-rs](https://github.com/grapedjuice/ytm-rs) (GPL-3.0-only) และลิงก์กับ Rubber Band Library (GPL v2+)
 - ฟอนต์ Noto Sans Thai อยู่ภายใต้ SIL Open Font License 1.1 (ดู `assets/NOTICE.txt`)

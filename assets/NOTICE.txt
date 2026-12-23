@@ -4,3 +4,9 @@ Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.o
 Source: https://github.com/googlefonts/noto-fonts / https://fonts.google.com/noto/specimen/Noto+Sans+Thai
 
 Bundled unmodified for rendering Thai text in the Rustoke egui interface.
+
+ytm-rs (src/ytm/)
+Licensed under the GNU General Public License, version 3 only (see LICENSE).
+Source: https://github.com/grapedjuice/ytm-rs (revision 7b8b6f0)
+
+Its YouTube Music search and audio stream code was adapted for Rustoke's karaoke mode.

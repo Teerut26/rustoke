@@ -49,6 +49,23 @@ struct SearchView {
     link_choice: bool,
     playlist: Option<PlaylistView>,
     results: Vec<ResultView>,
+    kind: String,
+    collections: Vec<CollectionView>,
+    /// `None` at the end of the results, else "idle", "loading" or "failed".
+    more: Option<&'static str>,
+    spelling: Option<SpellingView>,
+}
+
+#[derive(Serialize)]
+struct CollectionView {
+    title: String,
+    subtitle: String,
+}
+
+#[derive(Serialize)]
+struct SpellingView {
+    query: String,
+    applied: bool,
 }
 
 #[derive(Serialize)]
@@ -56,6 +73,8 @@ struct PlaylistView {
     title: String,
     count: usize,
     truncated: bool,
+    /// Opened from search results that can be gone back to.
+    can_go_back: bool,
     /// Songs "add all" would still try.
     remaining: usize,
 }
@@ -245,6 +264,7 @@ fn install(server: &Server, busy: bool) -> Option<InstallView> {
 }
 
 fn search(m: &Model) -> SearchView {
+    let in_results = m.playlist.is_none();
     let is_url = looks_like_url(&m.query);
     let left = m.pending_left();
     SearchView {
@@ -274,10 +294,38 @@ fn search(m: &Model) -> SearchView {
             _ => "info",
         },
         link_choice: m.link_choice.is_some(),
+        kind: m.kind.clone(),
+        collections: m
+            .collections
+            .iter()
+            .filter(|_| in_results)
+            .map(|c| CollectionView {
+                title: c.title.clone(),
+                subtitle: c.subtitle.clone(),
+            })
+            .collect(),
+        more: m.more.as_ref().filter(|_| in_results).map(|_| {
+            if m.more_failed {
+                "failed"
+            } else if m.loading_more {
+                "loading"
+            } else {
+                "idle"
+            }
+        }),
+        spelling: m
+            .spelling
+            .as_ref()
+            .filter(|_| in_results)
+            .map(|s| SpellingView {
+                query: s.query.clone(),
+                applied: s.applied,
+            }),
         playlist: m.playlist.as_ref().map(|list| PlaylistView {
             title: list.title.clone(),
             count: m.results.len(),
             truncated: list.truncated,
+            can_go_back: !m.collections.is_empty(),
             remaining: if left == Some(0) {
                 0
             } else {

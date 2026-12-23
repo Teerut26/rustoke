@@ -111,3 +111,40 @@ fn playlist_links_are_recognised() {
         LinkKind::SongInPlaylist
     );
 }
+
+#[test]
+fn an_opened_album_hides_the_results_behind_it() {
+    use crate::model::PlaylistInfo;
+    let mut m = model(json!({}));
+    let page = json!({
+        "collections": [{ "kind": "albums", "id": "a", "title": "A", "subtitle": "Palmy" }],
+        "more": "next",
+    });
+    m.add_page(serde_json::from_value(page).unwrap());
+    let search = render(&m)["search"].clone();
+    assert_eq!(search["collections"][0]["subtitle"], "Palmy");
+    assert_eq!(search["more"], "idle");
+    m.playlist = Some(PlaylistInfo {
+        title: "A".to_string(),
+        truncated: false,
+    });
+    let search = render(&m)["search"].clone();
+    assert_eq!(search["collections"], json!([]));
+    assert!(search["more"].is_null());
+    assert_eq!(search["playlist"]["can_go_back"], true);
+}
+
+#[test]
+fn further_pages_skip_songs_already_listed() {
+    let mut m = model(json!({}));
+    for ids in [["a", "b"], ["b", "c"]] {
+        let results: Vec<Value> = ids
+            .iter()
+            .map(|id| json!({ "video_id": id, "title": id }))
+            .collect();
+        m.add_page(serde_json::from_value(json!({ "results": results })).unwrap());
+    }
+    let ids: Vec<&str> = m.results.iter().map(|r| r.video_id.as_str()).collect();
+    assert_eq!(ids, ["a", "b", "c"]);
+    assert!(m.more.is_none());
+}

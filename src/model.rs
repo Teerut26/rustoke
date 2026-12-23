@@ -398,9 +398,51 @@ pub struct SearchResult {
     pub title: String,
     pub artist: String,
     pub duration_secs: Option<f64>,
+    /// A song as YouTube Music lists it, which karaoke mode plays as it is.
+    /// Anything else is a video, swapped for its song first.
+    #[serde(default)]
+    pub song: bool,
 }
 
-/// Songs listed from a YouTube playlist.
+/// What a karaoke search lists.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchKind {
+    #[default]
+    Songs,
+    Albums,
+    Artists,
+    Playlists,
+}
+
+/// An album, an artist or a playlist, whose songs can be listed.
+#[derive(Clone, Debug, Serialize)]
+pub struct Collection {
+    pub kind: SearchKind,
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+/// The words YouTube Music took a search for when they look misspelled.
+#[derive(Clone, Debug, Serialize)]
+pub struct Spelling {
+    pub query: String,
+    /// The results are for `query` already; otherwise it is only a suggestion.
+    pub applied: bool,
+}
+
+/// One page of search results: songs or videos, or else collections.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct SearchPage {
+    pub results: Vec<SearchResult>,
+    pub collections: Vec<Collection>,
+    /// Token of the next page.
+    pub more: Option<String>,
+    pub spelling: Option<Spelling>,
+}
+
+/// Songs listed from a YouTube playlist, an album or an artist.
 #[derive(Clone, Debug, Serialize)]
 pub struct Playlist {
     pub title: String,

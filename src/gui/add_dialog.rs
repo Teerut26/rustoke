@@ -9,7 +9,9 @@ use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use super::widgets::*;
-use crate::model::{MAX_KEY, PlayMode, Playlist, SearchResult};
+use crate::model::{
+    Collection, MAX_KEY, PlayMode, Playlist, SearchKind, SearchPage, SearchResult, Spelling,
+};
 use crate::state::{DESKTOP_OWNER_NAME, Shared};
 use crate::util::truncate_chars;
 use crate::youtube::{is_youtube_url, playlist_id_from_url, video_id_from_url};
@@ -17,7 +19,12 @@ use crate::youtube::{is_youtube_url, playlist_id_from_url, video_id_from_url};
 const RESULTS_HEIGHT: f32 = 340.0;
 
 enum Msg {
-    Search(Result<Vec<SearchResult>, String>),
+    Search(Result<SearchPage, String>),
+    /// A further page of search number `search`.
+    More {
+        search: u64,
+        result: Result<SearchPage, String>,
+    },
     Playlist(Result<Playlist, String>),
     Added {
         video_id: String,
@@ -39,6 +46,13 @@ enum Action {
     Submit,
     Add(SearchResult),
     AddAll,
+    ChooseKind(SearchKind),
+    /// Search for these words instead.
+    SearchFor(String),
+    LoadMore,
+    Open(Collection),
+    /// From a collection's songs back to the results.
+    Back,
     /// Answer to "one song or the whole playlist?".
     ChooseLink {
         whole_playlist: bool,
@@ -50,19 +64,31 @@ pub struct AddDialog {
     focus_input: bool,
     query: String,
     mode: PlayMode,
+    /// What a karaoke search lists.
+    kind: SearchKind,
     /// Key for the next song added.
     key: i32,
     busy: bool,
     status: Option<Status>,
     results: Vec<SearchResult>,
+    /// Albums, artists or playlists found. Kept while the songs of one are listed.
+    collections: Vec<Collection>,
+    /// Token of the search's next page.
+    more: Option<String>,
+    loading_more: bool,
+    /// Wait for a click before trying the next page again.
+    more_failed: bool,
+    spelling: Option<Spelling>,
+    /// Counts searches, to drop pages of an older one.
+    search_id: u64,
     /// Video ids already added from the results list.
     added: HashSet<String>,
     /// Title and "has more" flag while `results` are a playlist's songs.
     playlist: Option<(String, bool)>,
     /// A link that is both a song and a playlist, waiting for a choice.
     link_choice: Option<String>,
-    /// The text search behind `results`, and whether it asked for songs.
-    searched: Option<(String, bool)>,
+    /// The text search behind the results, and what it listed (`None`: videos).
+    searched: Option<(String, Option<SearchKind>)>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -75,10 +101,17 @@ impl AddDialog {
             focus_input: false,
             query: String::new(),
             mode: PlayMode::Karaoke,
+            kind: SearchKind::Songs,
             key: 0,
             busy: false,
             status: None,
             results: Vec::new(),
+            collections: Vec::new(),
+            more: None,
+            loading_more: false,
+            more_failed: false,
+            spelling: None,
+            search_id: 0,
             added: HashSet::new(),
             playlist: None,
             link_choice: None,
@@ -109,6 +142,15 @@ impl AddDialog {
         request: impl Future<Output = Msg> + Send + 'static,
     ) {
         self.busy = true;
+        self.send(ctx, shared, request);
+    }
+
+    fn send(
+        &self,
+        ctx: &egui::Context,
+        shared: &Shared,
+        request: impl Future<Output = Msg> + Send + 'static,
+    ) {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         shared.spawn_bg(async move {
@@ -120,16 +162,27 @@ impl AddDialog {
     /// Apply finished background requests.
     pub fn poll(&mut self) {
         while let Ok(msg) = self.rx.try_recv() {
+            if let Msg::More { search, result } = msg {
+                self.add_page(search, result);
+                continue;
+            }
             self.busy = false;
             match msg {
-                Msg::Search(Ok(results)) => {
-                    let count = results.len();
+                Msg::More { .. } => {}
+                Msg::Search(Ok(page)) => {
+                    let message = if page.collections.is_empty() {
+                        let count = page.results.len();
+                        format!("พบ {count} เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”")
+                    } else {
+                        let count = page.collections.len();
+                        format!("พบ {count} รายการ — กด “ดูเพลง” เพื่อเลือกเพลงข้างใน")
+                    };
                     self.playlist = None;
-                    self.results = results;
-                    self.set_status(
-                        format!("พบ {count} เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”"),
-                        StatusKind::Info,
-                    );
+                    self.results = page.results;
+                    self.collections = page.collections;
+                    self.more = page.more;
+                    self.spelling = page.spelling;
+                    self.set_status(message, StatusKind::Info);
                 }
                 Msg::Search(Err(err)) => self.set_status(err, StatusKind::Error),
                 Msg::Playlist(Ok(found)) => {
@@ -172,9 +225,7 @@ impl AddDialog {
                     result: Ok(()),
                 } => {
                     self.query.clear();
-                    self.searched = None;
-                    self.playlist = None;
-                    self.results.clear();
+                    self.clear_results();
                     self.key = 0;
                     let message = if mode.is_video() {
                         "เพิ่มเข้าคิวแล้ว! โหมดวิดีโอจะสตรีมวิดีโอจาก YouTube..."
@@ -208,6 +259,69 @@ impl AddDialog {
         }
     }
 
+    /// Forget the last search or list, and any page of it still on its way.
+    fn clear_results(&mut self) {
+        self.searched = None;
+        self.playlist = None;
+        self.results.clear();
+        self.collections.clear();
+        self.more = None;
+        self.loading_more = false;
+        self.more_failed = false;
+        self.spelling = None;
+        self.search_id += 1;
+    }
+
+    fn add_page(&mut self, search: u64, result: Result<SearchPage, String>) {
+        if search != self.search_id {
+            return;
+        }
+        self.loading_more = false;
+        match result {
+            Ok(page) => {
+                self.more = page.more;
+                for song in page.results {
+                    if self.results.iter().all(|s| s.video_id != song.video_id) {
+                        self.results.push(song);
+                    }
+                }
+                for found in page.collections {
+                    if self.collections.iter().all(|c| c.id != found.id) {
+                        self.collections.push(found);
+                    }
+                }
+            }
+            Err(err) => {
+                self.more_failed = true;
+                self.set_status(err, StatusKind::Error);
+            }
+        }
+    }
+
+    fn load_more(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
+        let (Some(token), Some((_, Some(kind)))) = (self.more.clone(), &self.searched) else {
+            return;
+        };
+        let (hub, kind, search) = (shared.clone(), *kind, self.search_id);
+        self.loading_more = true;
+        self.more_failed = false;
+        self.send(ctx, shared, async move {
+            Msg::More {
+                search,
+                result: hub.search_more(&token, kind).await,
+            }
+        });
+    }
+
+    fn open_collection(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, picked: Collection) {
+        let hub = shared.clone();
+        let title = truncate_chars(&picked.title, 48);
+        self.set_status(format!("กำลังโหลดเพลงของ “{title}”..."), StatusKind::Info);
+        self.spawn(ctx, shared, async move {
+            Msg::Playlist(hub.open_collection(picked.kind, &picked.id).await)
+        });
+    }
+
     fn submit(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
         let query = self.query.trim().to_string();
         if query.is_empty() {
@@ -233,23 +347,26 @@ impl AddDialog {
     }
 
     fn search(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, query: String) {
-        let mode = self.mode;
+        let (mode, kind) = (self.mode, self.kind);
         let hub = shared.clone();
-        self.playlist = None;
-        self.results.clear();
-        self.searched = Some((query.clone(), mode == PlayMode::Karaoke));
+        self.clear_results();
+        self.searched = Some((query.clone(), self.listed_kind()));
         self.set_status("กำลังค้นหา YouTube...", StatusKind::Info);
         self.spawn(ctx, shared, async move {
-            Msg::Search(hub.search(&query, mode).await)
+            Msg::Search(hub.search(&query, mode, kind).await)
         });
     }
 
-    /// Search again when the mode now lists the other kind of result.
+    /// What a search lists now (`None`: videos).
+    fn listed_kind(&self) -> Option<SearchKind> {
+        (self.mode == PlayMode::Karaoke).then_some(self.kind)
+    }
+
+    /// Search again when the mode or tab now lists another kind of result.
     fn refresh_search(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
-        let songs = self.mode == PlayMode::Karaoke;
         if !self.busy
             && let Some((query, listed)) = &self.searched
-            && *listed != songs
+            && *listed != self.listed_kind()
         {
             self.search(ctx, shared, query.clone());
         }
@@ -272,9 +389,7 @@ impl AddDialog {
 
     fn load_playlist(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, url: String) {
         let hub = shared.clone();
-        self.playlist = None;
-        self.results.clear();
-        self.searched = None;
+        self.clear_results();
         self.set_status("กำลังโหลด playlist...", StatusKind::Info);
         self.spawn(ctx, shared, async move {
             Msg::Playlist(hub.resolve_playlist(&url).await)
@@ -299,6 +414,8 @@ impl AddDialog {
                 let video_id = video.video_id.clone();
                 let meta = if mode == PlayMode::Karaoke {
                     hub.song_for(&video).await
+                } else if video.song {
+                    hub.resolve_karaoke_meta(&video).await
                 } else {
                     Ok(video)
                 };
@@ -322,9 +439,9 @@ impl AddDialog {
         let mode = self.mode;
         let key = self.key;
         let title = truncate_chars(&song.title, 48);
-        // Playlist entries are picked videos, like a pasted link.
-        let find_karaoke = mode.is_video() && self.playlist.is_none();
-        let find_song = mode == PlayMode::Karaoke && self.playlist.is_some();
+        // Videos in a playlist were picked as they are, like a pasted link.
+        let find_karaoke = mode.is_video() && (self.playlist.is_none() || song.song);
+        let find_song = mode == PlayMode::Karaoke;
         let message = if find_karaoke {
             format!("กำลังค้นหาวิดีโอคาราโอเกะของ “{title}”...")
         } else {
@@ -371,6 +488,18 @@ impl AddDialog {
             Some(Action::Submit) => self.submit(ctx, shared),
             Some(Action::Add(song)) => self.add_result(ctx, shared, song),
             Some(Action::AddAll) => self.add_all(ctx, shared),
+            Some(Action::ChooseKind(kind)) => self.kind = kind,
+            Some(Action::SearchFor(query)) => {
+                self.query.clone_from(&query);
+                self.search(ctx, shared, query);
+            }
+            Some(Action::LoadMore) => self.load_more(ctx, shared),
+            Some(Action::Open(picked)) => self.open_collection(ctx, shared, picked),
+            Some(Action::Back) => {
+                self.playlist = None;
+                self.results.clear();
+                self.status = None;
+            }
             Some(Action::ChooseLink { whole_playlist }) => {
                 if let Some(url) = self.link_choice.take() {
                     if whole_playlist {
@@ -416,9 +545,17 @@ impl AddDialog {
 
         ui.add_space(6.0);
         self.mode_selector(ui);
+        if self.mode == PlayMode::Karaoke
+            && let Some(kind) = self.kind_selector(ui)
+        {
+            action = Some(Action::ChooseKind(kind));
+        }
         self.key_selector(ui);
         if let Some(status) = &self.status {
             status.show(ui);
+        }
+        if let Some(query) = self.spelling_note(ui) {
+            action = Some(Action::SearchFor(query));
         }
         if self.link_choice.is_some() {
             ui.label(text("ลิงก์นี้เป็นเพลงที่อยู่ใน playlist จะเพิ่มแบบไหน?", 12.5, TEXT));
@@ -440,6 +577,15 @@ impl AddDialog {
         divider(ui, 10.0);
         if let Some((title, truncated_list)) = &self.playlist {
             ui.horizontal(|ui| {
+                let back = small_btn(icons::ARROW_LEFT);
+                if !self.collections.is_empty()
+                    && ui
+                        .add_enabled(!self.busy, back)
+                        .on_hover_text("กลับไปผลการค้นหา")
+                        .clicked()
+                {
+                    action = Some(Action::Back);
+                }
                 let remaining = self
                     .results
                     .iter()
@@ -454,7 +600,13 @@ impl AddDialog {
             });
             ui.add_space(6.0);
         }
-        let placeholder = match (self.results.is_empty(), self.busy) {
+        // A collection's songs, or else the results of the search.
+        let collections: &[Collection] = match self.playlist {
+            Some(_) => &[],
+            None => &self.collections,
+        };
+        let nothing = self.results.is_empty() && collections.is_empty();
+        let placeholder = match (nothing, self.busy) {
             (true, true) => Some("กำลังค้นหาเพลง..."),
             (true, false) => Some("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube แล้วกดค้นหา"),
             _ => None,
@@ -469,6 +621,14 @@ impl AddDialog {
                     if self.song_row(ui, song) {
                         action = Some(Action::Add(song.clone()));
                     }
+                }
+                for found in collections {
+                    if self.collection_row(ui, found) {
+                        action = Some(Action::Open(found.clone()));
+                    }
+                }
+                if self.playlist.is_none() && self.more.is_some() && self.next_page(ui) {
+                    action = action.take().or(Some(Action::LoadMore));
                 }
             },
         );
@@ -493,6 +653,77 @@ impl AddDialog {
             "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ"
         };
         truncated(ui, text(hint, 12.0, MUTED));
+    }
+
+    fn kind_selector(&self, ui: &mut Ui) -> Option<SearchKind> {
+        const KINDS: [(&str, &str, SearchKind); 4] = [
+            ("เพลง", "ค้นหาเพลง", SearchKind::Songs),
+            ("อัลบั้ม", "ค้นหาอัลบั้ม แล้วเลือกเพลงข้างใน", SearchKind::Albums),
+            ("ศิลปิน", "ค้นหาศิลปิน แล้วเลือกเพลงของศิลปิน", SearchKind::Artists),
+            (
+                "เพลย์ลิสต์",
+                "ค้นหาเพลย์ลิสต์ แล้วเลือกเพลงข้างใน",
+                SearchKind::Playlists,
+            ),
+        ];
+        let options = KINDS.map(|(label, hint, _)| (label, hint));
+        let selected = KINDS.iter().position(|(_, _, kind)| *kind == self.kind);
+        // Changing it searches again, which has to wait for the search under way.
+        ui.add_enabled_ui(!self.busy, |ui| {
+            segmented(ui, &options, selected.unwrap_or(0)).map(|index| KINDS[index].2)
+        })
+        .inner
+    }
+
+    /// Returns the suggested words when they were clicked.
+    fn spelling_note(&self, ui: &mut Ui) -> Option<String> {
+        let spelling = self.spelling.as_ref().filter(|_| self.playlist.is_none())?;
+        if spelling.applied {
+            let note = format!("แสดงผลการค้นหาของ “{}”", spelling.query);
+            truncated(ui, text(note, 12.5, ACCENT));
+            return None;
+        }
+        let label = format!(
+            "คุณหมายถึง “{}” หรือเปล่า?",
+            truncate_chars(&spelling.query, 60)
+        );
+        ui.add_enabled(!self.busy, small_btn(label))
+            .clicked()
+            .then(|| spelling.query.clone())
+    }
+
+    /// The end of the results. Returns true when the next page should be loaded:
+    /// as soon as it scrolls into view, or on a click after a failure.
+    fn next_page(&self, ui: &mut Ui) -> bool {
+        if self.more_failed {
+            return ui
+                .vertical_centered(|ui| ui.add(small_btn("โหลดเพิ่มไม่สำเร็จ — ลองอีกครั้ง")))
+                .inner
+                .clicked();
+        }
+        let end = ui
+            .vertical_centered(|ui| ui.label(text("กำลังโหลดเพิ่ม...", 12.5, MUTED)))
+            .inner;
+        !self.loading_more && !self.busy && ui.is_rect_visible(end.rect)
+    }
+
+    /// Returns true when its songs should be listed.
+    fn collection_row(&self, ui: &mut Ui, found: &Collection) -> bool {
+        let mut clicked = false;
+        result_row(
+            ui,
+            108.0,
+            42.0,
+            |ui| {
+                truncated(ui, text(&found.title, 13.5, TEXT));
+                truncated(ui, text(&found.subtitle, 12.0, MUTED));
+            },
+            |ui| {
+                let button = soft_btn("ดูเพลง", [92.0, 32.0]);
+                clicked = ui.add_enabled(!self.busy, button).clicked();
+            },
+        );
+        clicked
     }
 
     fn key_selector(&mut self, ui: &mut Ui) {
@@ -548,5 +779,169 @@ impl AddDialog {
             },
         );
         clicked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape};
+
+    const WIDTH: f32 = 560.0;
+
+    /// Draws the dialog's contents the way the window would.
+    struct Screen {
+        ctx: egui::Context,
+        dialog: AddDialog,
+        time: f64,
+    }
+
+    impl Screen {
+        fn new(found: usize) -> Self {
+            let ctx = egui::Context::default();
+            setup(&ctx);
+            let mut dialog = AddDialog::new();
+            dialog.kind = SearchKind::Albums;
+            dialog.searched = Some(("palmy".to_string(), Some(SearchKind::Albums)));
+            dialog.collections = (0..found).map(album).collect();
+            dialog.more = Some("next".to_string());
+            let mut screen = Self {
+                ctx,
+                dialog,
+                time: 0.0,
+            };
+            screen.frame(vec![]);
+            screen
+        }
+
+        /// Run a frame. Returns what was asked for, and the texts with their places.
+        fn frame(&mut self, events: Vec<Event>) -> (Option<Action>, Vec<(String, Rect)>) {
+            self.time += 0.05;
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, [WIDTH, 900.0].into())),
+                time: Some(self.time),
+                events,
+                ..RawInput::default()
+            };
+            let mut action = None;
+            let mut out = self
+                .ctx
+                .run_ui(input, |ui| action = self.dialog.contents(ui));
+            out.textures_delta.clear();
+            let texts = out
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    Shape::Text(t) if !t.galley.text().is_empty() => {
+                        Some((t.galley.text().to_string(), t.visual_bounding_rect()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            (action, texts)
+        }
+
+        fn click(&mut self, label: &str) -> Option<Action> {
+            let texts = self.frame(vec![]).1;
+            let found = texts.iter().find(|(text, _)| text == label);
+            let pos = found.unwrap_or_else(|| panic!("no “{label}”")).1.center();
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::default(),
+            };
+            self.frame(vec![Event::PointerMoved(pos)]);
+            self.frame(vec![button(true)]);
+            self.frame(vec![button(false)]).0
+        }
+    }
+
+    fn album(index: usize) -> Collection {
+        Collection {
+            kind: SearchKind::Albums,
+            id: format!("id{index}"),
+            title: format!("อัลบั้ม {index} {}", "ชื่อยาวมาก ".repeat(20)),
+            subtitle: "Album · Palmy".to_string(),
+        }
+    }
+
+    #[test]
+    fn the_next_page_loads_when_the_end_is_in_view() {
+        assert!(matches!(
+            Screen::new(1).frame(vec![]).0,
+            Some(Action::LoadMore)
+        ));
+        assert!(Screen::new(60).frame(vec![]).0.is_none());
+        let mut screen = Screen::new(1);
+        screen.dialog.loading_more = true;
+        assert!(screen.frame(vec![]).0.is_none());
+    }
+
+    #[test]
+    fn a_failed_page_waits_for_a_click() {
+        let mut screen = Screen::new(1);
+        let search = screen.dialog.search_id;
+        screen.dialog.add_page(search, Err("ล้มเหลว".to_string()));
+        assert!(screen.frame(vec![]).0.is_none());
+        let action = screen.click("โหลดเพิ่มไม่สำเร็จ — ลองอีกครั้ง");
+        assert!(matches!(action, Some(Action::LoadMore)));
+    }
+
+    #[test]
+    fn pages_of_an_older_search_are_dropped() {
+        let mut dialog = AddDialog::new();
+        let page = || SearchPage {
+            collections: vec![album(0), album(0), album(1)],
+            ..SearchPage::default()
+        };
+        dialog.add_page(dialog.search_id, Ok(page()));
+        assert_eq!(dialog.collections.len(), 2);
+        let old = dialog.search_id;
+        dialog.clear_results();
+        dialog.add_page(old, Ok(page()));
+        assert!(dialog.collections.is_empty());
+    }
+
+    #[test]
+    fn albums_open_and_lead_back_and_everything_fits() {
+        let mut screen = Screen::new(3);
+        screen.dialog.more = None;
+        screen.dialog.spelling = Some(Spelling {
+            query: "ปาล์มมี่".to_string(),
+            applied: false,
+        });
+        for (text, rect) in screen.frame(vec![]).1 {
+            assert!(
+                rect.min.x >= 0.0 && rect.max.x <= WIDTH,
+                "{text} at {rect:?}"
+            );
+        }
+        let action = screen.click("คุณหมายถึง “ปาล์มมี่” หรือเปล่า?");
+        assert!(matches!(action, Some(Action::SearchFor(query)) if query == "ปาล์มมี่"));
+        let action = screen.click("ศิลปิน");
+        assert!(matches!(
+            action,
+            Some(Action::ChooseKind(SearchKind::Artists))
+        ));
+        let action = screen.click("ดูเพลง");
+        assert!(matches!(action, Some(Action::Open(found)) if found.id == "id0"));
+
+        screen
+            .dialog
+            .tx
+            .send(Msg::Playlist(Ok(Playlist {
+                title: "อัลบั้ม 0".to_string(),
+                songs: vec![],
+                truncated: false,
+            })))
+            .unwrap();
+        screen.dialog.poll();
+        let texts = screen.frame(vec![]).1;
+        assert!(texts.iter().all(|(text, _)| text != "ดูเพลง"));
+        assert!(matches!(
+            screen.click(icons::ARROW_LEFT),
+            Some(Action::Back)
+        ));
     }
 }

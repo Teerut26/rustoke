@@ -3,7 +3,7 @@ name = "rustoke"
 version = "0.1.0"
 edition = "2024"
 description = "Karaoke desktop app with YouTube search, Demucs vocal separation, synced lyrics, QR remote queue and Cloudflare Quick Tunnel"
-license = "GPL-2.0-or-later"
+license = "GPL-3.0-only"
 
 [dependencies]
 axum = "0.8"
@@ -22,7 +22,7 @@ rubberband = "0.1.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "fs", "signal", "io-util", "net"] }
-tokio-util = "0.7"
+tokio-util = { version = "0.7", features = ["rt"] }
 # Only selects the graphics backends eframe uses; machines without them fall back to glow.
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "dx12", "vulkan"] }
 uuid = { version = "1", features = ["v4"] }

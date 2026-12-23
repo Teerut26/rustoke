@@ -117,6 +117,36 @@ pub struct SearchResult {
     pub artist: String,
     #[serde(default)]
     pub duration_secs: Option<f64>,
+    /// Already the song, not a video of it.
+    #[serde(default)]
+    pub song: bool,
+}
+
+/// An album, an artist or a playlist.
+#[derive(Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Collection {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Spelling {
+    pub query: String,
+    /// The results are for `query` already.
+    pub applied: bool,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct SearchPage {
+    pub results: Vec<SearchResult>,
+    pub collections: Vec<Collection>,
+    pub more: Option<String>,
+    pub spelling: Option<Spelling>,
 }
 
 #[derive(Deserialize, Default)]

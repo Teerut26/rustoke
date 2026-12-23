@@ -1,5 +1,5 @@
 //! YouTube operations with the anonymous client first and the signed-in TV
-//! account as a fallback.
+//! account as a fallback. Karaoke mode goes through `crate::ytm` instead.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use super::Shared;
 use super::pipeline::{fmt_size, song_log};
 use crate::installer;
 use crate::lyrics::matching::{self, Query};
-use crate::model::{PlayMode, Playlist, SearchResult};
+use crate::model::{PlayMode, Playlist, SearchKind, SearchPage, SearchResult};
 use crate::youtube::{self, DownloadStage, VideoStreams};
 
 const SEARCH_CACHE_TTL: Duration = Duration::from_secs(300);
@@ -23,7 +23,7 @@ const NEW_SESSION_DELAY: Duration = Duration::from_secs(1);
 
 pub(super) struct SearchCacheEntry {
     at: Instant,
-    results: Vec<SearchResult>,
+    page: SearchPage,
 }
 
 impl SearchCacheEntry {
@@ -128,13 +128,14 @@ impl Shared {
             .ok()
     }
 
-    /// Search what `mode` lists — songs for karaoke, videos otherwise — using a
-    /// short-lived in-memory cache.
+    /// Search what `mode` lists — songs (or `kind`) for karaoke, videos otherwise —
+    /// using a short-lived in-memory cache.
     pub async fn search(
         self: &Arc<Self>,
         raw_query: &str,
         mode: PlayMode,
-    ) -> Result<Vec<SearchResult>, String> {
+        kind: SearchKind,
+    ) -> Result<SearchPage, String> {
         let q = raw_query.trim();
         if q.is_empty() {
             return Err("กรุณาพิมพ์ชื่อเพลงที่ต้องการค้นหา".to_string());
@@ -142,15 +143,19 @@ impl Shared {
         if youtube::is_youtube_url(q) {
             return Err("นี่เป็นลิงก์ YouTube — วางในช่องแล้วกด “เพิ่มจากลิงก์” ได้เลย".to_string());
         }
-        let songs = mode == PlayMode::Karaoke;
-        let key = format!("{songs}:{}", q.to_lowercase());
+        let karaoke = mode == PlayMode::Karaoke;
+        let listed = karaoke.then_some(kind);
+        let key = format!("{listed:?}:{}", q.to_lowercase());
         if let Some(cached) = self.cached_search(&key) {
             return Ok(cached);
         }
-        let results = if songs {
-            self.search_songs(q).await?
+        let page = if karaoke {
+            self.ytm.search(q, kind).await?
         } else {
-            self.search_videos(q).await?
+            SearchPage {
+                results: self.search_videos(q).await?,
+                ..SearchPage::default()
+            }
         };
         let mut cache = self.search_cache.lock().unwrap();
         if cache.len() >= SEARCH_CACHE_MAX {
@@ -160,18 +165,31 @@ impl Shared {
             key,
             SearchCacheEntry {
                 at: Instant::now(),
-                results: results.clone(),
+                page: page.clone(),
             },
         );
-        Ok(results)
+        Ok(page)
     }
 
-    /// YouTube Music needs no login, and the TV login token is not made for it.
-    async fn search_songs(self: &Arc<Self>, q: &str) -> Result<Vec<SearchResult>, String> {
-        let client = self.anonymous_client().await?;
-        youtube::search_songs(&client, q, self.config.search_limit)
-            .await
-            .map_err(|e| self.decorate_youtube_error(e))
+    /// The page after `token` of a karaoke search for `kind`.
+    pub async fn search_more(&self, token: &str, kind: SearchKind) -> Result<SearchPage, String> {
+        const MAX_TOKEN: usize = 8 * 1024;
+        if token.is_empty() || token.len() > MAX_TOKEN {
+            return Err("โหลดผลลัพธ์เพิ่มไม่ได้ ลองค้นหาใหม่อีกครั้ง".to_string());
+        }
+        self.ytm.search_more(token, kind).await
+    }
+
+    /// The songs of an album, artist or playlist found by a karaoke search.
+    pub async fn open_collection(&self, kind: SearchKind, id: &str) -> Result<Playlist, String> {
+        let plausible = (2..=128).contains(&id.len())
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !plausible {
+            return Err("เปิดรายการนี้ไม่ได้".to_string());
+        }
+        self.ytm.open(kind, id).await
     }
 
     /// Video search uses the signed-in TV client when available (it accepts the OAuth
@@ -189,10 +207,10 @@ impl Shared {
             .map_err(|e| self.decorate_youtube_error(e))
     }
 
-    fn cached_search(&self, key: &str) -> Option<Vec<SearchResult>> {
+    fn cached_search(&self, key: &str) -> Option<SearchPage> {
         let cache = self.search_cache.lock().unwrap();
         let entry = cache.get(key).filter(|entry| entry.is_fresh())?;
-        Some(entry.results.clone())
+        Some(entry.page.clone())
     }
 
     /// For video modes, resolve the video that will actually be played by
@@ -203,21 +221,33 @@ impl Shared {
         meta: &SearchResult,
     ) -> Result<SearchResult, String> {
         let base = format!("{} {}", meta.title.trim(), meta.artist.trim());
-        self.search(&karaoke_query(&base), PlayMode::Video)
-            .await?
-            .into_iter()
-            .next()
-            .ok_or_else(|| "ไม่พบวิดีโอคาราโอเกะจากผลการค้นหา".to_string())
+        self.search(
+            &karaoke_query(&base),
+            PlayMode::Video,
+            SearchKind::default(),
+        )
+        .await?
+        .results
+        .into_iter()
+        .next()
+        .ok_or_else(|| "ไม่พบวิดีโอคาราโอเกะจากผลการค้นหา".to_string())
     }
 
     /// The song to queue in karaoke mode in place of a pasted or playlist video.
+    /// What is a song already stays.
     pub async fn song_for(self: &Arc<Self>, video: &SearchResult) -> Result<SearchResult, String> {
+        if video.song {
+            return Ok(video.clone());
+        }
         let query = Query::from_video(&video.title, &video.artist, video.duration_secs);
         // Cleaning can drop the song's name (「…」), so the whole title is next.
         for keywords in [query.keywords(), video.title.clone()] {
-            match self.search(&keywords, PlayMode::Karaoke).await {
-                Ok(songs) => {
-                    if let Some(song) = pick_song(video, songs) {
+            match self
+                .search(&keywords, PlayMode::Karaoke, SearchKind::Songs)
+                .await
+            {
+                Ok(page) => {
+                    if let Some(song) = pick_song(video, page.results) {
                         return Ok(song);
                     }
                 }
@@ -287,16 +317,8 @@ impl Shared {
         }
     }
 
-    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`).
-    /// When YouTube rejects the anonymous client, the signed-in one is tried.
-    pub(super) async fn youtube_download_audio(
-        self: &Arc<Self>,
-        song_id: &str,
-        url: &str,
-        workdir: &Path,
-        cancel: &CancellationToken,
-    ) -> Result<PathBuf, String> {
-        let on_stage = |stage: DownloadStage| match stage {
+    fn report_download(&self, song_id: &str, stage: DownloadStage) {
+        match stage {
             DownloadStage::Downloading(p) => {
                 let pct = p.total_bytes.map(|total| {
                     let pct = p.bytes.saturating_mul(100).checked_div(total);
@@ -325,7 +347,40 @@ impl Shared {
             DownloadStage::Converted => {
                 song_log(song_id, "✓ แปลงเสียงเป็น WAV เสร็จ");
             }
-        };
+        }
+    }
+
+    /// Download a karaoke song's audio into `workdir` through YouTube Music's
+    /// players (returns `input.wav`). Needs no login and never uses one.
+    pub(super) async fn download_song(
+        self: &Arc<Self>,
+        song_id: &str,
+        url: &str,
+        workdir: &Path,
+        cancel: &CancellationToken,
+    ) -> Result<PathBuf, String> {
+        let video_id =
+            youtube::video_id_from_url(url).ok_or_else(|| "ลิงก์ YouTube ไม่ถูกต้อง".to_string())?;
+        installer::ensure_ffmpeg_ready(self, cancel).await?;
+        let mut config = self.config.clone();
+        config.ffmpeg = self.ffmpeg_program();
+        song_log(song_id, format!("ดึงเสียงเพลงจาก YouTube Music: {url}"));
+        let on_stage = |stage| self.report_download(song_id, stage);
+        self.ytm
+            .download_audio(&config, &video_id, workdir, cancel, Some(&on_stage))
+            .await
+    }
+
+    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`).
+    /// When YouTube rejects the anonymous client, the signed-in one is tried.
+    pub(super) async fn youtube_download_audio(
+        self: &Arc<Self>,
+        song_id: &str,
+        url: &str,
+        workdir: &Path,
+        cancel: &CancellationToken,
+    ) -> Result<PathBuf, String> {
+        let on_stage = |stage| self.report_download(song_id, stage);
         installer::ensure_ffmpeg_ready(self, cancel).await?;
         let mut config = self.config.clone();
         config.ffmpeg = self.ffmpeg_program();
@@ -416,6 +471,7 @@ mod tests {
             title: title.to_string(),
             artist: artist.to_string(),
             duration_secs: None,
+            song: false,
         }
     }
 
@@ -461,9 +517,10 @@ mod tests {
         let (engine, _host) = crate::audio::init_null_audio(None);
         let shared = Shared::new(config, engine, tokio::sync::mpsc::unbounded_channel().0);
         let found = shared
-            .search("ซ่อนกลิ่น ปาล์มมี่", PlayMode::Karaoke)
+            .search("ซ่อนกลิ่น ปาล์มมี่", PlayMode::Karaoke, SearchKind::Songs)
             .await
-            .unwrap();
+            .unwrap()
+            .results;
         println!("songs: {:?}", &found[..3.min(found.len())]);
         for url in [
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
@@ -475,7 +532,7 @@ mod tests {
         }
         let url = format!("https://www.youtube.com/watch?v={}", found[0].video_id);
         shared
-            .youtube_download_audio("t", &url, &dir, &CancellationToken::new())
+            .download_song("t", &url, &dir, &CancellationToken::new())
             .await
             .unwrap();
         let _ = std::fs::remove_dir_all(&dir);

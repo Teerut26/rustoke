@@ -1,14 +1,21 @@
-import { Check, Link, ListPlus, LoaderCircle, Search as SearchIcon } from 'lucide-react'
-import type { FormEvent } from 'react'
+import { ArrowLeft, Check, Link, ListPlus, LoaderCircle, Search as SearchIcon } from 'lucide-react'
+import { type FormEvent, useEffect, useRef } from 'react'
 import { Meta } from '../components/Meta'
 import { Stepper } from '../components/Stepper'
 import { remote } from '../store'
-import type { Mode, Result, Search } from '../types'
+import type { Kind, Mode, Result, Search } from '../types'
 
 const MODES: [Mode, string][] = [
   ['karaoke', 'คาราโอเกะ'],
   ['video', 'วิดีโอ'],
   ['video_karaoke', 'วิดีโอ + ตัดเสียงร้อง'],
+]
+
+const KINDS: [Kind, string][] = [
+  ['songs', 'เพลง'],
+  ['albums', 'อัลบั้ม'],
+  ['artists', 'ศิลปิน'],
+  ['playlists', 'เพลย์ลิสต์'],
 ]
 
 const RESULT_BUTTONS = {
@@ -56,6 +63,16 @@ export function SearchTab({ search }: { search: Search }) {
           ))}
         </div>
         <p className="hint">{search.mode_hint}</p>
+        {search.mode === 'karaoke' && (
+          <div className="modes kinds" role="radiogroup" aria-label="สิ่งที่ค้นหา">
+            {KINDS.map(([kind, label]) => (
+              <label key={kind}>
+                <input type="radio" name="kind" checked={search.kind === kind} onChange={() => remote.set_kind(kind)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        )}
 
         <Stepper label="คีย์ของเพลงที่จะเพิ่ม" value={search.key} onStep={(step) => remote.step_add_key(step)} />
         <p className="hint">
@@ -82,10 +99,29 @@ export function SearchTab({ search }: { search: Search }) {
           {search.status}
         </p>
       )}
-      {search.results.length > 0 && (
+      {search.spelling?.applied && (
+        <p className="status-line ok">แสดงผลการค้นหาของ “{search.spelling.query}”</p>
+      )}
+      {search.spelling && !search.spelling.applied && (
+        <button type="button" className="btn soft wide" disabled={search.busy} onClick={() => remote.accept_spelling()}>
+          คุณหมายถึง “{search.spelling.query}” หรือเปล่า?
+        </button>
+      )}
+      {(search.results.length > 0 || search.collections.length > 0) && (
         <section className="card list">
           {search.playlist && (
             <div className="item">
+              {search.playlist.can_go_back && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="กลับไปผลการค้นหา"
+                  disabled={search.busy}
+                  onClick={() => remote.close_collection()}
+                >
+                  <ArrowLeft size={18} aria-hidden />
+                </button>
+              )}
               <div className="item-main">
                 <div className="item-title">{search.playlist.title}</div>
                 <Meta
@@ -109,9 +145,54 @@ export function SearchTab({ search }: { search: Search }) {
           {search.results.map((result) => (
             <ResultRow key={result.video_id} result={result} />
           ))}
+          {search.collections.map((found, index) => (
+            <div className="item" key={index}>
+              <div className="item-main">
+                <div className="item-title">{found.title}</div>
+                <Meta parts={[found.subtitle]} />
+              </div>
+              <button
+                type="button"
+                className="btn soft"
+                disabled={search.busy}
+                onClick={() => remote.open_collection(index)}
+              >
+                ดูเพลง
+              </button>
+            </div>
+          ))}
+          {search.more && <NextPage state={search.more} />}
         </section>
       )}
     </>
+  )
+}
+
+/** The end of the results: loads the next page when it scrolls into view. */
+function NextPage({ state }: { state: 'idle' | 'loading' | 'failed' }) {
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (state !== 'idle' || !end.current) return
+    // Observed anew after every page, so a short page loads the one after it too.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) remote.load_more(false)
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(end.current)
+    return () => observer.disconnect()
+  }, [state])
+  return (
+    <div className="item more" ref={end}>
+      {state === 'failed' ? (
+        <button type="button" className="btn soft" onClick={() => remote.load_more(true)}>
+          โหลดเพิ่มไม่สำเร็จ — ลองอีกครั้ง
+        </button>
+      ) : (
+        <span className="hint">กำลังโหลดเพิ่ม...</span>
+      )}
+    </div>
   )
 }
 

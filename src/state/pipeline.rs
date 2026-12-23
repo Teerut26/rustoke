@@ -211,9 +211,15 @@ async fn run_pipeline(
             "ระบบดาวน์โหลดหยุดทำงาน",
         )
         .await?;
-        shared
-            .youtube_download_audio(&song.id, &song.url, &song.workdir, cancel)
-            .await?
+        if song.mode == PlayMode::Karaoke {
+            shared
+                .download_song(&song.id, &song.url, &song.workdir, cancel)
+                .await?
+        } else {
+            shared
+                .youtube_download_audio(&song.id, &song.url, &song.workdir, cancel)
+                .await?
+        }
     };
     song_log(
         &song.id,

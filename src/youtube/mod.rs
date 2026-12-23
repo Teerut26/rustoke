@@ -7,7 +7,6 @@ mod streams;
 
 use std::collections::HashSet;
 
-use innertube_rs::models::music::MusicSearchFilter;
 use innertube_rs::models::video::{GetVideoInfoOptions, PlayerResponse};
 use innertube_rs::{Innertube, InnertubeError, SearchResultItem};
 use reqwest::Url;
@@ -15,7 +14,10 @@ use reqwest::Url;
 use crate::config::MAX_SONG_DURATION_SECS;
 use crate::model::{Playlist, SearchResult};
 
-pub use download::{DownloadStage, download_audio, is_download_blocked_error};
+pub use download::{
+    DownloadStage, StageCallback, download_audio, fetch_file, fetch_segments, finish_wav,
+    is_download_blocked_error,
+};
 pub use streams::{VideoStreams, resolve_video_streams_skipping};
 
 pub const CANCELLED_MSG: &str = "ยกเลิกแล้ว";
@@ -174,6 +176,7 @@ async fn mix(client: &Innertube, playlist_id: &str, seed: &str) -> Result<Playli
             title: text_or(&v.title, UNKNOWN_TITLE),
             artist: text_or(&v.author, UNKNOWN_ARTIST),
             duration_secs: None,
+            song: false,
             video_id: v.video_id,
         })
         .collect();
@@ -229,6 +232,7 @@ pub async fn playlist(
                     .map(|ms| ms as f64 / 1000.0)
                     .or_else(|| parse_duration_text(video.duration.as_deref())),
                 video_id: video.id,
+                song: false,
             });
         }
         let Some(token) = next.take() else { break };
@@ -288,44 +292,11 @@ pub async fn search(
             artist: text_or(&v.author, UNKNOWN_ARTIST),
             duration_secs: parse_duration_text(v.duration.as_deref()),
             video_id: v.video_id,
+            song: false,
         })
         .collect();
     if found.is_empty() {
         return Err("ไม่พบผลการค้นหา ลองค้นหาด้วยคำอื่น".to_string());
-    }
-    Ok(found)
-}
-
-/// Search YouTube Music's "Songs" shelf: released tracks only, no videos.
-pub async fn search_songs(
-    client: &Innertube,
-    query: &str,
-    limit: usize,
-) -> Result<Vec<SearchResult>, String> {
-    let results = client
-        .search_music(query.trim(), Some(MusicSearchFilter::Songs))
-        .await
-        .map_err(map_innertube_error)?;
-    let found: Vec<SearchResult> = results
-        .songs
-        .into_iter()
-        .filter(|s| is_valid_video_id(&s.video_id) && !s.title.trim().is_empty())
-        .take(limit.max(1))
-        .map(|s| {
-            let artists: Vec<&str> = s.artists.iter().map(|a| a.name.trim()).collect();
-            SearchResult {
-                title: s.title.trim().to_string(),
-                artist: text_or(&artists.join(", "), UNKNOWN_ARTIST),
-                duration_secs: s
-                    .duration_ms
-                    .map(|ms| ms as f64 / 1000.0)
-                    .or_else(|| parse_duration_text(s.duration.as_deref())),
-                video_id: s.video_id,
-            }
-        })
-        .collect();
-    if found.is_empty() {
-        return Err("ไม่พบเพลง ลองค้นหาด้วยคำอื่น".to_string());
     }
     Ok(found)
 }
@@ -375,6 +346,7 @@ fn video_metadata(video_id: &str, info: &PlayerResponse) -> Result<SearchResult,
             .parse::<f64>()
             .ok()
             .filter(|d| d.is_finite() && *d > 0.0),
+        song: false,
     })
 }
 

@@ -18,6 +18,8 @@ export interface Result {
   button: 'add' | 'added' | 'full' | 'adding'
 }
 
+export type Kind = 'songs' | 'albums' | 'artists' | 'playlists'
+
 export interface Search {
   query: string
   submit_label: string
@@ -31,8 +33,12 @@ export interface Search {
   status: string | null
   status_tone: 'info' | 'ok' | 'error'
   link_choice: boolean
-  playlist: { title: string; count: number; truncated: boolean; remaining: number } | null
+  playlist: { title: string; count: number; truncated: boolean; can_go_back: boolean; remaining: number } | null
   results: Result[]
+  kind: Kind
+  collections: { title: string; subtitle: string }[]
+  more: 'idle' | 'loading' | 'failed' | null
+  spelling: { query: string; applied: boolean } | null
 }
 
 export interface RemoteControls {
