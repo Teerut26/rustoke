@@ -1,4 +1,4 @@
-//! ffmpeg download (used to convert audio and decode video streams).
+//! ffmpeg download (used to decode video streams).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -109,7 +109,6 @@ pub async fn ensure_ffmpeg_ready(
     // Someone else may have installed it while we waited for the lock.
     if !works().await {
         install(shared, cancel).await?;
-        shared.deps.lock().unwrap().ffmpeg = true;
     }
     Ok(())
 }

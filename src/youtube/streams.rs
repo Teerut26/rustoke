@@ -15,7 +15,7 @@ use super::{STREAM_CLIENTS, fetch_player_response, map_innertube_error};
 pub(super) fn resolve_audio_stream(
     client: &Innertube,
     info: &PlayerResponse,
-) -> Result<(String, &'static str), String> {
+) -> Result<String, String> {
     let filter = FormatFilter {
         format_type: FormatType::AudioOnly,
         quality: QualityPreference::Highest,
@@ -23,8 +23,7 @@ pub(super) fn resolve_audio_stream(
     };
     let format =
         select_format(info, &filter).map_err(|e| format!("ไม่พบฟอร์แมตเสียงจาก YouTube: {e}"))?;
-    let ext = audio_ext_for_mime(&format.mime_type);
-    Ok((stream_url(client, format)?, ext))
+    stream_url(client, format)
 }
 
 fn stream_url(client: &Innertube, format: &StreamingFormat) -> Result<String, String> {
@@ -37,17 +36,22 @@ fn stream_url(client: &Innertube, format: &StreamingFormat) -> Result<String, St
     .map_err(map_innertube_error)
 }
 
-fn audio_ext_for_mime(mime: &str) -> &'static str {
-    let mime = mime.to_ascii_lowercase();
-    [
-        ("webm", "webm"),
-        ("mp4", "m4a"),
-        ("3gpp", "3gp"),
-        ("mpeg", "mp3"),
-    ]
-    .into_iter()
-    .find(|(kind, _)| mime.contains(kind))
-    .map_or("bin", |(_, ext)| ext)
+/// Like `resolve_audio_stream`, but only what the app decodes by itself: Opus or
+/// AAC-LC in stereo. Some videos also have surround sound.
+pub(super) fn resolve_song_stream(
+    client: &Innertube,
+    info: &PlayerResponse,
+) -> Result<String, String> {
+    let mut info = info.clone();
+    if let Some(data) = &mut info.streaming_data {
+        data.adaptive_formats.retain(is_decodable);
+    }
+    resolve_audio_stream(client, &info)
+}
+
+fn is_decodable(format: &StreamingFormat) -> bool {
+    let codec = |name| format.mime_type.contains(name);
+    (codec("opus") || codec("mp4a.40.2")) && format.audio_channels.is_none_or(|n| n <= 2)
 }
 
 /// Direct stream URLs for video playback (never written to disk).
@@ -131,7 +135,7 @@ fn resolve_video_streams_from_response(
     info: &PlayerResponse,
     quality: VideoQuality,
 ) -> Result<VideoStreams, String> {
-    let (audio_url, _ext) = resolve_audio_stream(client, info)?;
+    let audio_url = resolve_audio_stream(client, info)?;
     let video_format = select_video_format(info, quality)?;
     let video_url = stream_url(client, video_format)?;
     let user_agent = user_agent_for_stream_url(&audio_url).to_string();
@@ -223,11 +227,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn picks_audio_extension() {
-        assert_eq!(audio_ext_for_mime("audio/webm; codecs=\"opus\""), "webm");
-        assert_eq!(audio_ext_for_mime("audio/mp4; codecs=\"mp4a.40.2\""), "m4a");
-        assert_eq!(audio_ext_for_mime("audio/mpeg"), "mp3");
-        assert_eq!(audio_ext_for_mime("application/octet-stream"), "bin");
+    fn songs_come_only_in_formats_the_app_decodes() {
+        let decodable = |mime: &str, channels: u32| {
+            let format = serde_json::json!({
+                "itag": 1, "mimeType": mime, "bitrate": 1, "audioChannels": channels,
+            });
+            is_decodable(&serde_json::from_value(format).unwrap())
+        };
+        assert!(decodable("audio/webm; codecs=\"opus\"", 2));
+        assert!(decodable("audio/mp4; codecs=\"mp4a.40.2\"", 2));
+        assert!(!decodable("audio/mp4; codecs=\"mp4a.40.5\"", 2));
+        assert!(!decodable("audio/mp4; codecs=\"ec-3\"", 6));
+        assert!(!decodable("audio/webm; codecs=\"opus\"", 6));
     }
 
     #[test]

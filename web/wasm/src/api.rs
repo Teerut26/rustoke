@@ -81,7 +81,6 @@ pub struct Server {
 #[serde(default)]
 pub struct Deps {
     pub checked: bool,
-    pub ffmpeg: Option<bool>,
     pub separation: Option<bool>,
     pub cloudflared: Option<bool>,
 }

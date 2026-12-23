@@ -24,8 +24,6 @@ pub struct Config {
     pub ffmpeg: String,
     pub cloudflared: String,
     pub separation_model: &'static Model,
-    /// Sample rate songs are converted to: the audio device's.
-    pub audio_rate: u32,
     pub no_tunnel: bool,
     pub headless: bool,
     pub cache_root: PathBuf,
@@ -40,7 +38,6 @@ impl Default for Config {
             ffmpeg: FFMPEG_DEFAULT.to_string(),
             cloudflared: CLOUDFLARED_DEFAULT.to_string(),
             separation_model: &MODELS[0],
-            audio_rate: sing::MODEL_RATE,
             no_tunnel: false,
             headless: false,
             cache_root: std::env::temp_dir().join("rustoke").join("cache"),

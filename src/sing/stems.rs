@@ -1,6 +1,7 @@
 //! One song's sound and as much of its vocal as has been separated so far.
 //!
-//! The song is cut into regions, one per model segment. A segment reaches a
+//! The song gets longer while it is downloaded (`push`), and can play meanwhile.
+//! It is cut into regions, one per model segment. A segment reaches a
 //! little into the next region, where the two are cross-faded. Separated regions
 //! go to a file, and also to memory while the song is playing.
 
@@ -17,20 +18,21 @@ use crate::audio::StereoFrame;
 
 /// The part of a segment that reaches into the next region.
 const OVERLAP: f64 = 0.25;
-/// Vocals are stored as 16 bits a sample and may be louder than full scale.
-const FULL_SCALE: f32 = i16::MAX as f32 / 2.0;
+/// Sound is stored as 16 bits a sample; a vocal may be louder than full scale.
+const MIX_SCALE: f32 = i16::MAX as f32;
+const VOCAL_SCALE: f32 = MIX_SCALE / 2.0;
 const FRAME_BYTES: usize = 4;
+/// Playback can start once this much of the song is there.
+const START_SECS: f64 = 3.0;
 
 pub struct Stems {
     pub rate: u32,
-    /// Length of the song.
-    pub frames: usize,
     mix: PathBuf,
     vocals: PathBuf,
     segment: usize,
     step: usize,
     state: RwLock<State>,
-    /// Held while the vocal file is written, or read to fill `State::live`.
+    /// Held while the files are written, or read to fill `State::live`.
     file: Mutex<()>,
     /// The frame being played.
     position: AtomicUsize,
@@ -38,45 +40,124 @@ pub struct Stems {
     failed: AtomicBool,
 }
 
+#[derive(Default)]
 struct State {
+    /// Length of the song; about right until it is `complete`.
+    frames: usize,
+    /// How much of the song is there.
+    arrived: usize,
+    complete: bool,
     /// The model each region was made with.
     made: Vec<Option<&'static str>>,
-    /// The whole vocal, while the song is loaded for playing.
-    live: Option<Vec<StereoFrame>>,
+    /// Song and vocal, while they are loaded for playing.
+    live: Option<Live>,
+}
+
+struct Live {
+    mix: Vec<StereoFrame>,
+    vocal: Vec<StereoFrame>,
+}
+
+impl State {
+    fn resize(&mut self, frames: usize, step: usize) {
+        self.frames = frames;
+        self.made.resize(frames.div_ceil(step), None);
+        if let Some(live) = &mut self.live {
+            live.mix.resize(frames, StereoFrame::default());
+            live.vocal.resize(frames, StereoFrame::default());
+        }
+    }
+}
+
+/// What there is of a song.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Length {
+    pub frames: usize,
+    pub arrived: usize,
+    pub complete: bool,
 }
 
 impl Stems {
-    /// `mix` is the song as a stereo WAV; the vocal goes to a file next to it.
-    pub fn open(mix: &Path) -> Result<Self, String> {
-        let failed = |e| format!("เปิดไฟล์เสียงไม่สำเร็จ: {e}");
-        let reader = hound::WavReader::open(mix).map_err(failed)?;
-        let spec = reader.spec();
-        let frames = reader.duration() as usize;
-        if spec.channels != 2 || spec.sample_rate == 0 || frames == 0 {
-            return Err("ไฟล์เสียงมีข้อมูลไม่ถูกต้อง".to_string());
-        }
-        let at_rate = f64::from(spec.sample_rate) / f64::from(MODEL_RATE);
-        let segment = (SEGMENT as f64 * at_rate) as usize;
-        let step = segment - (segment as f64 * OVERLAP) as usize;
-        Ok(Self {
-            rate: spec.sample_rate,
-            frames,
-            mix: mix.to_path_buf(),
-            vocals: mix.with_file_name("vocals.pcm"),
+    /// An empty song in the folder `dir`, to be played at `rate`.
+    pub fn new(dir: &Path, rate: u32) -> Self {
+        let segment = (SEGMENT as f64 * f64::from(rate) / f64::from(MODEL_RATE)) as usize;
+        Self {
+            rate,
+            mix: dir.join("mix.pcm"),
+            vocals: dir.join("vocals.pcm"),
             segment,
-            step,
-            state: RwLock::new(State {
-                made: vec![None; frames.div_ceil(step)],
-                live: None,
-            }),
+            step: segment - (segment as f64 * OVERLAP) as usize,
+            state: RwLock::default(),
             file: Mutex::new(()),
             position: AtomicUsize::new(0),
             failed: AtomicBool::new(false),
-        })
+        }
+    }
+
+    /// Say how long the song will be, before all of it is there.
+    pub fn expect_secs(&self, secs: f64) {
+        let mut state = self.state.write().unwrap();
+        if !state.complete {
+            let frames = (secs.max(0.0) * f64::from(self.rate)) as usize;
+            let frames = frames.max(state.arrived);
+            state.resize(frames, self.step);
+        }
+    }
+
+    /// Add the song's sound from frame `at` on. What is already there stays, so
+    /// a download may start over.
+    pub fn push(&self, at: usize, sound: &[StereoFrame]) -> Result<(), String> {
+        let _file = self.file.lock().unwrap();
+        let arrived = self.state.read().unwrap().arrived;
+        let sound = arrived.checked_sub(at).and_then(|n| sound.get(n..));
+        let Some(sound) = sound.filter(|sound| !sound.is_empty()) else {
+            return Ok(());
+        };
+        write_frames(&self.mix, arrived, sound, MIX_SCALE)
+            .map_err(|e| format!("บันทึกเสียงเพลงไม่สำเร็จ: {e}"))?;
+        let end = arrived + sound.len();
+        let mut state = self.state.write().unwrap();
+        if end > state.frames {
+            state.resize(end, self.step);
+        }
+        if let Some(live) = &mut state.live {
+            live.mix[arrived..end].copy_from_slice(sound);
+        }
+        state.arrived = end;
+        Ok(())
+    }
+
+    /// All of the song is there.
+    pub fn finish(&self) -> Result<(), String> {
+        let mut state = self.state.write().unwrap();
+        if state.arrived == 0 {
+            return Err("ไฟล์เสียงไม่มีข้อมูล".to_string());
+        }
+        let frames = state.arrived;
+        state.resize(frames, self.step);
+        state.complete = true;
+        Ok(())
+    }
+
+    pub fn length(&self) -> Length {
+        let state = self.state.read().unwrap();
+        Length {
+            frames: state.frames,
+            arrived: state.arrived,
+            complete: state.complete,
+        }
+    }
+
+    /// Whether playback can start.
+    pub fn can_start(&self) -> bool {
+        let Length {
+            arrived, complete, ..
+        } = self.length();
+        complete || arrived as f64 >= START_SECS * f64::from(self.rate)
     }
 
     pub fn duration_secs(&self) -> f64 {
-        self.frames as f64 / f64::from(self.rate)
+        self.length().frames as f64 / f64::from(self.rate)
     }
 
     pub fn failed(&self) -> bool {
@@ -91,60 +172,64 @@ impl Stems {
         self.position.store(frame, Ordering::Relaxed);
     }
 
-    /// The region being played.
-    fn here(&self) -> usize {
-        self.position.load(Ordering::Relaxed) / self.step
+    /// The region playing `lead_secs` from now.
+    fn region_in(&self, lead_secs: f64) -> usize {
+        let lead = (lead_secs * f64::from(self.rate)) as usize;
+        (self.position.load(Ordering::Relaxed) + lead) / self.step
     }
 
-    /// The first region `model` still has to make from where the song is
-    /// playing on, looking `within_secs` ahead.
-    pub fn next_ahead(&self, model: &Model, within_secs: f64) -> Option<usize> {
+    /// The first region `model` still has to make from `lead_secs` after the
+    /// playing position on, looking `within_secs` ahead of that.
+    pub fn next_ahead(&self, model: &Model, lead_secs: f64, within_secs: f64) -> Option<usize> {
         let ahead = (within_secs * f64::from(self.rate) / self.step as f64).ceil();
-        let here = self.here();
-        self.first_missing(model, here..here.saturating_add(ahead as usize))
+        let first = self.region_in(lead_secs);
+        self.first_missing(model, first..first.saturating_add(ahead as usize))
     }
 
-    /// The next region to make: from the playing position on, then before it.
-    pub fn next(&self, model: &Model) -> Option<usize> {
-        let here = self.here();
-        self.first_missing(model, here..usize::MAX)
-            .or_else(|| self.first_missing(model, 0..here))
+    /// The next region to make: from `lead_secs` after the playing position on,
+    /// then before it.
+    pub fn next(&self, model: &Model, lead_secs: f64) -> Option<usize> {
+        let first = self.region_in(lead_secs);
+        self.first_missing(model, first..usize::MAX)
+            .or_else(|| self.first_missing(model, 0..first))
     }
 
+    /// Only regions whose whole segment has been downloaded count.
     fn first_missing(&self, model: &Model, regions: Range<usize>) -> Option<usize> {
         if self.failed() {
             return None;
         }
-        let made = &self.state.read().unwrap().made;
-        let end = regions.end.min(made.len());
-        (regions.start..end).find(|&i| made[i] != Some(model.id))
+        let state = self.state.read().unwrap();
+        let there = if state.complete {
+            state.made.len()
+        } else {
+            let segments = state.arrived.checked_sub(self.segment);
+            segments.map_or(0, |rest| rest / self.step + 1)
+        };
+        let end = regions.end.min(there).min(state.made.len());
+        (regions.start..end).find(|&i| state.made[i] != Some(model.id))
+    }
+
+    /// The whole song has been separated by `model`.
+    pub fn is_whole(&self, model: &Model) -> bool {
+        let state = self.state.read().unwrap();
+        state.complete && state.made.iter().all(|m| *m == Some(model.id))
     }
 
     /// How much of the song has its vocal, 0 to 100.
     pub fn percent(&self) -> u8 {
         let made = &self.state.read().unwrap().made;
-        (made.iter().flatten().count() * 100 / made.len()) as u8
+        (made.iter().flatten().count() * 100 / made.len().max(1)) as u8
     }
 
     /// The song's own sound for region `index`, as long as the model wants it
     /// (shorter at the end of the song).
     pub fn segment(&self, index: usize) -> Result<Planar, String> {
-        let read = || -> Result<Planar, hound::Error> {
-            let mut reader = hound::WavReader::open(&self.mix)?;
-            let start = index * self.step;
-            let frames = self.segment.min(self.frames.saturating_sub(start));
-            reader.seek(start as u32)?;
-            let mut samples = reader.samples::<i16>();
-            let (mut left, mut right) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
-            for _ in 0..frames {
-                for side in [&mut left, &mut right] {
-                    let sample = samples.next().ok_or(hound::Error::UnfinishedSample)??;
-                    side.push(f32::from(sample) / 32768.0);
-                }
-            }
-            Ok((left, right))
-        };
-        read().map_err(|e| format!("อ่านไฟล์เสียงไม่สำเร็จ: {e}"))
+        let start = index * self.step;
+        let frames = self.length().arrived.saturating_sub(start);
+        let sound = read_frames(&self.mix, start, frames.min(self.segment), MIX_SCALE)
+            .map_err(|e| format!("อ่านไฟล์เสียงไม่สำเร็จ: {e}"))?;
+        Ok(sound.into_iter().map(|[l, r]| (l, r)).unzip())
     }
 
     /// Keep the vocal `model` made for region `index`.
@@ -173,63 +258,48 @@ impl Stems {
                 let old = self.read_vocal(start + self.step, vocal.len() - self.step)?;
                 cross_fade(&old, &mut vocal[self.step..], true);
             }
-            self.write_vocal(start, vocal)
+            write_frames(&self.vocals, start, vocal, VOCAL_SCALE)
         };
         write(&mut vocal).map_err(|e| format!("บันทึกเสียงร้องที่แยกไม่สำเร็จ: {e}"))?;
 
         let mut state = self.state.write().unwrap();
         if let Some(live) = &mut state.live {
-            live[start..start + vocal.len()].copy_from_slice(&vocal);
+            live.vocal[start..start + vocal.len()].copy_from_slice(&vocal);
         }
         state.made[index] = Some(model.id);
         Ok(())
     }
 
-    fn write_vocal(&self, start: usize, vocal: &[StereoFrame]) -> io::Result<()> {
-        let mut file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(&self.vocals)?;
-        file.seek(SeekFrom::Start((start * FRAME_BYTES) as u64))?;
-        let bytes: Vec<u8> = vocal
-            .iter()
-            .flatten()
-            .flat_map(|v| ((v * FULL_SCALE).round() as i16).to_le_bytes())
-            .collect();
-        file.write_all(&bytes)
-    }
-
     fn read_vocal(&self, start: usize, frames: usize) -> io::Result<Vec<StereoFrame>> {
-        let mut file = File::open(&self.vocals)?;
-        file.seek(SeekFrom::Start((start * FRAME_BYTES) as u64))?;
-        let mut bytes = vec![0; frames * FRAME_BYTES];
-        file.read_exact(&mut bytes)?;
-        let sample = |b: [u8; 2]| f32::from(i16::from_le_bytes(b)) / FULL_SCALE;
-        let (frames, _) = bytes.as_chunks::<FRAME_BYTES>();
-        Ok(frames
-            .iter()
-            .map(|b| [sample([b[0], b[1]]), sample([b[2], b[3]])])
-            .collect())
+        read_frames(&self.vocals, start, frames, VOCAL_SCALE)
     }
 
-    /// Get ready to play: returns the song and keeps its vocal in memory, along
-    /// with what is separated from now on.
-    pub fn load(&self) -> Result<Vec<StereoFrame>, String> {
-        let mix = crate::audio::decode_wav_stereo(&self.mix, self.rate)?;
+    /// Get ready to play: keeps the song and its vocal in memory, along with
+    /// what is downloaded and separated from now on.
+    pub fn load(&self) -> Result<(), String> {
         let _file = self.file.lock().unwrap();
-        let mut live = vec![StereoFrame::default(); self.frames];
-        let made = self.state.read().unwrap().made.clone();
+        let (frames, arrived, made) = {
+            let state = self.state.read().unwrap();
+            (state.frames, state.arrived, state.made.clone())
+        };
+        let mut mix = read_frames(&self.mix, 0, arrived, MIX_SCALE)
+            .map_err(|e| format!("อ่านไฟล์เสียงไม่สำเร็จ: {e}"))?;
+        mix.resize(frames, StereoFrame::default());
+        let mut vocal = vec![StereoFrame::default(); frames];
         for (index, _) in made.iter().enumerate().filter(|(_, m)| m.is_some()) {
             let start = index * self.step;
-            let end = (start + self.step).min(self.frames);
-            let vocal = self
+            let end = (start + self.step).min(frames);
+            let part = self
                 .read_vocal(start, end - start)
                 .map_err(|e| format!("อ่านเสียงร้องที่แยกไว้ไม่สำเร็จ: {e}"))?;
-            live[start..end].copy_from_slice(&vocal);
+            vocal[start..end].copy_from_slice(&part);
         }
-        self.state.write().unwrap().live = Some(live);
-        Ok(mix)
+        let mut state = self.state.write().unwrap();
+        state.live = Some(Live { mix, vocal });
+        // The length may have been corrected meanwhile.
+        let frames = state.frames;
+        state.resize(frames, self.step);
+        Ok(())
     }
 
     /// Free the memory `load` took.
@@ -238,14 +308,14 @@ impl Stems {
         self.set_position(0);
     }
 
-    /// Call `mix` with the vocal from frame `start` on, for at most `frames`,
-    /// and how many frames of it follow without a gap (`usize::MAX` when it is
-    /// there to the end of the song).
-    pub fn with_vocal<T>(
+    /// Call `mix` with the song and its vocal from frame `start` on, for at most
+    /// `frames`, and how many frames of the vocal follow without a gap
+    /// (`usize::MAX` when it is there to the end of the song).
+    pub fn with_sound<T>(
         &self,
         start: usize,
         frames: usize,
-        mix: impl FnOnce(&[StereoFrame], usize) -> T,
+        mix: impl FnOnce(&[StereoFrame], &[StereoFrame], usize) -> T,
     ) -> T {
         let state = self.state.read().unwrap();
         let first = start / self.step;
@@ -254,18 +324,24 @@ impl Stems {
             Some(gap) => ((first + gap) * self.step).saturating_sub(start),
             None => usize::MAX,
         };
-        let vocal = state.live.as_deref().and_then(|v| v.get(start..));
-        let vocal = vocal.unwrap_or_default();
-        mix(&vocal[..frames.min(vocal.len())], ahead)
+        let Some(live) = &state.live else {
+            return mix(&[], &[], ahead);
+        };
+        let end = (start + frames).min(live.mix.len());
+        let part = start.min(end)..end;
+        mix(&live.mix[part.clone()], &live.vocal[part], ahead)
     }
 
     /// The whole vocal, once every region is made.
     pub fn whole_vocal(&self) -> Option<Vec<StereoFrame>> {
-        if self.percent() < 100 {
+        let Length {
+            frames, complete, ..
+        } = self.length();
+        if !complete || self.percent() < 100 {
             return None;
         }
         let _file = self.file.lock().unwrap();
-        self.read_vocal(0, self.frames).ok()
+        self.read_vocal(0, frames).ok()
     }
 
     /// Pretend the regions were made, with a constant vocal.
@@ -283,6 +359,39 @@ impl Stems {
     pub fn step(&self) -> usize {
         self.step
     }
+}
+
+fn write_frames(path: &Path, start: usize, sound: &[StereoFrame], scale: f32) -> io::Result<()> {
+    let mut file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
+    file.seek(SeekFrom::Start((start * FRAME_BYTES) as u64))?;
+    let bytes: Vec<u8> = sound
+        .iter()
+        .flatten()
+        .flat_map(|v| ((v * scale).round() as i16).to_le_bytes())
+        .collect();
+    file.write_all(&bytes)
+}
+
+fn read_frames(
+    path: &Path,
+    start: usize,
+    frames: usize,
+    scale: f32,
+) -> io::Result<Vec<StereoFrame>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start((start * FRAME_BYTES) as u64))?;
+    let mut bytes = vec![0; frames * FRAME_BYTES];
+    file.read_exact(&mut bytes)?;
+    let sample = |b: [u8; 2]| f32::from(i16::from_le_bytes(b)) / scale;
+    let (frames, _) = bytes.as_chunks::<FRAME_BYTES>();
+    Ok(frames
+        .iter()
+        .map(|b| [sample([b[0], b[1]]), sample([b[2], b[3]])])
+        .collect())
 }
 
 /// Fade between `old` and the start of `new`, over the length of `old`. `new`
@@ -304,19 +413,11 @@ fn cross_fade(old: &[StereoFrame], new: &mut [StereoFrame], leaving: bool) {
 pub fn test_song(secs: f32) -> (Stems, PathBuf) {
     let dir = std::env::temp_dir().join(format!("rustoke-stems-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("input.wav");
-    let spec = hound::WavSpec {
-        channels: 2,
-        sample_rate: MODEL_RATE,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut writer = hound::WavWriter::create(&path, spec).unwrap();
-    for _ in 0..(secs * MODEL_RATE as f32) as usize * 2 {
-        writer.write_sample(16384i16).unwrap();
-    }
-    writer.finalize().unwrap();
-    (Stems::open(&path).unwrap(), dir)
+    let stems = Stems::new(&dir, MODEL_RATE);
+    let sound = vec![[0.5; 2]; (secs * MODEL_RATE as f32) as usize];
+    stems.push(0, &sound).unwrap();
+    stems.finish().unwrap();
+    (stems, dir)
 }
 
 #[cfg(test)]
@@ -328,29 +429,92 @@ mod tests {
     fn regions_are_made_from_the_playing_position_on() {
         let (stems, dir) = test_song(20.0);
         let [kim, kara] = &MODELS;
-        assert_eq!(stems.next(kim), Some(0));
+        assert_eq!(stems.next(kim, 0.0), Some(0));
         stems.set_position(stems.step() * 2 + 5);
-        assert_eq!(stems.next(kim), Some(2));
+        assert_eq!(stems.next(kim, 0.0), Some(2));
+        // Too late for the region playing now when it takes that long to make.
+        assert_eq!(stems.next_ahead(kim, 4.5, 8.0), Some(3));
         stems.fake(2..5, 0.1);
-        assert_eq!(stems.next_ahead(kim, 8.0), None);
-        assert_eq!(stems.next(kim), Some(0));
+        assert_eq!(stems.next_ahead(kim, 0.0, 8.0), None);
+        assert_eq!(stems.next(kim, 4.5), Some(0));
         stems.fake(0..2, 0.1);
-        assert_eq!((stems.next(kim), stems.percent()), (None, 100));
+        assert_eq!((stems.next(kim, 0.0), stems.percent()), (None, 100));
+        assert!(stems.is_whole(kim) && !stems.is_whole(kara));
         // Another model starts over without giving up what is there.
-        assert_eq!((stems.next(kara), stems.percent()), (Some(2), 100));
+        assert_eq!((stems.next(kara, 0.0), stems.percent()), (Some(2), 100));
         stems.set_failed(true);
-        assert_eq!(stems.next(kara), None);
+        assert_eq!(stems.next(kara, 0.0), None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_song_can_be_used_while_it_arrives() {
+        let (_, dir) = test_song(0.1);
+        let stems = Stems::new(&dir, 1000);
+        let kim = &MODELS[0];
+        let sound = |from: usize, to: usize| -> Vec<StereoFrame> {
+            (from..to).map(|i| [i as f32 / 40_000.0; 2]).collect()
+        };
+        stems.expect_secs(20.0);
+        stems.push(0, &sound(0, 2000)).unwrap();
+        assert!(!stems.can_start());
+        assert_eq!(stems.next(kim, 0.0), None);
+        stems.load().unwrap();
+        // Another try starts over: what is there is not added again.
+        stems.push(0, &sound(0, 1500)).unwrap();
+        stems.push(1500, &sound(1500, 7000)).unwrap();
+        assert!(stems.can_start());
+        assert_eq!(
+            (stems.next(kim, 0.0), stems.next(kim, 4.5)),
+            (Some(0), Some(0))
+        );
+        stems.fake(0..1, 0.1);
+        assert_eq!(stems.next(kim, 0.0), None);
+        let length = |frames, arrived, complete| Length {
+            frames,
+            arrived,
+            complete,
+        };
+        assert_eq!(stems.length(), length(20_000, 7000, false));
+        // A little longer than expected.
+        stems.push(7000, &sound(7000, 20_500)).unwrap();
+        assert_eq!(stems.length(), length(20_500, 20_500, false));
+        assert!(stems.whole_vocal().is_none());
+        stems.finish().unwrap();
+        assert_eq!(stems.length(), length(20_500, 20_500, true));
+        let same = |mix: &[StereoFrame], vocal: &[StereoFrame], _| {
+            let wanted = sound(0, 20_500);
+            assert_eq!((mix.len(), vocal.len()), (20_500, 20_500));
+            mix.iter()
+                .zip(&wanted)
+                .all(|(a, b)| (a[0] - b[0]).abs() < 1e-4)
+        };
+        assert!(stems.with_sound(0, usize::MAX, same));
+        stems.unload();
+        stems.load().unwrap();
+        assert!(stems.with_sound(0, usize::MAX, same));
+
+        // Shorter than expected: the regions past its end are gone.
+        let short = Stems::new(&dir, 1000);
+        assert!(short.finish().is_err());
+        short.expect_secs(60.0);
+        short.push(0, &sound(0, 9000)).unwrap();
+        short.load().unwrap();
+        short.finish().unwrap();
+        short.fake(0..3, 0.0);
+        assert!(short.is_whole(kim));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn the_vocal_is_whole_in_any_order_loaded_or_not() {
         let (stems, dir) = test_song(20.0);
+        let frames = stems.length().frames;
         stems.fake(3..4, 0.25);
-        assert_eq!(stems.load().unwrap().len(), stems.frames);
+        stems.load().unwrap();
         stems.fake(1..2, 0.25);
         let step = stems.step();
-        let ahead = |at| stems.with_vocal(at, 10, |vocal, ahead| (vocal.len(), ahead));
+        let ahead = |at| stems.with_sound(at, 10, |_, vocal, ahead| (vocal.len(), ahead));
         assert_eq!(ahead(step + 7), (10, step - 7));
         assert_eq!(ahead(0), (10, 0));
         for index in [4, 0, 2] {
@@ -358,9 +522,9 @@ mod tests {
         }
         assert_eq!(ahead(7), (10, usize::MAX));
         let same = |vocal: &[StereoFrame]| {
-            vocal.len() == stems.frames && vocal.iter().flatten().all(|v| (v - 0.25).abs() < 1e-3)
+            vocal.len() == frames && vocal.iter().flatten().all(|v| (v - 0.25).abs() < 1e-3)
         };
-        assert!(stems.with_vocal(0, usize::MAX, |vocal, _| same(vocal)));
+        assert!(stems.with_sound(0, usize::MAX, |_, vocal, _| same(vocal)));
         assert!(same(&stems.whole_vocal().unwrap()));
         stems.unload();
         assert_eq!(ahead(7), (0, usize::MAX));

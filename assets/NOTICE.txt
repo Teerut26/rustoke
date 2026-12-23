@@ -11,6 +11,9 @@ Source: https://github.com/grapedjuice/ytm-rs (revision 7b8b6f0)
 
 Its YouTube Music search, audio stream and live vocal separation code was adapted for Rustoke.
 
+Symphonia (https://github.com/pdeljanov/Symphonia), Mozilla Public License 2.0, unmodified.
+rusty-opus, a Rust port of libopus, BSD 3-Clause License, unmodified.
+
 Downloaded when first needed, not bundled:
 
 ONNX Runtime (https://github.com/microsoft/onnxruntime), Copyright (c) Microsoft Corporation, MIT License.

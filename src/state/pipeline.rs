@@ -9,11 +9,14 @@ use tokio_util::sync::CancellationToken;
 
 use super::Shared;
 use super::queue::is_prep_turn;
+use crate::installer;
 use crate::model::{PlayMode, Song, SongStatus};
 use crate::sing::Stems;
 use crate::youtube;
 
 const CANCELLED_MSG: &str = "__cancelled__";
+/// How often to see whether enough of a song has been downloaded to play it.
+const READY_POLL: Duration = Duration::from_millis(50);
 
 pub(super) fn fmt_size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
@@ -76,6 +79,45 @@ impl Shared {
             s.progress_pct = None;
         });
     }
+
+    fn make_ready(&self, song_id: &str, stems: &Arc<Stems>) -> bool {
+        self.update_song(song_id, |s| {
+            s.duration_secs = Some(stems.duration_secs());
+            s.stems = Some(stems.clone());
+            s.progress_pct = None;
+            s.status = SongStatus::Ready;
+        })
+    }
+
+    /// Finish `download`, and let the song play as soon as enough of it is there.
+    async fn play_while(
+        &self,
+        download: impl Future<Output = Result<(), String>>,
+        song_id: &str,
+        stems: &Arc<Stems>,
+    ) -> Result<(), String> {
+        let started = Instant::now();
+        let mut ready = false;
+        tokio::pin!(download);
+        loop {
+            tokio::select! {
+                done = &mut download => return done,
+                _ = tokio::time::sleep(READY_POLL), if !ready => {}
+            }
+            if stems.can_start() {
+                ready = true;
+                self.make_ready(song_id, stems);
+                self.notify.notify_one();
+                song_log(
+                    song_id,
+                    format!(
+                        "▶ เริ่มเล่นได้แล้วระหว่างดาวน์โหลด ({})",
+                        fmt_dur(started.elapsed())
+                    ),
+                );
+            }
+        }
+    }
 }
 
 pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: CancellationToken) {
@@ -104,13 +146,26 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
     // Video mode without vocal removal streams directly from YouTube: nothing
     // to download or separate before it can play. A song whose picture was
     // refused still has its separated files.
-    let result = if song.mode == PlayMode::Video || song.stems.is_some() {
-        Ok(None)
-    } else {
+    let result = async {
+        if song.mode.is_video() {
+            installer::ensure_ffmpeg_ready(&shared, &cancel).await?;
+        }
+        if song.mode == PlayMode::Video || song.stems.is_some() {
+            return Ok(None);
+        }
         run_pipeline(&shared, &song, &cancel).await.map(Some)
-    };
+    }
+    .await;
     let elapsed = fmt_dur(started.elapsed());
-    shared.inner.lock().unwrap().jobs.remove(&song_id);
+    let playing = {
+        let mut inner = shared.inner.lock().unwrap();
+        inner.jobs.remove(&song_id);
+        let current = inner.current.as_mut().filter(|s| s.id == song_id);
+        if let (Some(song), Ok(Some(stems))) = (current, &result) {
+            song.duration_secs = Some(stems.duration_secs());
+        }
+        inner.current.clone().filter(|s| s.id == song_id)
+    };
 
     let cancelled = cancel.is_cancelled() || shared.shutdown.is_cancelled();
     let mut retry = None;
@@ -133,17 +188,18 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
             song_log(
                 &song_id,
                 format!(
-                    "✓ พร้อมเล่น \"{}\" (ใช้เวลารวม {elapsed} · ความยาว {:.1}s)",
+                    "✓ ดาวน์โหลด \"{}\" ครบแล้ว (ใช้เวลารวม {elapsed} · ความยาว {:.1}s)",
                     song.title,
                     stems.duration_secs()
                 ),
             );
-            shared.update_song(&song_id, |s| {
-                s.duration_secs = Some(stems.duration_secs());
-                s.stems = Some(Arc::new(stems));
-                s.progress_pct = None;
-                s.status = SongStatus::Ready;
-            })
+            playing.is_some() || shared.make_ready(&song_id, &stems)
+        }
+        // It started to play before all of it was there.
+        Err(message) if let Some(song) = playing => {
+            song_log(&song_id, format!("✗ ดาวน์โหลดไม่จบระหว่างเล่น: {message}"));
+            shared.load_failed(song, message);
+            return;
         }
         Err(message) => {
             song_log(
@@ -153,6 +209,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
                     song.title
                 ),
             );
+            shared.update_song(&song_id, |s| s.stems = None);
             if youtube::is_download_blocked_error(&message) {
                 retry = shared.inner.lock().unwrap().defer(&song_id);
             }
@@ -175,7 +232,7 @@ async fn run_pipeline(
     shared: &Arc<Shared>,
     song: &Song,
     cancel: &CancellationToken,
-) -> Result<Stems, String> {
+) -> Result<Arc<Stems>, String> {
     std::fs::create_dir_all(&song.workdir).map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"))?;
     song_log(
         &song.id,
@@ -194,7 +251,8 @@ async fn run_pipeline(
     }
     song_log(&song.id, "ดาวน์โหลดเสียงจาก YouTube…");
     let started = Instant::now();
-    let wav = {
+    let stems = Arc::new(Stems::new(&song.workdir, shared.engine.output_rate()));
+    {
         let _permit = acquire(
             shared.download_sem.acquire(),
             cancel,
@@ -202,24 +260,19 @@ async fn run_pipeline(
         )
         .await?;
         if song.mode == PlayMode::Karaoke {
-            shared
-                .download_song(&song.id, &song.url, &song.workdir, cancel)
-                .await?
+            let download = shared.download_song(&song.id, &song.url, &stems, cancel);
+            shared.play_while(download, &song.id, &stems).await?;
         } else {
             shared
-                .youtube_download_audio(&song.id, &song.url, &song.workdir, cancel)
-                .await?
+                .youtube_download_audio(&song.id, &song.url, &stems, cancel)
+                .await?;
         }
-    };
+    }
     song_log(
         &song.id,
-        format!(
-            "✓ ดาวน์โหลด + แปลง WAV เสร็จ ({})",
-            fmt_dur(started.elapsed())
-        ),
+        format!("✓ ดาวน์โหลดเสร็จ ({})", fmt_dur(started.elapsed())),
     );
     check_cancelled(cancel)?;
-    let stems = Stems::open(&wav)?;
     if wants_lyrics && song.duration_secs.is_none() {
         spawn_lyrics(shared, song, Some(stems.duration_secs()));
     }

@@ -57,7 +57,8 @@ impl Shared {
         self.video.stop();
     }
 
-    /// Called when the current song ended naturally or was skipped.
+    /// Called when the current song ended naturally or was skipped. It may still
+    /// be downloading.
     fn finish_current(&self, only: Option<&str>) {
         let (song, last) = {
             let mut inner = self.inner.lock().unwrap();
@@ -69,6 +70,9 @@ impl Shared {
             };
             let last = self.engine.snapshot();
             self.stop_playback();
+            if let Some(download) = inner.jobs.remove(&song.id) {
+                download.cancel();
+            }
             (song, last)
         };
         if last.has_track {
@@ -81,7 +85,7 @@ impl Shared {
 
     /// Move the song that could not start back to the queue: to try again later
     /// when YouTube refused it, otherwise as failed.
-    fn load_failed(self: &Arc<Self>, mut song: Song, message: String) {
+    pub(super) fn load_failed(self: &Arc<Self>, mut song: Song, message: String) {
         let workdir = song.workdir.clone();
         let id = song.id.clone();
         {
@@ -91,6 +95,8 @@ impl Shared {
                 song = current;
             }
             self.stop_playback();
+            // Half a song is of no use for another try.
+            song.stems = song.stems.filter(|stems| stems.length().complete);
             if youtube::is_download_blocked_error(&message) {
                 inner.pending.push(song);
                 if let Some(token) = inner.defer(&id) {
@@ -130,7 +136,14 @@ impl Shared {
         };
 
         match self.load_song(&song, rx).await {
-            Ok(video) => self.start_song(&song, video),
+            Ok(video) => {
+                self.start_song(&song, video);
+                // Its download may have failed meanwhile.
+                let inner = self.inner.lock().unwrap();
+                if inner.current.as_ref().is_none_or(|s| s.id != song.id) {
+                    self.stop_playback();
+                }
+            }
             Err(NotStarted::Skipped) => {}
             Err(NotStarted::Failed(message)) => self.load_failed(song, message),
         }
@@ -203,8 +216,8 @@ impl Shared {
     }
 
     /// Resolve fresh stream URLs (they expire over time), then open the picture
-    /// while decoding the audio (only for songs that play it as it is). URLs may hit client-specific range gates/403s,
-    /// so retry with another client. If only the picture keeps failing, the
+    /// while decoding the audio (only for songs
+    /// that play it as it is). URLs may hit client-specific range gates/403s, so retry with another client. If only the picture keeps failing, the
     /// song is played without it.
     async fn open_video_streams(
         self: &Arc<Self>,
@@ -326,5 +339,44 @@ impl Shared {
             return Err("ไม่ได้รับข้อมูลเสียงจากวิดีโอ".to_string());
         }
         Ok(pcm)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sing::Stems;
+    use crate::state::queue::tests::song;
+
+    #[tokio::test]
+    async fn a_song_cut_off_while_playing_is_downloaded_again() {
+        let dir = std::env::temp_dir().join(format!("rustoke-cut-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = crate::config::Config {
+            cache_root: dir.clone(),
+            ..Default::default()
+        };
+        let (engine, _host) = crate::audio::init_null_audio(None);
+        let shared = Shared::new(config, engine, mpsc::unbounded_channel().0);
+        shared.set_runtime_handle(tokio::runtime::Handle::current());
+        let refused = || "HTTP 403".to_string();
+        for (complete, kept) in [(false, false), (true, true)] {
+            let stems = Arc::new(Stems::new(&dir, 44_100));
+            stems.push(0, &[[0.1, 0.1]; 100]).unwrap();
+            if complete {
+                stems.finish().unwrap();
+            }
+            let mut song = song(1, "a", SongStatus::Ready);
+            song.workdir = dir.join("song");
+            song.stems = Some(stems);
+            shared.inner.lock().unwrap().current = Some(song.clone());
+            shared.load_failed(song, refused());
+            let mut inner = shared.inner.lock().unwrap();
+            assert!(inner.current.is_none());
+            let waiting = inner.pending.pop().unwrap();
+            assert!(waiting.deferred.is_some());
+            assert_eq!(waiting.stems.is_some(), kept);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

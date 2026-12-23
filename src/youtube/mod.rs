@@ -3,6 +3,7 @@
 //! Smart TV OAuth login can be used directly without exchanging web cookies.
 
 mod download;
+mod incoming;
 mod streams;
 
 use std::collections::HashSet;
@@ -15,9 +16,10 @@ use crate::config::MAX_SONG_DURATION_SECS;
 use crate::model::{Playlist, SearchResult};
 
 pub use download::{
-    DownloadStage, StageCallback, download_audio, fetch_file, fetch_segments, finish_wav,
-    is_download_blocked_error,
+    DownloadProgress, ProgressCallback, download_audio, fetch_file, fetch_segments,
+    is_download_blocked_error, receive,
 };
+pub use incoming::Incoming;
 pub use streams::{VideoStreams, resolve_video_streams_skipping};
 
 pub const CANCELLED_MSG: &str = "ยกเลิกแล้ว";
@@ -385,7 +387,7 @@ mod tests {
     use super::*;
     use tokio_util::sync::CancellationToken;
 
-    use crate::config::Config;
+    use crate::sing::Stems;
 
     #[test]
     fn extracts_video_ids_from_urls() {
@@ -503,21 +505,20 @@ mod tests {
         assert!(meta.duration_secs.unwrap_or(0.0) > 0.0);
 
         let dir = std::env::temp_dir().join(format!("rustoke-yt-live-{}", uuid::Uuid::new_v4()));
-        let cfg = Config::default();
+        std::fs::create_dir_all(&dir).unwrap();
+        let stems = std::sync::Arc::new(Stems::new(&dir, 44_100));
         let cancel = CancellationToken::new();
-        let wav = download_audio(
-            &cfg,
+        download_audio(
             &client,
             "https://www.youtube.com/watch?v=jNQXAC9IVRw",
-            &dir,
+            &stems,
             &cancel,
             None,
         )
         .await
         .expect("download audio");
-        assert!(wav.is_file());
-        let duration = crate::media::wav_duration_secs(&wav).unwrap_or(0.0);
-        assert!(duration > 5.0, "wav duration {duration}");
+        let duration = stems.duration_secs();
+        assert!((duration - 19.0).abs() < 1.0, "{duration}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

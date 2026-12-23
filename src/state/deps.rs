@@ -10,7 +10,6 @@ use crate::sing::files;
 /// Probe external tools and publish the result. `None` when shutting down.
 async fn check_and_publish(shared: &Shared) -> Option<Deps> {
     let deps = media::check_dependencies(
-        &shared.ffmpeg_program(),
         &shared.cloudflared_program(),
         files::installed(shared.separation_model()),
     )
@@ -41,10 +40,10 @@ pub async fn dependency_check_task(shared: Arc<Shared>) {
         t.error = Some("ไม่พบโปรแกรม cloudflared ใน PATH (ติดตั้งจาก cloudflare.com/docs/cloudflared หรือกำหนด RUSTOKE_CLOUDFLARED)".to_string());
     }
 
-    // Auto-install ffmpeg, what the selected model needs, plus cloudflared only when
-    // the tunnel is enabled.
+    // Auto-install what the selected model needs, plus cloudflared only when the
+    // tunnel is enabled. ffmpeg follows with the first song that shows a video.
     let needs_cloudflared = tunnel_enabled && !deps.cloudflared;
-    if (!deps.ffmpeg || !deps.separation || needs_cloudflared)
+    if (!deps.separation || needs_cloudflared)
         && let Err(e) = installer::start(shared.clone())
     {
         eprintln!("[install] เริ่มติดตั้งอัตโนมัติไม่ได้: {e}");

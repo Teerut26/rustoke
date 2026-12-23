@@ -1,7 +1,6 @@
 //! YouTube operations with the anonymous client first and the signed-in TV
 //! account as a fallback. Karaoke mode goes through `crate::ytm` instead.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -10,10 +9,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::Shared;
 use super::pipeline::{fmt_size, song_log};
-use crate::installer;
 use crate::lyrics::matching::{self, Query};
 use crate::model::{PlayMode, Playlist, SearchKind, SearchPage, SearchResult};
-use crate::youtube::{self, DownloadStage, VideoStreams};
+use crate::sing::Stems;
+use crate::youtube::{self, DownloadProgress, VideoStreams};
 
 const SEARCH_CACHE_TTL: Duration = Duration::from_secs(300);
 const SEARCH_CACHE_MAX: usize = 200;
@@ -317,77 +316,62 @@ impl Shared {
         }
     }
 
-    fn report_download(&self, song_id: &str, stage: DownloadStage) {
-        match stage {
-            DownloadStage::Downloading(p) => {
-                let pct = p.total_bytes.map(|total| {
-                    let pct = p.bytes.saturating_mul(100).checked_div(total);
-                    pct.unwrap_or(100).min(100) as u8
-                });
-                self.update_song(song_id, |s| s.progress_pct = pct);
-                let total = p
-                    .total_bytes
-                    .map(fmt_size)
-                    .unwrap_or_else(|| "?".to_string());
-                song_log(
-                    song_id,
-                    format!(
-                        "↓ ดาวน์โหลด {} ({}/{}) · {}/s",
-                        pct.map(|v| format!("{v}%")).unwrap_or_else(|| "?".into()),
-                        fmt_size(p.bytes),
-                        total,
-                        fmt_size(p.bytes_per_sec as u64)
-                    ),
-                );
+    fn report_download(&self, song_id: &str, p: DownloadProgress) {
+        let pct = p.total_bytes.map(|total| {
+            let pct = p.bytes.saturating_mul(100).checked_div(total);
+            pct.unwrap_or(100).min(100) as u8
+        });
+        self.update_song(song_id, |s| {
+            if !s.status.is_ready() {
+                s.progress_pct = pct;
             }
-            DownloadStage::ConvertingWav => {
-                self.update_song(song_id, |s| s.progress_pct = None);
-                song_log(song_id, "↻ แปลงเสียงเป็น WAV (ffmpeg)…");
-            }
-            DownloadStage::Converted => {
-                song_log(song_id, "✓ แปลงเสียงเป็น WAV เสร็จ");
-            }
-        }
+        });
+        let total = p
+            .total_bytes
+            .map(fmt_size)
+            .unwrap_or_else(|| "?".to_string());
+        song_log(
+            song_id,
+            format!(
+                "↓ ดาวน์โหลด {} ({}/{}) · {}/s",
+                pct.map(|v| format!("{v}%")).unwrap_or_else(|| "?".into()),
+                fmt_size(p.bytes),
+                total,
+                fmt_size(p.bytes_per_sec as u64)
+            ),
+        );
     }
 
-    /// Download a karaoke song's audio into `workdir` through YouTube Music's
-    /// players (returns `input.wav`). Needs no login and never uses one.
+    /// Download a karaoke song's audio into `stems` through YouTube Music's
+    /// players. Needs no login and never uses one.
     pub(super) async fn download_song(
         self: &Arc<Self>,
         song_id: &str,
         url: &str,
-        workdir: &Path,
+        stems: &Arc<Stems>,
         cancel: &CancellationToken,
-    ) -> Result<PathBuf, String> {
+    ) -> Result<(), String> {
         let video_id =
             youtube::video_id_from_url(url).ok_or_else(|| "ลิงก์ YouTube ไม่ถูกต้อง".to_string())?;
-        installer::ensure_ffmpeg_ready(self, cancel).await?;
-        let mut config = self.config.clone();
-        config.ffmpeg = self.ffmpeg_program();
-        config.audio_rate = self.engine.output_rate();
         song_log(song_id, format!("ดึงเสียงเพลงจาก YouTube Music: {url}"));
-        let on_stage = |stage| self.report_download(song_id, stage);
+        let on_progress = |p| self.report_download(song_id, p);
         self.ytm
-            .download_audio(&config, &video_id, workdir, cancel, Some(&on_stage))
+            .download_audio(&video_id, stems, cancel, Some(&on_progress))
             .await
     }
 
-    /// Download best audio for a YouTube URL into `workdir` (returns `input.wav`).
+    /// Download best audio for a YouTube URL into `stems`.
     /// When YouTube rejects the anonymous client, the signed-in one is tried.
     pub(super) async fn youtube_download_audio(
         self: &Arc<Self>,
         song_id: &str,
         url: &str,
-        workdir: &Path,
+        stems: &Arc<Stems>,
         cancel: &CancellationToken,
-    ) -> Result<PathBuf, String> {
-        let on_stage = |stage| self.report_download(song_id, stage);
-        installer::ensure_ffmpeg_ready(self, cancel).await?;
-        let mut config = self.config.clone();
-        config.ffmpeg = self.ffmpeg_program();
-        config.audio_rate = self.engine.output_rate();
+    ) -> Result<(), String> {
+        let on_progress = |p| self.report_download(song_id, p);
         let download = async |client: Arc<Innertube>| {
-            youtube::download_audio(&config, &client, url, workdir, cancel, Some(&on_stage)).await
+            youtube::download_audio(&client, url, stems, cancel, Some(&on_progress)).await
         };
 
         song_log(song_id, format!("ดึงข้อมูลวิดีโอและลิงก์ stream: {url}"));
@@ -395,7 +379,7 @@ impl Shared {
         let mut client = self.anonymous_client().await?;
         let mut error = loop {
             let error = match download(client.clone()).await {
-                Ok(path) => return Ok(path),
+                Ok(()) => return Ok(()),
                 Err(e) => e,
             };
             match self.next_session(&client, &error, deadline).await {
@@ -415,7 +399,7 @@ impl Shared {
             );
             self.update_song(song_id, |s| s.progress_pct = None);
             error = match download(account).await {
-                Ok(path) => return Ok(path),
+                Ok(()) => return Ok(()),
                 Err(e) => e,
             };
             song_log(song_id, format!("ดาวน์โหลดด้วยบัญชีที่ล็อกอินล้มเหลว: {error}"));
@@ -509,7 +493,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "hits live YouTube network, needs ffmpeg"]
+    #[ignore = "hits live YouTube network"]
     async fn live_karaoke_lists_songs_that_load() {
         let dir = std::env::temp_dir().join(format!("rustoke-song-{}", uuid::Uuid::new_v4()));
         let config = crate::config::Config {
@@ -533,8 +517,10 @@ mod tests {
             println!("{video:?}\n  -> {song:?}");
         }
         let url = format!("https://www.youtube.com/watch?v={}", found[0].video_id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let stems = Arc::new(Stems::new(&dir, 44_100));
         shared
-            .download_song("t", &url, &dir, &CancellationToken::new())
+            .download_song("t", &url, &stems, &CancellationToken::new())
             .await
             .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
@@ -542,7 +528,7 @@ mod tests {
 
     /// Songs that YouTube refuses to many sessions must still load.
     #[tokio::test]
-    #[ignore = "hits live YouTube network, needs ffmpeg"]
+    #[ignore = "hits live YouTube network"]
     async fn live_refused_sessions_are_replaced() {
         let dir = std::env::temp_dir().join(format!("rustoke-live-{}", uuid::Uuid::new_v4()));
         let config = crate::config::Config {
@@ -559,11 +545,13 @@ mod tests {
                 let started = Instant::now();
                 let url = format!("https://www.youtube.com/watch?v={id}");
                 let workdir = dir.join(format!("{id}-{round}"));
-                let wav = shared
-                    .youtube_download_audio(id, &url, &workdir, &cancel)
+                std::fs::create_dir_all(&workdir).unwrap();
+                let stems = Arc::new(Stems::new(&workdir, 44_100));
+                let done = shared
+                    .youtube_download_audio(id, &url, &stems, &cancel)
                     .await;
-                println!("audio {id}: {wav:?} in {:.1?}", started.elapsed());
-                let seconds = crate::media::wav_duration_secs(&wav.unwrap()).unwrap();
+                println!("audio {id}: {done:?} in {:.1?}", started.elapsed());
+                let seconds = stems.duration_secs();
                 assert!(seconds > 120.0, "{seconds}");
 
                 *shared.yt_client.lock().await = None;

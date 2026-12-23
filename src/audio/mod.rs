@@ -1,5 +1,5 @@
-//! Audio playback: WAV/PCM decoding, realtime pitch/tempo (Rubber Band) and
-//! device output.
+//! Audio playback: decoding (Symphonia), realtime pitch/tempo (Rubber Band) and
+//! device output (rodio).
 //!
 //! Data flow: `engine` renders chunks on its own thread → `consumer` copies them
 //! inside the device callback → `snapshot` publishes position/state lock-free.
@@ -10,8 +10,7 @@ mod engine;
 mod output;
 mod snapshot;
 
-pub(crate) use decode::decode_wav_stereo;
-pub use decode::parse_pcm_f32le_stereo;
+pub use decode::{decode_stream, parse_pcm_f32le_stereo};
 pub use engine::EngineHandle;
 #[cfg(test)]
 pub(crate) use output::init_null_audio;

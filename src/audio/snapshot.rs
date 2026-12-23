@@ -28,6 +28,8 @@ pub struct EngineSnapshot {
     pub vocal_gain: f32,
     /// The singer is still heard because this part is not separated yet.
     pub vocal_pending: bool,
+    /// Waiting for more of the song to be downloaded.
+    pub buffering: bool,
     pub volume: f32,
     pub device_error: Option<String>,
     pub null_output: bool,
@@ -50,6 +52,7 @@ pub(super) struct SnapshotShared {
     speed_bits: AtomicU32,
     vocal_bits: AtomicU32,
     vocal_pending: AtomicBool,
+    buffering: AtomicBool,
     volume_bits: AtomicU32,
     null_output: bool,
     device_error: Mutex<Option<String>>,
@@ -99,8 +102,13 @@ impl SnapshotShared {
         self.playing.store(false, Ordering::Relaxed);
     }
 
-    pub(super) fn set_vocal_pending(&self, pending: bool) {
-        self.vocal_pending.store(pending, Ordering::Relaxed);
+    /// Publish what changes on its own while a track plays.
+    pub(super) fn follow_track(&self, st: &EngineState) {
+        self.vocal_pending
+            .store(st.vocal_pending(), Ordering::Relaxed);
+        self.buffering.store(st.buffering, Ordering::Relaxed);
+        self.duration_bits
+            .store(st.duration_secs().to_bits(), Ordering::Relaxed);
     }
 
     pub(super) fn is_ended(&self) -> bool {
@@ -170,6 +178,7 @@ impl SnapshotShared {
             speed,
             vocal_gain: load_f32(&self.vocal_bits),
             vocal_pending: self.vocal_pending.load(Ordering::Relaxed),
+            buffering: self.buffering.load(Ordering::Relaxed),
             volume: load_f32(&self.volume_bits),
             device_error: self
                 .device_error

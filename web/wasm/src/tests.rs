@@ -100,7 +100,7 @@ fn a_playable_song_shows_how_much_of_its_vocal_is_removed() {
 fn missing_tools_are_reported() {
     let m = model(json!({ "server": {
         "tunnel_status": "ปิดอยู่",
-        "deps": { "checked": true, "ffmpeg": true, "separation": false, "cloudflared": false },
+        "deps": { "checked": true, "separation": false, "cloudflared": false },
     }}));
     let warning = render(&m)["dep_warning"].as_str().unwrap().to_string();
     assert!(warning.contains("ตัวตัดเสียงร้อง"));

@@ -13,7 +13,7 @@ use rubberband::{Options, Stretcher};
 use super::consumer::AudioChunk;
 use super::snapshot::{EngineSnapshot, SnapshotShared};
 use super::{MAX_SPEED, MIN_SPEED, StereoFrame};
-use crate::sing::Stems;
+use crate::sing::{Length, Stems};
 
 const STEREO: u32 = 2;
 /// Frames per chunk handed from the producer thread to the real-time audio
@@ -43,6 +43,8 @@ const DUCK_SECS: f32 = 0.4;
 /// Separated vocal needed ahead before the singer is faded out, so that a slow
 /// computer does not make the voice come and go.
 const DUCK_AHEAD_SECS: f32 = 2.0;
+/// Playback that caught up with the download goes on once this much is there.
+const REFILL_SECS: f32 = 2.0;
 
 fn pitch_ratio(semitones: f32) -> f64 {
     2.0f64.powf(semitones as f64 / 12.0)
@@ -87,12 +89,12 @@ impl VocalTrack {
     /// Playback jumped to `frame`: no fade when the vocal is already there.
     fn restart(&mut self, frame: usize) {
         self.stems.set_position(frame);
-        let ahead = self.stems.with_vocal(frame, 0, |_, ahead| ahead);
+        let ahead = self.stems.with_sound(frame, 0, |_, _, ahead| ahead);
         self.duck = if ahead >= self.min_ahead { 1.0 } else { 0.0 };
     }
 
-    /// Bring the vocal in the block starting at `start` to `gain`.
-    fn apply(&mut self, start: usize, gain: f32, out_l: &mut [f32], out_r: &mut [f32]) {
+    /// Mix the block starting at `start`, with its vocal at `gain`.
+    fn mix_into(&mut self, start: usize, gain: f32, out_l: &mut [f32], out_r: &mut [f32]) {
         let Self {
             stems,
             duck,
@@ -100,7 +102,8 @@ impl VocalTrack {
             min_ahead,
         } = self;
         stems.set_position(start);
-        stems.with_vocal(start, out_l.len(), |vocal, ahead| {
+        stems.with_sound(start, out_l.len(), |mix, vocal, ahead| {
+            copy_planar(mix, out_l, out_r);
             let step = 1.0 / *ramp as f32;
             let start_fading = *duck > 0.0 || ahead >= *min_ahead;
             for (i, voice) in vocal.iter().enumerate() {
@@ -129,10 +132,34 @@ impl Drop for VocalTrack {
     }
 }
 
+fn copy_planar(sound: &[StereoFrame], out_l: &mut [f32], out_r: &mut [f32]) {
+    for ((l, r), frame) in out_l.iter_mut().zip(out_r.iter_mut()).zip(sound) {
+        [*l, *r] = *frame;
+    }
+}
+
+enum Sound {
+    /// Played as it is.
+    Original(Vec<StereoFrame>),
+    /// With its vocal turned down. May still be arriving.
+    Separated(VocalTrack),
+}
+
+impl Sound {
+    fn length(&self) -> Length {
+        match self {
+            Self::Original(mix) => Length {
+                frames: mix.len(),
+                arrived: mix.len(),
+                complete: true,
+            },
+            Self::Separated(vocal) => vocal.stems.length(),
+        }
+    }
+}
+
 struct LoadedTrack {
-    /// The song as published, singer included.
-    mix: Vec<StereoFrame>,
-    vocal: Option<VocalTrack>,
+    sound: Sound,
     stretcher: Stretcher,
 }
 
@@ -142,12 +169,11 @@ impl LoadedTrack {
     fn mix_into(&mut self, start: usize, vocal_gain: f32, out_l: &mut [f32], out_r: &mut [f32]) {
         out_l.fill(0.0);
         out_r.fill(0.0);
-        let mix = self.mix.get(start..).unwrap_or_default();
-        for ((l, r), frame) in out_l.iter_mut().zip(out_r.iter_mut()).zip(mix) {
-            [*l, *r] = *frame;
-        }
-        if let Some(vocal) = &mut self.vocal {
-            vocal.apply(start, vocal_gain, out_l, out_r);
+        match &mut self.sound {
+            Sound::Original(mix) => {
+                copy_planar(mix.get(start..).unwrap_or_default(), out_l, out_r);
+            }
+            Sound::Separated(vocal) => vocal.mix_into(start, vocal_gain, out_l, out_r),
         }
     }
 }
@@ -156,8 +182,11 @@ pub(super) struct EngineState {
     output_rate: u32,
     pub(super) null_output: bool,
     track: Option<LoadedTrack>,
+    /// Length of the track; about right while it is being downloaded.
     total_frames: usize,
     input_pos: usize,
+    /// Playback caught up with the download and waits for more.
+    pub(super) buffering: bool,
     pad_remaining: usize,
     skip_output: usize,
     /// The last input block has been handed to the stretcher.
@@ -190,6 +219,7 @@ impl EngineState {
             track: None,
             total_frames: 0,
             input_pos: 0,
+            buffering: false,
             pad_remaining: 0,
             skip_output: 0,
             final_sent: false,
@@ -216,8 +246,8 @@ impl EngineState {
 
     /// The singer is still heard because this part is not separated yet.
     pub(super) fn vocal_pending(&self) -> bool {
-        let vocal = self.track.as_ref().and_then(|t| t.vocal.as_ref());
-        vocal.is_some_and(|v| v.duck == 0.0)
+        let sound = self.track.as_ref().map(|t| &t.sound);
+        matches!(sound, Some(Sound::Separated(vocal)) if vocal.duck == 0.0)
     }
 
     pub(super) fn duration_secs(&self) -> f64 {
@@ -225,14 +255,16 @@ impl EngineState {
     }
 
     /// Install a track (playing, default key/speed) and rewind to its start.
-    fn load(&mut self, mix: Vec<StereoFrame>, stems: Option<Arc<Stems>>) {
-        self.total_frames = mix.len();
+    fn load(&mut self, sound: Sound) {
+        self.total_frames = sound.length().frames;
         self.pitch_semitones = 0.0;
         self.speed = 1.0;
-        self.vocal_gain = if stems.is_some() { 0.0 } else { 1.0 };
+        self.vocal_gain = match sound {
+            Sound::Original(_) => 1.0,
+            Sound::Separated(_) => 0.0,
+        };
         self.track = Some(LoadedTrack {
-            mix,
-            vocal: stems.map(VocalTrack::new),
+            sound,
             stretcher: make_stretcher(self.output_rate, self.speed, self.pitch_semitones),
         });
         self.paused = false;
@@ -251,6 +283,7 @@ impl EngineState {
     /// (seek/load/stop) never block the audio for long.
     fn restart_from(&mut self, frame: usize) {
         self.input_pos = frame.min(self.total_frames);
+        self.buffering = false;
         self.fifo.clear();
         self.final_sent = false;
         self.final_done = false;
@@ -265,7 +298,7 @@ impl EngineState {
             st.reset();
             self.pad_remaining = st.preferred_start_pad() as usize;
             self.skip_output = st.start_delay() as usize;
-            if let Some(vocal) = &mut track.vocal {
+            if let Sound::Separated(vocal) = &mut track.sound {
                 vocal.restart(self.input_pos);
             }
         }
@@ -304,7 +337,9 @@ impl EngineState {
                 self.final_done = true;
                 return;
             }
-            self.feed_input();
+            if !self.feed_input() {
+                return;
+            }
         }
     }
 
@@ -340,10 +375,25 @@ impl EngineState {
         got > 0
     }
 
-    fn feed_input(&mut self) {
+    /// Give the stretcher the next input block. Returns false when it has not
+    /// been downloaded yet.
+    fn feed_input(&mut self) -> bool {
         let Some(track) = self.track.as_mut() else {
-            return;
+            return false;
         };
+        let length = track.sound.length();
+        self.total_frames = length.frames;
+        // The end may turn out earlier than expected.
+        self.input_pos = self.input_pos.min(self.total_frames);
+        let wanted = if self.buffering {
+            (self.output_rate as f32 * REFILL_SECS) as usize
+        } else {
+            INPUT_BLOCK_MAX
+        };
+        self.buffering = !length.complete && self.input_pos + wanted > length.arrived;
+        if self.buffering {
+            return false;
+        }
         let block =
             (track.stretcher.samples_required() as usize).clamp(INPUT_BLOCK_MIN, INPUT_BLOCK_MAX);
         // `resize` alone would keep stale samples, so start from silence.
@@ -364,11 +414,13 @@ impl EngineState {
         );
         self.input_pos += take;
 
-        let at_end = self.pad_remaining == 0 && self.input_pos >= self.total_frames;
+        let at_end =
+            length.complete && self.pad_remaining == 0 && self.input_pos >= self.total_frames;
         track
             .stretcher
             .process(&[&self.in_l[..], &self.in_r[..]], at_end);
         self.final_sent = at_end;
+        true
     }
 
     fn take_frames(&mut self, max: usize) -> Vec<StereoFrame> {
@@ -405,6 +457,8 @@ enum Produced {
     Chunk(AudioChunk),
     /// The stretcher needs more input before it can output anything.
     Starved,
+    /// The next part has not been downloaded yet.
+    Buffering,
     /// No track, or everything has been sent already.
     Idle,
 }
@@ -438,7 +492,7 @@ fn producer_loop(
         let produced = {
             let mut st = state.lock().unwrap();
             let produced = produce_chunk(&mut st, &mut finished_epoch);
-            snap.set_vocal_pending(st.vocal_pending());
+            snap.follow_track(&st);
             produced
         };
         match produced {
@@ -447,7 +501,7 @@ fn producer_loop(
                 continue;
             }
             Produced::Starved => thread::sleep(STARVED_WAIT),
-            Produced::Idle => thread::sleep(IDLE_WAIT),
+            Produced::Idle | Produced::Buffering => thread::sleep(IDLE_WAIT),
         }
     }
 }
@@ -466,6 +520,9 @@ fn produce_chunk(st: &mut EngineState, finished_epoch: &mut Option<u64>) -> Prod
             frames,
             last: false,
         });
+    }
+    if st.buffering {
+        return Produced::Buffering;
     }
     if !st.final_done {
         return Produced::Starved;
@@ -526,13 +583,13 @@ impl EngineHandle {
     }
 
     /// Load a song (blocking) and start playing it, without its singer wherever
-    /// the vocal is separated. The rest of the vocal may still be on its way.
+    /// the vocal is separated. The rest of both may still be on its way.
     pub fn load_stems(&self, stems: Arc<Stems>) -> Result<(), String> {
         if stems.rate != self.output_rate() {
             return Err("อัตราสุ่มสัญญาณของไฟล์เสียงไม่ตรงกับอุปกรณ์เสียง".to_string());
         }
-        let mix = stems.load()?;
-        self.restart_stream(|st| st.load(mix, Some(stems)));
+        stems.load()?;
+        self.restart_stream(|st| st.load(Sound::Separated(VocalTrack::new(stems))));
         Ok(())
     }
 
@@ -541,7 +598,7 @@ impl EngineHandle {
         if mix.is_empty() {
             return Err("ไฟล์เสียงว่างเปล่า".to_string());
         }
-        self.restart_stream(|st| st.load(mix, None));
+        self.restart_stream(|st| st.load(Sound::Original(mix)));
         Ok(())
     }
 
@@ -638,7 +695,7 @@ mod tests {
         // A short synthetic stereo track run through the engine state directly.
         let rate = 44100u32;
         let mut st = EngineState::new(rate, true);
-        st.load(sine(rate, 0.5), None);
+        st.load(Sound::Original(sine(rate, 0.5)));
         assert!((st.duration_secs() - 0.5).abs() < 0.01);
 
         let mut rendered = 0usize;
@@ -661,12 +718,57 @@ mod tests {
     fn track_with_vocal(regions: std::ops::Range<usize>) -> (LoadedTrack, std::path::PathBuf) {
         let (stems, dir) = crate::sing::stems::test_song(20.0);
         stems.fake(regions, 0.2);
+        stems.load().unwrap();
         let track = LoadedTrack {
-            mix: stems.load().unwrap(),
-            vocal: Some(VocalTrack::new(Arc::new(stems))),
+            sound: Sound::Separated(VocalTrack::new(Arc::new(stems))),
             stretcher: make_stretcher(44100, 1.0, 0.0),
         };
         (track, dir)
+    }
+
+    fn vocal(track: &mut LoadedTrack) -> &mut VocalTrack {
+        let Sound::Separated(vocal) = &mut track.sound else {
+            unreachable!()
+        };
+        vocal
+    }
+
+    #[test]
+    fn playback_waits_for_the_download_and_then_plays_all_of_it() {
+        let dir = std::env::temp_dir().join(format!("rustoke-late-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rate = 44_100;
+        let song = sine(rate, 6.0);
+        let stems = Arc::new(Stems::new(&dir, rate));
+        stems.expect_secs(8.0);
+        let second = rate as usize;
+        stems.push(0, &song[..3 * second]).unwrap();
+        stems.load().unwrap();
+        let mut st = EngineState::new(rate, true);
+        st.load(Sound::Separated(VocalTrack::new(stems.clone())));
+        let render = |st: &mut EngineState| {
+            let mut frames = 0;
+            for _ in 0..2000 {
+                st.pump_until(1024, PUMP_ITERS);
+                frames += st.take_frames(1024).len();
+            }
+            frames
+        };
+        let first = render(&mut st);
+        assert!(st.buffering && !st.final_done && st.epoch == 1);
+        assert!((2 * second..3 * second).contains(&first), "{first}");
+        // Not for just a little more.
+        stems
+            .push(3 * second, &song[3 * second..4 * second])
+            .unwrap();
+        assert_eq!(render(&mut st), 0);
+        stems.push(4 * second, &song[4 * second..]).unwrap();
+        stems.finish().unwrap();
+        let all = first + render(&mut st);
+        assert!(st.final_done && !st.buffering);
+        assert_eq!(st.duration_secs(), 6.0);
+        assert!((all as f64 / f64::from(rate) - 6.0).abs() < 0.15, "{all}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn render(track: &mut LoadedTrack, start: usize, frames: usize, gain: f32) -> Vec<f32> {
@@ -687,12 +789,12 @@ mod tests {
     #[test]
     fn a_separated_vocal_follows_its_level_from_the_first_note() {
         let (mut track, dir) = track_with_vocal(0..5);
-        track.vocal.as_mut().unwrap().restart(0);
+        vocal(&mut track).restart(0);
         for (gain, wanted) in [(0.0, 0.3), (0.5, 0.4), (1.0, 0.5)] {
             let out = render(&mut track, 0, 3000, gain);
             assert!(out.iter().all(|v| near(*v, wanted)));
         }
-        let end = track.mix.len();
+        let end = track.sound.length().frames;
         assert_eq!(render(&mut track, end, 1000, 0.0), [0.0; 1000]);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -700,7 +802,7 @@ mod tests {
     #[test]
     fn the_singer_stays_until_the_vocal_is_separated_and_returns_smoothly() {
         let (mut track, dir) = track_with_vocal(1..2);
-        let vocal = track.vocal.as_mut().unwrap();
+        let vocal = vocal(&mut track);
         vocal.restart(0);
         let step = vocal.stems.step();
         let out = render(&mut track, 0, 3 * step, 0.0);
@@ -719,7 +821,7 @@ mod tests {
     #[test]
     fn a_little_vocal_ahead_does_not_make_the_singer_come_and_go() {
         let (mut track, dir) = track_with_vocal(0..1);
-        let vocal = track.vocal.as_mut().unwrap();
+        let vocal = vocal(&mut track);
         let near_end = vocal.stems.step() - 44_100;
         vocal.restart(near_end);
         let out = render(&mut track, near_end, 44_000, 0.0);
@@ -730,9 +832,9 @@ mod tests {
     #[test]
     fn a_vocal_separated_while_playing_is_used_at_once() {
         let (mut track, dir) = track_with_vocal(0..0);
-        track.vocal.as_mut().unwrap().restart(0);
+        vocal(&mut track).restart(0);
         assert!(near(render(&mut track, 0, 1000, 0.0)[999], 0.5));
-        track.vocal.as_ref().unwrap().stems.fake(0..2, 0.2);
+        vocal(&mut track).stems.fake(0..2, 0.2);
         let out = render(&mut track, 1000, 20_000, 0.0);
         assert!(near(out[0], 0.5) && near(out[19_999], 0.3));
         std::fs::remove_dir_all(dir).unwrap();

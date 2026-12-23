@@ -25,6 +25,10 @@ const RETRY: Duration = Duration::from_secs(20);
 const IDLE: Duration = Duration::from_secs(120);
 /// Vocal kept ready ahead of playback before the next song gets its start.
 const AHEAD_SECS: f64 = 30.0;
+/// Vocal wanted ahead of playback for a segment to be of use at once.
+const LEAD_SECS: f64 = 2.0;
+/// Guess of the time a segment takes, before the first one was measured.
+const FIRST_COST: f64 = 2.0;
 /// How much of the next song is made before the rest of the one playing.
 const NEXT_START_SECS: f64 = 10.0;
 
@@ -36,7 +40,9 @@ struct Job {
 
 /// The segment to separate next. The part being sung always comes first; the
 /// start of the next song comes before the rest, in case this one is skipped.
-fn next_job(inner: &Inner, model: &Model) -> Option<Job> {
+/// Playback will have moved on by `lead` seconds when the segment is ready, and
+/// making a part that is over by then would never catch up.
+fn next_job(inner: &Inner, model: &Model, lead: f64) -> Option<Job> {
     let job = |song: &Song, region: Option<usize>| {
         Some(Job {
             song_id: song.id.clone(),
@@ -44,21 +50,21 @@ fn next_job(inner: &Inner, model: &Model) -> Option<Job> {
             stems: song.stems.clone()?,
         })
     };
-    let ahead = |song: &Song, secs| {
+    let ahead = |song: &Song, lead, secs| {
         let stems = song.stems.as_ref()?;
-        job(song, stems.next_ahead(model, secs))
+        job(song, stems.next_ahead(model, lead, secs))
     };
-    let any = |song: &Song| job(song, song.stems.as_ref()?.next(model));
+    let any = |song: &Song, lead| job(song, song.stems.as_ref()?.next(model, lead));
     let waiting = rr_order(inner);
     let current = inner.current.as_ref();
     current
-        .and_then(|song| ahead(song, AHEAD_SECS))
+        .and_then(|song| ahead(song, lead, AHEAD_SECS))
         .or_else(|| {
             let next = waiting.iter().find(|song| song.stems.is_some())?;
-            ahead(next, NEXT_START_SECS)
+            ahead(next, 0.0, NEXT_START_SECS)
         })
-        .or_else(|| current.and_then(any))
-        .or_else(|| waiting.iter().find_map(|song| any(song)))
+        .or_else(|| current.and_then(|song| any(song, lead)))
+        .or_else(|| waiting.iter().find_map(|song| any(song, 0.0)))
 }
 
 /// A song that will need separating is being downloaded.
@@ -72,11 +78,15 @@ fn work_is_coming(inner: &Inner) -> bool {
 pub fn separation_loop(shared: &Arc<Shared>, runtime: &tokio::runtime::Handle) {
     let mut client = Client::new();
     let mut last_used = Instant::now();
+    let mut cost = FIRST_COST;
     while !shared.shutdown.is_cancelled() {
         let model = shared.separation_model();
         let (job, coming) = {
             let inner = shared.inner.lock().unwrap();
-            (next_job(&inner, model), work_is_coming(&inner))
+            let now = shared.engine.snapshot();
+            let speed = if now.playing { now.speed } else { 0.0 };
+            let lead = LEAD_SECS + cost * f64::from(speed);
+            (next_job(&inner, model, lead), work_is_coming(&inner))
         };
         if job.is_none() && !(coming && !client.running()) {
             if client.running() && last_used.elapsed() > IDLE {
@@ -102,10 +112,16 @@ pub fn separation_loop(shared: &Arc<Shared>, runtime: &tokio::runtime::Handle) {
             }
             continue;
         };
+        let warm = client.running();
+        let started = Instant::now();
         match separate(&mut client, model, &job) {
             Ok(()) => {
+                // The first one includes loading the model.
+                if warm {
+                    cost = (cost + started.elapsed().as_secs_f64()) / 2.0;
+                }
                 shared.set_separation_error(None);
-                if job.stems.next(model).is_none() {
+                if job.stems.is_whole(model) {
                     song_log(&job.song_id, "✓ แยกเสียงร้องครบทั้งเพลง");
                     shared.fit_lyrics(&job.song_id, &job.stems);
                 }
@@ -256,7 +272,7 @@ mod tests {
             regions(NEXT_START_SECS) as usize,
         );
         let mut order = Vec::new();
-        while let Some(job) = next_job(&inner, &MODELS[0]) {
+        while let Some(job) = next_job(&inner, &MODELS[0], 0.0) {
             job.stems.fake(job.region..job.region + 1, 0.0);
             order.push((job.song_id, job.region));
         }
@@ -276,8 +292,11 @@ mod tests {
         // A song made with one model is made again after switching to the other,
         // from the playing position on.
         stems.set_position(3 * stems.step());
-        let job = next_job(&inner, &MODELS[1]).unwrap();
+        let job = next_job(&inner, &MODELS[1], 0.0).unwrap();
         assert_eq!((job.song_id.as_str(), job.region), ("id-1", 3));
+        // Not the part that is over before it is ready.
+        let job = next_job(&inner, &MODELS[1], 5.0).unwrap();
+        assert_eq!((job.song_id.as_str(), job.region), ("id-1", 4));
         for dir in dirs {
             std::fs::remove_dir_all(dir).unwrap();
         }

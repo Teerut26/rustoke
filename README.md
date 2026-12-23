@@ -31,10 +31,10 @@
 - **ค้นหาเพลงจาก YouTube Music (โหมดคาราโอเกะ)**: ค้นหาเพลง อัลบั้ม ศิลปิน หรือเพลย์ลิสต์ แล้วเปิดดูเพลงข้างในได้, เลื่อนลงเพื่อโหลดผลลัพธ์เพิ่ม และแก้คำที่พิมพ์ผิดให้
 - **ดึงเสียงหลายทาง (โหมดคาราโอเกะ)**: ถ้า YouTube ปฏิเสธทางหนึ่งจะลองทางถัดไปเอง (ไฟล์เสียง → HLS → client สำรอง) โหมดนี้ไม่ใช้บัญชีที่ล็อกอิน เพลงที่จำกัดอายุหรือต้องล็อกอินจึงใช้ไม่ได้
 - **โหมดวิดีโอและการอ่านลิงก์ใช้ `innertube-rs`**: เรียกผ่าน InnerTube ก่อนแบบไม่ต้องล็อกอิน (เลี่ยงบอทเกตของ yt-dlp) และจะลองใช้บัญชีที่ล็อกอินแบบ TV ให้เมื่อคำขอต้องล็อกอิน
-- **ตัดเสียงร้องสดระหว่างเล่น**: ดาวน์โหลดเสร็จแล้วเล่นทันที เพลงแรกจะมีเสียงนักร้องเดิมอยู่ครู่หนึ่งแล้วค่อย ๆ เฟดออก ส่วนเพลงถัดไปในคิวถูกเตรียมล่วงหน้าจึงเริ่มแบบไม่มีเสียงร้องได้เลย ถ้าแยกไม่ทันหรือกระโดดไปช่วงที่ยังไม่ได้แยก เพลงเล่นต่อโดยมีเสียงร้องชั่วคราว ไม่หยุดรอ
+- **ตัดเสียงร้องสดระหว่างเล่น**: เริ่มเล่นทันทีที่ดาวน์โหลดช่วงต้นเพลงได้ ไม่ต้องรอครบทั้งเพลง (ถ้าเน็ตช้าจนเล่นทันส่วนที่โหลดมา จะหยุดรอแล้วเล่นต่อเอง) เพลงแรกจะมีเสียงนักร้องเดิมอยู่ครู่หนึ่งแล้วค่อย ๆ เฟดออก ส่วนเพลงถัดไปในคิวถูกเตรียมล่วงหน้าจึงเริ่มแบบไม่มีเสียงร้องได้เลย ถ้าแยกไม่ทันหรือกระโดดไปช่วงที่ยังไม่ได้แยก เพลงเล่นต่อโดยมีเสียงร้องชั่วคราว ไม่หยุดรอ
 - **เลือกได้ 2 โมเดลในหน้าตั้งค่า** (มีผลทันทีกับเพลงที่เล่นอยู่และเพลงในคิว): **Kim_Vocal_2** ตัดเสียงร้องทั้งหมด (ค่าเริ่มต้น) และ **UVR_MDXNET_KARA_2** ตัดเฉพาะนักร้องนำ เหลือเสียงประสานไว้
 - **เนื้อเพลงซิงค์**: ค้นพร้อมกันจาก BiniLyrics, LyricsPlus, Musixmatch, [LRCLIB](https://lrclib.net), NetEase, QQ Music, KuGou, Genie และ ALSong แล้วเลือกผลที่ตรงที่สุด ถ้ามีเวลาระดับคำจะไล่สีตามคำ — กดปุ่ม **เนื้อเพลง** เพื่อค้นหาเอง กรองตามแหล่ง หรือโหลดใหม่อัตโนมัติได้ (ทั้งเพลงที่เล่นอยู่และเพลงในคิว)
-- **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน `cpal`
+- **เสียง**: เล่นแบบเรียลไทม์ด้วย [Rubber Band Library](https://breakwater.com/rubberband/) (pitch/tempo อิสระต่อกัน, formant preserved) ผ่าน [`rodio`](https://github.com/RustAudio/rodio) ส่วนไฟล์เสียงจาก YouTube ถอดรหัสในแอปเองด้วย [`symphonia`](https://github.com/pdeljanov/Symphonia) (AAC) และ `rusty-opus` (Opus) โหมดคาราโอเกะจึงไม่ต้องใช้ ffmpeg
 - **แคชชั่วคราวอัตโนมัติ**: ลบไฟล์เพลงทันทีเมื่อเล่นจบ/ข้าม/ลบ/ล้มเหลว และล้างแคชทั้งโฟลเดอร์ตอนเริ่มโปรแกรม; ไม่มีคลังเพลงถาวร
 
 ---
@@ -45,12 +45,12 @@
 |---|---|---|
 | Rust (stable 1.95+) | คอมไพล์ Rustoke | <https://rustup.rs> |
 | Node.js 22+ | build หน้าเว็บรีโมต (เฉพาะตอนคอมไพล์ ผู้ใช้แอปไม่ต้องมี) | <https://nodejs.org> — `cargo build` เรียก `npm` ให้เอง |
-| `ffmpeg` | แปลงเสียงที่ดาวน์โหลดเป็น WAV สำหรับแยกเสียง | ใช้ตัวใน `PATH` (หรือ `RUSTOKE_FFMPEG`); ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ |
+| `ffmpeg` | ถอดรหัสภาพของโหมดวิดีโอ (โหมดคาราโอเกะไม่ใช้) | ใช้ตัวใน `PATH` (หรือ `RUSTOKE_FFMPEG`); ถ้าไม่พบ ระบบจะติดตั้งให้เมื่อเพิ่มเพลงโหมดวิดีโอเพลงแรก |
 | ONNX Runtime + โมเดล MDX-Net | ตัดเสียงร้อง | ระบบดาวน์โหลดให้อัตโนมัติในพื้นหลังและตรวจ SHA-256 ก่อนใช้ |
 | `cloudflared` | Cloudflare Quick Tunnel | ต้องอยู่ใน `PATH` (ไม่ใส่ก็ใช้ LAN แทนได้; ถ้าไม่พบ ระบบจะติดตั้งอัตโนมัติ) |
 | ซอร์สบิลด์ | GCC/Clang, `libclang`, ALSA, X11/Wayland/GL | ดูด้านล่าง |
 
-> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบตัวตัดเสียงร้อง (ONNX Runtime และโมเดลที่เลือก), ffmpeg หรือ cloudflared (เมื่อไม่ได้ปิด tunnel) จะดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ ตัวตัดเสียงร้องเก็บใน `sing/` ของโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) ดูความคืบหน้าและยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต
+> **ติดตั้งอัตโนมัติ:** ถ้าแอปตรวจไม่พบตัวตัดเสียงร้อง (ONNX Runtime และโมเดลที่เลือก) หรือ cloudflared (เมื่อไม่ได้ปิด tunnel) จะดาวน์โหลดให้เองในพื้นหลังทันที โดยไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ ตัวตัดเสียงร้องเก็บใน `sing/` ของโฟลเดอร์ข้อมูลแอป (`~/.local/share/rustoke` บน Linux, `~/Library/Application Support/rustoke` บน macOS, `%LOCALAPPDATA%\rustoke` บน Windows) ดูความคืบหน้าและยกเลิกได้ทั้งใน GUI และหน้าเว็บรีโมต
 
 ### Ubuntu / Debian
 
@@ -158,13 +158,13 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
                                       │
              ┌────────────────────────┼─────────────────────────┐
              ▼                        ▼                         ▼
-  YouTube Music + ffmpeg    MDX-Net ทีละช่วง ~6 วินาที      lyrics providers
-     (input.wav)             (vocals.pcm)                  (synced/plain)
+  YouTube Music + symphonia MDX-Net ทีละช่วง ~6 วินาที      lyrics providers
+      (mix.pcm)              (vocals.pcm)                  (synced/plain)
              └────────────────────────┴─────────────────────────┘
                                       ▼
-                       Director เล่นทันทีที่มี input.wav
+                       Director เล่นทันทีที่มี 3 วินาทีแรก
                                       ▼
-                 egui จอคาราโอเกะ + เครื่องเสียง (cpal + Rubber Band)
+                 egui จอคาราโอเกะ + เครื่องเสียง (rodio + Rubber Band)
                                       │
                                เล่นจบ/ข้าม → ลบไฟล์ทันที
 ```
@@ -182,7 +182,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 ### ไฟล์และแคชชั่วคราว
 
 - แคชอยู่ที่ `<temp>/rustoke/p<port>/cache/<song-id>/` (Linux: `/tmp/rustoke/p8787/cache/...`, Windows: `%TEMP%\rustoke\p8787\cache\...`)
-- แต่ละเพลงมี `input.wav` (เพลงเต็ม) และ `vocals.pcm` (เสียงร้องที่แยกแล้ว เขียนเพิ่มทีละช่วง)
+- แต่ละเพลงมี `mix.pcm` (เพลงเต็ม เขียนเพิ่มระหว่างดาวน์โหลด) และ `vocals.pcm` (เสียงร้องที่แยกแล้ว เขียนเพิ่มทีละช่วง)
 - เมื่อเพลงเล่นจบ, ถูกข้าม, ถูกลบก่อนเล่น, หรือล้มเหลว → ลบโฟลเดอร์เพลงนั้นทันที และตอนเริ่มโปรแกรมจะล้างแคชของพอร์ตนั้นทิ้ง (ไม่เก็บคลังเพลงถาวร)
 - ข้อจำกัด: เพลงยาวได้ไม่เกิน 20 นาที; ตัดเสียงร้องทีละเพลง ดาวน์โหลดพร้อมกันได้ 2 เพลง
 - การตั้งค่าจาก GUI (เช่น โมเดลแยกเสียง) เก็บที่ `<app-data>/rustoke/settings.json` (`RUSTOKE_DATA_DIR` ถ้ากำหนด) — ครั้งแรกที่ใช้แต่ละโมเดล ระบบจะดาวน์โหลดให้อัตโนมัติ (ต้องต่ออินเทอร์เน็ต)
@@ -221,14 +221,14 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/model.rs` | `Song`, `SongStatus`, `Lyrics`, `SearchResult` |
 | `src/lyrics/` | ค้นและเลือกเนื้อเพลง (`mod.rs`), แหล่งเนื้อเพลง (`providers/`), อ่าน LRC/TTML/ทีละคำ (`lrc.rs`, `timing.rs`), จับคู่ชื่อเพลง (`matching.rs`) |
 | `src/ytm/` | YouTube Music สำหรับโหมดคาราโอเกะ ดัดแปลงจาก ytm-rs: ค้นหาและเปิดอัลบั้ม/ศิลปิน/เพลย์ลิสต์ (`mod.rs`, `parse.rs`), เรียก API (`api.rs`), ดึงเสียงหลายทาง (`player.rs`) |
-| `src/youtube/` | ค้นหาวิดีโอ/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียง + แปลงเป็น WAV ด้วย ffmpeg (`download.rs`) |
+| `src/youtube/` | ค้นหาวิดีโอ/อ่านลิงก์ YouTube ผ่าน `innertube-rs` (`mod.rs`), เลือกสตรีม (`streams.rs`), ดาวน์โหลดเสียงพร้อมถอดรหัสไปด้วย (`download.rs`, `incoming.rs`) |
 | `src/youtube_auth/` | ล็อกอิน YouTube แบบ Smart TV: สถานะและ client ที่ล็อกอิน (`mod.rs`), device code (`oauth.rs`), เก็บ OAuth token (`tokens.rs`) |
 | `src/sing/` | ตัดเสียงร้องสด ดัดแปลงจาก ytm-rs: รายการโมเดล (`mod.rs`), ไฟล์ที่ต้องดาวน์โหลด (`files.rs`), โปรเซสลูกที่รันโมเดล (`worker.rs`), เริ่ม/คุยกับโปรเซสลูก (`client.rs`, `proto.rs`), เสียงร้องที่แยกแล้วของแต่ละเพลง (`stems.rs`) |
 | `src/media.rs` | ตรวจ dependency, helper รันคำสั่ง |
 | `src/video.rs` | ถอดรหัสวิดีโอด้วย ffmpeg ให้ตรงกับเวลาเพลง |
 | `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), ตัวตัดเสียงร้อง (`sing.rs`), `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
 | `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), อีโมจิ (`reactions.rs`), เตรียมเพลง (`pipeline.rs`), เลือกช่วงที่จะตัดเสียงร้องต่อไป (`separation.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
-| `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน cpal/null audio (`output.rs`, `consumer.rs`), decode/resample (`decode.rs`), `snapshot.rs` |
+| `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน rodio/null audio (`output.rs`, `consumer.rs`), ถอดรหัส/resample ระหว่างดาวน์โหลด (`decode.rs`), `snapshot.rs` |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
 | `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), หน้าว่าง (`idle.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), หน้าต่างย่อย (`*_dialog.rs`), เปิดหน้าต่าง/เลือก wgpu หรือ OpenGL (`window.rs`), แปลงสีวิดีโอบน GPU (`yuv.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |

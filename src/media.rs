@@ -1,5 +1,3 @@
-#[cfg(test)]
-use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -37,7 +35,6 @@ impl CmdError {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Deps {
     pub checked: bool,
-    pub ffmpeg: bool,
     /// The files for vocal separation are there.
     pub separation: bool,
     pub cloudflared: bool,
@@ -119,37 +116,20 @@ pub(crate) async fn run_command(
     }
 }
 
-/// Read duration of a WAV file in seconds.
-#[cfg(test)]
-pub fn wav_duration_secs(path: &Path) -> Option<f64> {
-    let reader = hound::WavReader::open(path).ok()?;
-    let spec = reader.spec();
-    if spec.sample_rate == 0 || spec.channels == 0 {
-        return None;
-    }
-    Some(reader.len() as f64 / (spec.sample_rate as f64 * spec.channels as f64))
-}
-
 /// Check that external programs exist / respond. Never fails; returns availability flags.
-pub async fn check_dependencies(
-    ffmpeg_program: &str,
-    cloudflared_program: &str,
-    separation: bool,
-) -> Deps {
+pub async fn check_dependencies(cloudflared_program: &str, separation: bool) -> Deps {
     let never = CancellationToken::new();
-    let responds = async |program: &str, arg: &str, timeout_secs: u64| {
-        let timeout = Duration::from_secs(timeout_secs);
-        run_command(program, &[arg.to_string()], timeout, &never)
-            .await
-            .is_ok()
-    };
-    let (ffmpeg, cloudflared) = tokio::join!(
-        responds(ffmpeg_program, "-version", 8),
-        responds(cloudflared_program, "--version", 8),
-    );
+    let timeout = Duration::from_secs(8);
+    let cloudflared = run_command(
+        cloudflared_program,
+        &["--version".to_string()],
+        timeout,
+        &never,
+    )
+    .await
+    .is_ok();
     Deps {
         checked: true,
-        ffmpeg,
         separation,
         cloudflared,
     }

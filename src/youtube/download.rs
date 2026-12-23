@@ -1,36 +1,36 @@
-//! Audio download: ranged/parallel HTTP transfer with retries, then WAV conversion.
+//! Audio download: ranged/parallel HTTP transfer with retries, decoded while it
+//! arrives.
 
-use std::path::{Path, PathBuf};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use innertube_rs::Innertube;
-use tokio::fs::{self, File};
-use tokio::io::AsyncWriteExt;
-use tokio::task::JoinSet;
+use tokio::task::{JoinSet, spawn_blocking};
 use tokio_util::sync::CancellationToken;
 
-use super::streams::resolve_audio_stream;
+use super::incoming::{Incoming, IncomingReader};
+use super::streams::resolve_song_stream;
 use super::{
     CANCELLED_MSG, STREAM_CLIENTS, fetch_player_response, fetch_video, too_long_error,
     video_id_from_url,
 };
-use crate::config::Config;
-use crate::media::{CmdError, run_command};
+use crate::audio::decode_stream;
+use crate::sing::Stems;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(60);
-const WAV_CONVERT_TIMEOUT: Duration = Duration::from_secs(180);
-const MAX_AUDIO_BYTES: u64 = 500 * 1024 * 1024;
+/// Kept in memory while it is downloaded; the longest song allowed needs about 25 MB.
+const MAX_AUDIO_BYTES: u64 = 100 * 1024 * 1024;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(800);
 /// Files at least this large are downloaded in parallel byte ranges.
 const PARALLEL_MIN_BYTES: u64 = 256 * 1024;
 /// Maximum number of simultaneous range connections. Kept low because
 /// googlevideo can answer HTTP 403 when too many ranges are requested at once.
-const PARALLEL_CONNECTIONS: u64 = 4;
-/// Smallest chunk to split the file into when downloading in parallel.
-const PART_MIN_BYTES: u64 = 64 * 1024;
+const PARALLEL_CONNECTIONS: usize = 4;
+/// Ranges are asked for in order, so that the start of the song comes first.
+const PART_BYTES: u64 = 256 * 1024;
 const PART_ATTEMPTS: u32 = 4;
 /// Probe attempts before abandoning a stream URL.
 const PROBE_ATTEMPTS: u32 = 3;
@@ -47,16 +47,8 @@ pub struct DownloadProgress {
     pub bytes_per_sec: f64,
 }
 
-/// Stage events emitted during `download_audio` (download + WAV conversion).
-#[derive(Clone, Copy, Debug)]
-pub enum DownloadStage {
-    Downloading(DownloadProgress),
-    ConvertingWav,
-    Converted,
-}
-
-/// Callback receiving throttled progress updates and conversion stage events.
-pub type StageCallback<'a> = &'a (dyn Fn(DownloadStage) + Send + Sync);
+/// Callback receiving throttled progress updates.
+pub type ProgressCallback<'a> = &'a (dyn Fn(DownloadProgress) + Send + Sync);
 
 /// True when a download failure means YouTube refused the stream request
 /// (HTTP 403/429) rather than a local problem.
@@ -112,31 +104,30 @@ async fn or_cancelled<T>(
     }
 }
 
-/// One audio transfer: shared HTTP client, destination folder and reporting.
+/// One audio transfer: shared HTTP client, destination and reporting.
 struct Transfer<'a> {
     http: &'a reqwest::Client,
     url: &'a str,
-    raw_path: PathBuf,
+    file: &'a Arc<Incoming>,
     cancel: &'a CancellationToken,
-    on_stage: Option<StageCallback<'a>>,
+    on_progress: Option<ProgressCallback<'a>>,
     started: Instant,
 }
 
 impl Transfer<'_> {
     fn report(&self, bytes: u64, total_bytes: Option<u64>) {
-        if let Some(cb) = self.on_stage {
-            cb(DownloadStage::Downloading(DownloadProgress {
+        if let Some(cb) = self.on_progress {
+            cb(DownloadProgress {
                 bytes,
                 total_bytes,
                 bytes_per_sec: bytes as f64 / self.started.elapsed().as_secs_f64().max(0.001),
-            }));
+            });
         }
     }
 
     /// Validate the URL, use parallel ranges when possible, then fall back to a
     /// retrying single-connection download.
     async fn run(&self) -> Result<(), String> {
-        let _ = fs::remove_file(&self.raw_path).await;
         let size = probe_stream(self.http, self.url, 0, self.cancel).await?;
         // A refused session still serves about the first 1 MiB, so only the last
         // byte tells whether the whole file can be read.
@@ -160,49 +151,33 @@ impl Transfer<'_> {
         self.download_single().await
     }
 
+    /// Download the file in ranges, a few at a time, reporting combined progress.
+    /// When one part fails for good the others are aborted.
     async fn download_parallel(&self, total: u64) -> Result<(), String> {
-        let parts = (total / PART_MIN_BYTES).clamp(1, PARALLEL_CONNECTIONS);
-        let part_size = total.div_ceil(parts);
-        eprintln!("[youtube] ดาวน์โหลดแบบแบ่งช่วงขนาน: {parts} ท่อนพร้อมกัน ({total} ไบต์)");
+        let count = total.div_ceil(PART_BYTES);
+        eprintln!("[youtube] ดาวน์โหลดแบบแบ่งช่วงขนาน: {count} ท่อน ({total} ไบต์)");
         self.report(0, Some(total));
-        let parts: Vec<RangePart> = (0..parts)
-            .map(|i| RangePart {
-                start: i * part_size,
-                end: ((i + 1) * part_size).min(total) - 1,
-                path: self.raw_path.with_added_extension(format!("part{i}")),
-                received: Arc::default(),
-            })
-            .collect();
-
-        let result = match self.fetch_parts(&parts, total).await {
-            Ok(()) => join_parts(&parts, &self.raw_path, total).await,
-            Err(e) => Err(e),
-        };
-        for part in &parts {
-            let _ = fs::remove_file(&part.path).await;
-        }
-        match result {
-            Ok(()) => self.report(total, Some(total)),
-            Err(_) => drop(fs::remove_file(&self.raw_path).await),
-        }
-        result
-    }
-
-    /// Download all parts at once, reporting combined progress. When one part
-    /// fails for good the others are aborted.
-    async fn fetch_parts(&self, parts: &[RangePart], total: u64) -> Result<(), String> {
+        let received = Arc::new(AtomicU64::new(0));
+        let mut waiting = (0..count).map(|i| RangePart {
+            start: i * PART_BYTES,
+            end: ((i + 1) * PART_BYTES).min(total) - 1,
+            file: self.file.clone(),
+            received: received.clone(),
+        });
         let mut tasks = JoinSet::new();
-        for part in parts {
-            tasks.spawn(part.clone().download(
-                self.http.clone(),
-                self.url.to_string(),
-                self.cancel.clone(),
-            ));
-        }
         let mut ticker = tokio::time::interval(PROGRESS_INTERVAL);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         ticker.tick().await;
         let result = loop {
+            while tasks.len() < PARALLEL_CONNECTIONS
+                && let Some(part) = waiting.next()
+            {
+                tasks.spawn(part.download(
+                    self.http.clone(),
+                    self.url.to_string(),
+                    self.cancel.clone(),
+                ));
+            }
             tokio::select! {
                 _ = self.cancel.cancelled() => break Err(CANCELLED_MSG.to_string()),
                 res = tasks.join_next() => match res {
@@ -212,12 +187,14 @@ impl Transfer<'_> {
                     None => break Ok(()),
                 },
                 _ = ticker.tick() => {
-                    let done: u64 = parts.iter().map(|p| p.received.load(Ordering::Relaxed)).sum();
-                    self.report(done.min(total), Some(total));
+                    self.report(received.load(Ordering::Relaxed).min(total), Some(total));
                 }
             }
         };
         tasks.shutdown().await;
+        if result.is_ok() {
+            self.report(total, Some(total));
+        }
         result
     }
 
@@ -254,19 +231,22 @@ impl Transfer<'_> {
         let total_bytes = resp.content_length();
         self.report(0, total_bytes);
         let mut last_report = Instant::now();
-        let written = save_body(resp, &self.raw_path, self.cancel, |bytes| {
-            if bytes > MAX_AUDIO_BYTES {
+        let mut written = 0;
+        read_body(resp, self.cancel, |chunk| {
+            let at = written;
+            written += chunk.len() as u64;
+            if written > MAX_AUDIO_BYTES {
                 return Err("ไฟล์เสียงที่ดาวน์โหลดมีขนาดใหญ่เกินไป".to_string());
             }
+            self.file.write(at as usize, chunk);
             if last_report.elapsed() >= PROGRESS_INTERVAL {
-                self.report(bytes, total_bytes);
+                self.report(written, total_bytes);
                 last_report = Instant::now();
             }
             Ok(())
         })
         .await?;
         if written == 0 {
-            let _ = fs::remove_file(&self.raw_path).await;
             return Err("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา".to_string());
         }
         self.report(written, total_bytes);
@@ -274,18 +254,19 @@ impl Transfer<'_> {
     }
 }
 
-/// An inclusive byte range downloaded into its own file.
-#[derive(Clone)]
+/// An inclusive byte range of the file. `start` moves on as it arrives, so a
+/// retry asks only for the rest.
 struct RangePart {
     start: u64,
     end: u64,
-    path: PathBuf,
+    file: Arc<Incoming>,
+    /// Bytes received by all parts together.
     received: Arc<AtomicU64>,
 }
 
 impl RangePart {
     async fn download(
-        self,
+        mut self,
         http: reqwest::Client,
         url: String,
         cancel: CancellationToken,
@@ -311,7 +292,7 @@ impl RangePart {
     }
 
     async fn download_once(
-        &self,
+        &mut self,
         http: &reqwest::Client,
         url: &str,
         cancel: &CancellationToken,
@@ -324,18 +305,20 @@ impl RangePart {
                 resp.status().as_u16()
             ));
         }
-        self.received.store(0, Ordering::Relaxed);
-        let expected = self.end - self.start + 1;
-        let written = save_body(resp, &self.path, cancel, |bytes| {
-            if bytes > expected {
+        read_body(resp, cancel, |chunk| {
+            if chunk.len() as u64 > self.end + 1 - self.start {
                 return Err("ข้อมูลเสียงที่ดาวน์โหลดไม่ตรงกับช่วงที่ขอ".to_string());
             }
-            self.received.store(bytes, Ordering::Relaxed);
+            self.file.write(self.start as usize, chunk);
+            self.start += chunk.len() as u64;
+            self.received
+                .fetch_add(chunk.len() as u64, Ordering::Relaxed);
             Ok(())
         })
         .await?;
-        if written != expected {
-            return Err(format!("ดาวน์โหลดเสียงไม่ครบ ({written}/{expected} ไบต์)"));
+        if self.start <= self.end {
+            let missing = self.end + 1 - self.start;
+            return Err(format!("ดาวน์โหลดเสียงไม่ครบ (ขาด {missing} ไบต์)"));
         }
         Ok(())
     }
@@ -348,71 +331,30 @@ async fn send(
 ) -> Result<reqwest::Response, String> {
     match or_cancelled(cancel, tokio::time::timeout(timeout, request.send())).await? {
         Ok(Ok(resp)) => Ok(resp),
-        Ok(Err(e)) => Err(format!("ดาวน์โหลดเสียงจาก YouTube ไม่สำเร็จ: {e}")),
+        Ok(Err(e)) => Err(format!(
+            "ดาวน์โหลดเสียงจาก YouTube ไม่สำเร็จ: {}",
+            e.without_url()
+        )),
         Err(_) => Err("ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string()),
     }
 }
 
-/// Stream a response body into `path` and return its size. `on_bytes` sees the
-/// running total and may abort. The partial file is removed on failure.
-async fn save_body(
-    resp: reqwest::Response,
-    path: &Path,
-    cancel: &CancellationToken,
-    on_bytes: impl FnMut(u64) -> Result<(), String>,
-) -> Result<u64, String> {
-    let result = write_body(resp, path, cancel, on_bytes).await;
-    if result.is_err() {
-        let _ = fs::remove_file(path).await;
-    }
-    result
-}
-
-async fn write_body(
+/// Hand a response body to `on_chunk` as it arrives, which may abort it.
+async fn read_body(
     mut resp: reqwest::Response,
-    path: &Path,
     cancel: &CancellationToken,
-    mut on_bytes: impl FnMut(u64) -> Result<(), String>,
-) -> Result<u64, String> {
-    let write_error = |e| format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}");
-    let mut file = File::create(path).await.map_err(create_error)?;
-    let mut written = 0u64;
+    mut on_chunk: impl FnMut(&[u8]) -> Result<(), String>,
+) -> Result<(), String> {
     loop {
         let chunk = or_cancelled(cancel, tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk()))
             .await?
             .map_err(|_| "ดาวน์โหลดเสียงจาก YouTube ใช้เวลานานเกินไป".to_string())?
-            .map_err(|e| format!("ดาวน์โหลดเสียงจาก YouTube ขาดกลางทาง: {e}"))?;
-        let Some(chunk) = chunk else { break };
-        written += chunk.len() as u64;
-        on_bytes(written)?;
-        file.write_all(&chunk).await.map_err(write_error)?;
+            .map_err(|e| format!("ดาวน์โหลดเสียงจาก YouTube ขาดกลางทาง: {}", e.without_url()))?;
+        match chunk {
+            Some(chunk) => on_chunk(&chunk)?,
+            None => return Ok(()),
+        }
     }
-    file.flush().await.map_err(write_error)?;
-    Ok(written)
-}
-
-fn create_error(e: std::io::Error) -> String {
-    format!("สร้างไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}")
-}
-
-async fn join_parts(parts: &[RangePart], dest: &Path, total: u64) -> Result<(), String> {
-    let mut out = File::create(dest).await.map_err(create_error)?;
-    let mut written = 0u64;
-    for part in parts {
-        let mut file = File::open(&part.path)
-            .await
-            .map_err(|e| format!("เปิดไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"))?;
-        written += tokio::io::copy(&mut file, &mut out)
-            .await
-            .map_err(|e| format!("รวมไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"))?;
-    }
-    out.flush()
-        .await
-        .map_err(|e| format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}"))?;
-    if written != total {
-        return Err(format!("รวมไฟล์เสียงได้ {written}/{total} ไบต์"));
-    }
-    Ok(())
 }
 
 fn parse_total_from_content_range(headers: &reqwest::header::HeaderMap) -> Option<u64> {
@@ -449,7 +391,7 @@ async fn probe_stream(
                     error
                 }
             },
-            Ok(Err(e)) => format!("เชื่อมต่อเซิร์ฟเวอร์เสียง YouTube ไม่สำเร็จ: {e}"),
+            Ok(Err(e)) => format!("เชื่อมต่อเซิร์ฟเวอร์เสียง YouTube ไม่สำเร็จ: {}", e.without_url()),
             Err(_) => "เชื่อมต่อเซิร์ฟเวอร์เสียง YouTube ใช้เวลานานเกินไป".to_string(),
         };
         if attempt == PROBE_ATTEMPTS {
@@ -464,96 +406,119 @@ async fn probe_stream(
     }
 }
 
-/// Download the best audio-only stream for a YouTube URL, convert it to WAV
-/// (for vocal separation) and return the path to `input.wav` in `workdir`.
+/// Download the best audio-only stream of a YouTube URL into `stems`.
 pub async fn download_audio(
-    cfg: &Config,
     client: &Innertube,
     url: &str,
-    workdir: &Path,
+    stems: &Arc<Stems>,
     cancel: &CancellationToken,
-    on_stage: Option<StageCallback<'_>>,
-) -> Result<PathBuf, String> {
+    on_progress: Option<ProgressCallback<'_>>,
+) -> Result<(), String> {
     let video_id = video_id_from_url(url).ok_or_else(|| "ลิงก์ YouTube ไม่ถูกต้อง".to_string())?;
-    fs::create_dir_all(workdir)
-        .await
-        .map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"))?;
     check_cancelled(cancel)?;
-
-    let raw_path = download_raw_audio(client, &video_id, workdir, cancel, on_stage).await?;
-    finish_wav(cfg, &raw_path, workdir, cancel, on_stage).await
+    download_from_any(client, &video_id, stems, cancel, on_progress).await?;
+    stems.finish()
 }
 
-/// Convert a downloaded file to `input.wav` in `workdir` and remove it.
-pub async fn finish_wav(
-    cfg: &Config,
-    raw_path: &Path,
-    workdir: &Path,
-    cancel: &CancellationToken,
-    on_stage: Option<StageCallback<'_>>,
-) -> Result<PathBuf, String> {
-    let notify = |stage| {
-        if let Some(cb) = on_stage {
-            cb(stage);
+/// Run `download`, which writes a file, and decode that file into `stems` while
+/// it arrives. Starting over with another file continues where this one ended.
+pub async fn receive(
+    stems: &Arc<Stems>,
+    download: impl AsyncFnOnce(&Arc<Incoming>) -> Result<(), String>,
+) -> Result<(), String> {
+    /// Lets the decoder end when this is given up halfway.
+    struct CloseOnDrop(Arc<Incoming>);
+    impl Drop for CloseOnDrop {
+        fn drop(&mut self) {
+            self.0.fail();
         }
+    }
+
+    let file = CloseOnDrop(Arc::default());
+    let (input, sound) = (file.0.reader(), stems.clone());
+    let mut decoder = spawn_blocking(move || decode_into(&sound, input));
+    let decoded = tokio::select! {
+        biased;
+        downloaded = download(&file.0) => {
+            downloaded?;
+            file.0.finish();
+            decoder.await
+        }
+        // It has all the sound before the end of the file, or cannot read it.
+        decoded = &mut decoder => decoded,
     };
-    notify(DownloadStage::ConvertingWav);
-    let wav = workdir.join("input.wav");
-    let converted = convert_to_wav(cfg, raw_path, &wav, cancel).await;
-    let _ = fs::remove_file(raw_path).await;
-    converted?;
-    notify(DownloadStage::Converted);
-    Ok(wav)
+    decoded.unwrap_or_else(|e| Err(format!("งานถอดรหัสเสียงหยุดผิดปกติ: {e}")))
 }
 
-/// Download a whole file from `url` to `raw_path`.
+fn decode_into(stems: &Stems, input: IncomingReader) -> Result<(), String> {
+    // Added a quarter of a second at a time.
+    let batch = stems.rate as usize / 4;
+    let (mut at, mut waiting) = (0, Vec::new());
+    let mut push = |waiting: &mut Vec<_>| {
+        stems.push(at, waiting)?;
+        at += waiting.len();
+        waiting.clear();
+        Ok::<_, String>(at)
+    };
+    decode_stream(input, stems.rate, |sound| {
+        waiting.extend_from_slice(sound);
+        if waiting.len() >= batch {
+            push(&mut waiting)?;
+        }
+        Ok(())
+    })?;
+    match push(&mut waiting)? {
+        0 => Err("ไฟล์เสียงไม่มีข้อมูล".to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Download a whole file from `url` into `file`.
 pub async fn fetch_file(
     http: &reqwest::Client,
     url: &str,
-    raw_path: &Path,
+    file: &Arc<Incoming>,
     cancel: &CancellationToken,
-    on_stage: Option<StageCallback<'_>>,
+    on_progress: Option<ProgressCallback<'_>>,
 ) -> Result<(), String> {
     let transfer = Transfer {
         http,
         url,
-        raw_path: raw_path.to_path_buf(),
+        file,
         cancel,
-        on_stage,
+        on_progress,
         started: Instant::now(),
     };
     transfer.run().await
 }
 
-/// Download the segments of a stream and join what `unwrap` keeps of each into
-/// `raw_path`. A segment is its URL and, when known, the same one on another
+/// Download the segments of a stream and join what `unwrap` keeps of each in
+/// `file`. A segment is its URL and, when known, the same one on another
 /// host. `total` is about how many bytes they hold.
 pub async fn fetch_segments(
     http: &reqwest::Client,
     segments: Vec<(String, Option<String>)>,
     total: Option<u64>,
     unwrap: fn(&[u8]) -> &[u8],
-    raw_path: &Path,
+    file: &Arc<Incoming>,
     cancel: &CancellationToken,
-    on_stage: Option<StageCallback<'_>>,
+    on_progress: Option<ProgressCallback<'_>>,
 ) -> Result<(), String> {
-    let write_error = |e| format!("บันทึกไฟล์เสียงชั่วคราวไม่สำเร็จ: {e}");
     let transfer = Transfer {
         http,
         url: "",
-        raw_path: raw_path.to_path_buf(),
+        file,
         cancel,
-        on_stage,
+        on_progress,
         started: Instant::now(),
     };
-    let mut file = File::create(raw_path).await.map_err(create_error)?;
     let mut waiting = segments.into_iter();
     // In order, so the oldest is written as soon as it arrives. Aborted on drop.
-    let mut running = std::collections::VecDeque::new();
+    let mut running = VecDeque::new();
     let mut written = 0u64;
     let mut last_report: Option<Instant> = None;
     loop {
-        while running.len() < PARALLEL_CONNECTIONS as usize
+        while running.len() < PARALLEL_CONNECTIONS
             && let Some((url, other_host)) = waiting.next()
         {
             let task = fetch_segment(http.clone(), url, other_host, cancel.clone());
@@ -566,17 +531,16 @@ pub async fn fetch_segments(
             .await
             .map_err(|e| format!("งานดาวน์โหลดท่อนหยุดผิดปกติ: {e}"))??;
         let data = unwrap(&data);
+        file.write(written as usize, data);
         written += data.len() as u64;
         if written > MAX_AUDIO_BYTES {
             return Err("ไฟล์เสียงที่ดาวน์โหลดมีขนาดใหญ่เกินไป".to_string());
         }
-        file.write_all(data).await.map_err(write_error)?;
         if last_report.is_none_or(|at| at.elapsed() >= PROGRESS_INTERVAL) {
             transfer.report(written, total);
             last_report = Some(Instant::now());
         }
     }
-    file.flush().await.map_err(write_error)?;
     if written == 0 {
         return Err("YouTube ส่งไฟล์เสียงว่างเปล่ากลับมา".to_string());
     }
@@ -623,41 +587,38 @@ async fn fetch_segment(
     }
 }
 
-/// Download the raw audio stream, moving on to the next InnerTube client when
+/// Download the audio stream, moving on to the next InnerTube client when
 /// YouTube refuses the URL issued to the previous one.
-async fn download_raw_audio(
+async fn download_from_any(
     client: &Innertube,
     video_id: &str,
-    workdir: &Path,
+    stems: &Arc<Stems>,
     cancel: &CancellationToken,
-    on_stage: Option<StageCallback<'_>>,
-) -> Result<PathBuf, String> {
+    on_progress: Option<ProgressCallback<'_>>,
+) -> Result<(), String> {
     let (info, meta, used_client) = fetch_video(client, video_id).await?;
     if let Some(error) = too_long_error(meta.duration_secs) {
         return Err(error);
     }
+    if let Some(secs) = meta.duration_secs {
+        stems.expect_secs(secs);
+    }
 
-    let mut source = resolve_audio_stream(client, &info);
+    let mut source = resolve_song_stream(client, &info);
     let mut fallbacks = STREAM_CLIENTS.iter().filter(|name| **name != used_client);
     // Reported in preference to later errors: it is the one a new session fixes.
     let mut refused = None;
     loop {
         check_cancelled(cancel)?;
         let error = match source {
-            Ok((url, ext)) => {
-                let transfer = Transfer {
-                    http: &client.session.http_client,
-                    url: &url,
-                    raw_path: workdir.join(format!("input-raw.{ext}")),
-                    cancel,
-                    on_stage,
-                    started: Instant::now(),
-                };
-                match transfer.run().await {
-                    Ok(()) => return Ok(transfer.raw_path),
-                    Err(e) if e == CANCELLED_MSG || !is_retryable_download_error(&e) => {
-                        return Err(e);
-                    }
+            Ok(url) => {
+                let http = &client.session.http_client;
+                let result = receive(stems, async |file| {
+                    fetch_file(http, &url, file, cancel, on_progress).await
+                });
+                match result.await {
+                    Ok(()) => return Ok(()),
+                    Err(e) if e == CANCELLED_MSG => return Err(e),
                     Err(e) => e,
                 }
             }
@@ -673,40 +634,7 @@ async fn download_raw_audio(
         eprintln!("[youtube] ลองดึงลิงก์เสียงด้วยไคลเอนต์ {client_name}");
         source = fetch_player_response(client, video_id, client_name)
             .await
-            .and_then(|info| resolve_audio_stream(client, &info));
-    }
-}
-
-async fn convert_to_wav(
-    cfg: &Config,
-    raw: &Path,
-    wav: &Path,
-    cancel: &CancellationToken,
-) -> Result<(), String> {
-    let raw = raw.to_string_lossy();
-    let out = wav.to_string_lossy();
-    let args = [
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-i",
-        &raw,
-        "-vn",
-        "-ac",
-        "2",
-        "-ar",
-        &cfg.audio_rate.to_string(),
-        "-f",
-        "wav",
-        &out,
-    ]
-    .map(str::to_string);
-    match run_command(&cfg.ffmpeg, &args, WAV_CONVERT_TIMEOUT, cancel).await {
-        Ok(_) if wav.is_file() => Ok(()),
-        Ok(_) => Err("แปลงเสียงเป็น WAV แล้วไม่พบไฟล์ input.wav".to_string()),
-        Err(CmdError::Cancelled) => Err(CANCELLED_MSG.to_string()),
-        Err(e) => Err(e.message("ffmpeg (แปลงเสียงเป็น WAV)")),
+            .and_then(|info| resolve_song_stream(client, &info));
     }
 }
 
@@ -793,13 +721,13 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move { axum::serve(listener, app).await });
         let started = std::sync::atomic::AtomicBool::new(false);
-        let on_stage = |_| started.store(true, Ordering::Relaxed);
+        let on_progress = |_| started.store(true, Ordering::Relaxed);
         let transfer = Transfer {
             http: &reqwest::Client::new(),
             url: &format!("http://{addr}/gated"),
-            raw_path: std::env::temp_dir().join(format!("rustoke-{}", uuid::Uuid::new_v4())),
+            file: &Arc::default(),
             cancel: &CancellationToken::new(),
-            on_stage: Some(&on_stage),
+            on_progress: Some(&on_progress),
             started: Instant::now(),
         };
         assert!(is_download_blocked_error(
@@ -819,38 +747,92 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move { axum::serve(listener, app).await });
 
-        let dir = std::env::temp_dir().join(format!("rustoke-dl-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
         let http = reqwest::Client::new();
         for route in ["ranged", "plain", "probe-only"] {
             let cancel = CancellationToken::new();
             let last = std::sync::Mutex::new(0);
-            let on_stage = |stage| {
-                if let DownloadStage::Downloading(p) = stage {
-                    *last.lock().unwrap() = p.bytes;
-                }
-            };
+            let on_progress = |p: DownloadProgress| *last.lock().unwrap() = p.bytes;
+            let file = Arc::default();
             let transfer = Transfer {
                 http: &http,
                 url: &format!("http://{addr}/{route}"),
-                raw_path: dir.join("input-raw.webm"),
+                file: &file,
                 cancel: &cancel,
-                on_stage: Some(&on_stage),
+                on_progress: Some(&on_progress),
                 started: Instant::now(),
             };
             transfer.run().await.unwrap();
-            assert!(
-                std::fs::read(&transfer.raw_path).unwrap() == payload(),
-                "{route}"
-            );
+            assert!(file.bytes() == payload(), "{route}");
             assert_eq!(*last.lock().unwrap(), payload().len() as u64);
-            let files = std::fs::read_dir(&dir).unwrap().count();
-            assert_eq!(files, 1, "{route} should not leave part files behind");
 
             cancel.cancel();
             assert_eq!(transfer.run().await.unwrap_err(), CANCELLED_MSG);
         }
         server.abort();
-        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Answers the first try of every range with only half of it.
+    #[tokio::test]
+    async fn an_interrupted_range_goes_on_where_it_stopped() {
+        use std::collections::HashSet;
+        use std::sync::Mutex;
+        static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        async fn flaky(headers: HeaderMap) -> Response {
+            let range = headers["range"].to_str().unwrap().to_string();
+            let ends = |r: &str| r.rsplit('-').next().unwrap().to_string();
+            let again = {
+                let mut asked = ASKED.lock().unwrap();
+                let again = asked.iter().any(|r| ends(r) == ends(&range));
+                asked.push(range.clone());
+                again
+            };
+            let whole = ranged(headers).await;
+            if again || range == "bytes=0-0" || range == "bytes=700000-700000" {
+                return whole;
+            }
+            let (parts, body) = whole.into_parts();
+            let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+            Response::from_parts(parts, Body::from(bytes.slice(..bytes.len() / 2)))
+        }
+        let app = Router::new().route("/flaky", get(flaky));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let file = Arc::default();
+        fetch_file(
+            &reqwest::Client::new(),
+            &format!("http://{addr}/flaky"),
+            &file,
+            &CancellationToken::new(),
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(file.bytes() == payload());
+        let asked = ASKED.lock().unwrap();
+        assert_eq!(asked.iter().collect::<HashSet<_>>().len(), asked.len());
+        assert!(
+            asked.contains(&"bytes=131072-262143".to_string()),
+            "{asked:?}"
+        );
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_file_ends_the_download() {
+        let dir = std::env::temp_dir().join(format!("rustoke-dl-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let stems = Arc::new(Stems::new(&dir, 44_100));
+        // The rest never comes, but what is there already cannot be decoded.
+        let unreadable = receive(&stems, async |file| {
+            file.write(0, b"\0\0\0\x04ftyp");
+            file.write(8, &[0; 1 << 16]);
+            std::future::pending().await
+        });
+        let result = tokio::time::timeout(Duration::from_secs(5), unreadable).await;
+        assert!(result.unwrap().unwrap_err().contains("ถอดรหัส"));
+        let refused = receive(&stems, async |_| Err("HTTP 403".to_string())).await;
+        assert_eq!(refused.unwrap_err(), "HTTP 403");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

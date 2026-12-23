@@ -169,9 +169,6 @@ fn finish_failed(shared: &Shared, error: &str) {
 fn missing_tools(shared: &Shared) -> Vec<Tool> {
     let deps = shared.deps.lock().unwrap().clone();
     let mut missing = Vec::new();
-    if !deps.ffmpeg {
-        missing.push(Tool::Ffmpeg);
-    }
     if !deps.cloudflared && !shared.config.no_tunnel {
         missing.push(Tool::Cloudflared);
     }

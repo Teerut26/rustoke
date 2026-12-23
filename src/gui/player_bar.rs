@@ -128,6 +128,11 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
             (karaoke_label, karaoke_hint, karaoke, 0.0),
             ("เสียงต้นฉบับ", "เปิดเสียงร้องต้นฉบับ", !karaoke, 1.0),
         ] {
+            let (label, hint) = if selected && view.engine.buffering {
+                ("กำลังโหลด…", "เล่นต่อเมื่อดาวน์โหลดช่วงนี้แล้ว")
+            } else {
+                (label, hint)
+            };
             let button = choice_btn(label, selected && enabled).min_size(SOUND_BTN.into());
             if ui
                 .add_enabled(enabled, button)

@@ -4,16 +4,16 @@
 //! after 1 MiB, the same player's HLS segments still arrive, and what it will
 //! not play at all (songs made for kids) the iOS Producer player often does.
 
-use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::api::{Ytm, client, network_error};
-use crate::config::Config;
+use crate::sing::Stems;
 use crate::youtube::{
-    CANCELLED_MSG, StageCallback, fetch_file, fetch_segments, finish_wav, too_long_error,
+    CANCELLED_MSG, Incoming, ProgressCallback, fetch_file, fetch_segments, receive, too_long_error,
 };
 
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(8);
@@ -59,9 +59,9 @@ const IOS_PRODUCER: Player = Player {
 
 /// Everything one download needs besides the song.
 struct Job<'a> {
-    workdir: &'a Path,
+    stems: &'a Arc<Stems>,
     cancel: &'a CancellationToken,
-    on_stage: Option<StageCallback<'a>>,
+    on_progress: Option<ProgressCallback<'a>>,
 }
 
 /// A failure that another player or visitor id cannot fix.
@@ -82,22 +82,18 @@ impl Failure {
 }
 
 impl Ytm {
-    /// Download the song's audio and convert it to `input.wav` in `workdir`.
+    /// Download the song's audio into `stems`, decoding it as it arrives.
     pub async fn download_audio(
         &self,
-        cfg: &Config,
         video_id: &str,
-        workdir: &Path,
+        stems: &Arc<Stems>,
         cancel: &CancellationToken,
-        on_stage: Option<StageCallback<'_>>,
-    ) -> Result<PathBuf, String> {
-        tokio::fs::create_dir_all(workdir)
-            .await
-            .map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่สำเร็จ: {e}"))?;
+        on_progress: Option<ProgressCallback<'_>>,
+    ) -> Result<(), String> {
         let job = Job {
-            workdir,
+            stems,
             cancel,
-            on_stage,
+            on_progress,
         };
         let mut first_error = None;
         // A flagged visitor id is the usual cause of a refusal, so ask once more
@@ -109,7 +105,7 @@ impl Ytm {
                     result = self.fetch_from(player, video_id, fresh, &job) => result,
                 };
                 match result {
-                    Ok(raw) => return finish_wav(cfg, &raw, workdir, cancel, on_stage).await,
+                    Ok(()) => return stems.finish(),
                     Err(Failure::Final(e)) => return Err(e),
                     Err(Failure::Retry(e)) => {
                         eprintln!("[ytm] {} ใช้กับ {video_id} ไม่ได้: {e}", player.name);
@@ -127,7 +123,7 @@ impl Ytm {
         video_id: &str,
         fresh: bool,
         job: &Job<'_>,
-    ) -> Result<PathBuf, Failure> {
+    ) -> Result<(), Failure> {
         let answer = self
             .ask(player, video_id, fresh)
             .await
@@ -138,24 +134,22 @@ impl Ytm {
         if let Some(error) = too_long_error(length) {
             return Err(Failure::Final(error));
         }
+        if let Some(secs) = length {
+            job.stems.expect_secs(secs);
+        }
         let http = client(player.user_agent);
         let mut error = match pick_audio(&answer, player.formats) {
-            Some((url, ext)) => {
-                let raw = job.workdir.join(format!("input-raw.{ext}"));
-                match self.fetch_url(&http, url, &raw, job).await {
-                    Ok(()) => return Ok(raw),
-                    Err(e @ Failure::Final(_)) => return Err(e),
-                    Err(Failure::Retry(e)) => e,
-                }
-            }
+            Some(url) => match self.fetch_url(&http, url, job).await {
+                Err(Failure::Retry(e)) => e,
+                done => return done,
+            },
             None => "ไม่พบไฟล์เสียงของเพลงนี้".to_string(),
         };
         if let Some(master) = answer["streamingData"]["hlsManifestUrl"].as_str() {
             eprintln!("[ytm] {} ให้ไฟล์เสียงไม่ได้ ({error}) — ลองแบบ HLS", player.name);
             match self.fetch_hls(&http, master, &answer, job).await {
-                Ok(raw) => return Ok(raw),
-                Err(e @ Failure::Final(_)) => return Err(e),
                 Err(Failure::Retry(e)) => error = format!("{error} · HLS: {e}"),
+                done => return done,
             }
         }
         Err(Failure::Retry(error))
@@ -167,22 +161,26 @@ impl Ytm {
         &self,
         http: &reqwest::Client,
         url: &str,
-        raw: &Path,
         job: &Job<'_>,
     ) -> Result<(), Failure> {
-        let first = match fetch_file(http, url, raw, job.cancel, job.on_stage).await {
-            Ok(()) => return Ok(()),
-            Err(e) => Failure::from_transfer(e),
+        let fetch = async |url: &str, file: &Arc<Incoming>| {
+            fetch_file(http, url, file, job.cancel, job.on_progress).await
         };
-        // A refusal is the same on every host.
-        match (&first, second_host(url)) {
-            (Failure::Retry(e), Some(other)) if !crate::youtube::is_download_blocked_error(e) => {
-                fetch_file(http, &other, raw, job.cancel, job.on_stage)
-                    .await
-                    .map_err(Failure::from_transfer)
+        receive(job.stems, async |file| {
+            let error = match fetch(url, file).await {
+                Err(e) if e != CANCELLED_MSG => e,
+                done => return done,
+            };
+            match second_host(url) {
+                // A refusal is the same on every host.
+                Some(other) if !crate::youtube::is_download_blocked_error(&error) => {
+                    fetch(&other, file).await
+                }
+                _ => Err(error),
             }
-            _ => Err(first),
-        }
+        })
+        .await
+        .map_err(Failure::from_transfer)
     }
 
     async fn fetch_hls(
@@ -191,7 +189,7 @@ impl Ytm {
         master_url: &str,
         answer: &Value,
         job: &Job<'_>,
-    ) -> Result<PathBuf, Failure> {
+    ) -> Result<(), Failure> {
         let get = async |url: &str| {
             let response = http.get(url).timeout(PLAYER_TIMEOUT).send().await;
             match response.and_then(reqwest::Response::error_for_status) {
@@ -213,19 +211,12 @@ impl Ytm {
             return Err(missing());
         }
         let size = aac.and_then(|f| f["contentLength"].as_str()?.parse().ok());
-        let raw = job.workdir.join("input-raw.aac");
-        fetch_segments(
-            http,
-            segments,
-            size,
-            strip_id3,
-            &raw,
-            job.cancel,
-            job.on_stage,
-        )
+        receive(job.stems, async |file| {
+            let (cancel, on_progress) = (job.cancel, job.on_progress);
+            fetch_segments(http, segments, size, strip_id3, file, cancel, on_progress).await
+        })
         .await
-        .map_err(Failure::from_transfer)?;
-        Ok(raw)
+        .map_err(Failure::from_transfer)
     }
 
     /// The player's answer for a song it agrees to play.
@@ -294,11 +285,10 @@ fn is_original(xtags: &str) -> bool {
         .is_ok_and(|bytes| bytes.windows(PAIR.len()).any(|w| w == PAIR))
 }
 
-fn pick_audio<'a>(answer: &'a Value, formats: &[u64]) -> Option<(&'a str, &'static str)> {
-    formats.iter().find_map(|&itag| {
-        let url = audio_format(answer, itag)?["url"].as_str()?;
-        Some((url, if itag == 251 { "webm" } else { "m4a" }))
-    })
+fn pick_audio<'a>(answer: &'a Value, formats: &[u64]) -> Option<&'a str> {
+    formats
+        .iter()
+        .find_map(|&itag| audio_format(answer, itag)?["url"].as_str())
 }
 
 /// The URI of an HLS master playlist's audio in `group`, in the language of
@@ -379,7 +369,7 @@ mod tests {
             format("dub", "Cg8KBWFjb250EgZkdWJiZWQKCgoEbGFuZxICYXI"),
             format("original", "ChEKBWFjb250EghvcmlnaW5hbAoNCgRsYW5nEgVlbi1VUw"),
         ]}});
-        assert_eq!(pick_audio(&answer, &[251, 140]), Some(("original", "m4a")));
+        assert_eq!(pick_audio(&answer, &[251, 140]), Some("original"));
         assert_eq!(pick_audio(&answer, &[251]), None);
     }
 
@@ -429,23 +419,23 @@ mod tests {
     /// Every route is downloaded and decoded on its own, so a broken fallback
     /// does not hide behind the one before it.
     #[tokio::test]
-    #[ignore = "hits live YouTube network, needs ffmpeg"]
+    #[ignore = "hits live YouTube network"]
     async fn live_every_route_gives_the_whole_song() {
         let ytm = Ytm::new();
         let cancel = CancellationToken::new();
-        let cfg = Config::default();
         let root = std::env::temp_dir().join(format!("rustoke-ytm-{}", uuid::Uuid::new_v4()));
         for route in ["file", "hls", "producer", "all"] {
             let workdir = root.join(route);
             std::fs::create_dir_all(&workdir).unwrap();
+            let stems = Arc::new(Stems::new(&workdir, 44_100));
             let job = Job {
-                workdir: &workdir,
+                stems: &stems,
                 cancel: &cancel,
-                on_stage: None,
+                on_progress: None,
             };
             let id = "4RzTAS6njw4";
-            let wav = if route == "all" {
-                ytm.download_audio(&cfg, id, &workdir, &cancel, None).await
+            let done = if route == "all" {
+                ytm.download_audio(id, &stems, &cancel, None).await
             } else {
                 let player = if route == "producer" {
                     &IOS_PRODUCER
@@ -455,24 +445,20 @@ mod tests {
                 let mut answer = ytm.ask(player, id, false).await.unwrap();
                 println!("{route}: {}", answer["videoDetails"]["title"]);
                 let http = client(player.user_agent);
-                let raw = if route == "hls" {
+                let done = if route == "hls" {
                     let master = answer["streamingData"]["hlsManifestUrl"].take();
                     ytm.fetch_hls(&http, master.as_str().unwrap(), &answer, &job)
                         .await
                 } else {
-                    let (url, ext) = pick_audio(&answer, player.formats).unwrap();
-                    let raw = workdir.join(format!("raw.{ext}"));
-                    ytm.fetch_url(&http, url, &raw, &job).await.map(|()| raw)
+                    let url = pick_audio(&answer, player.formats).unwrap();
+                    ytm.fetch_url(&http, url, &job).await
                 };
-                match raw {
-                    Ok(raw) => finish_wav(&cfg, &raw, &workdir, &cancel, None).await,
+                match done {
+                    Ok(()) => stems.finish(),
                     Err(Failure::Final(e) | Failure::Retry(e)) => Err(e),
                 }
             };
-            println!(
-                "{route}: {:?}",
-                wav.map(|wav| crate::media::wav_duration_secs(&wav))
-            );
+            println!("{route}: {:?}", done.map(|()| stems.duration_secs()));
         }
         let _ = std::fs::remove_dir_all(root);
     }

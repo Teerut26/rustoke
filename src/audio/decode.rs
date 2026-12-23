@@ -1,12 +1,26 @@
-//! Offline decoding of WAV files / raw PCM into stereo frames.
+//! Decodes a song while it is downloaded, into stereo frames at the audio
+//! device's rate. Symphonia reads the file and decodes AAC; Opus, which it does
+//! not know, goes to `rusty-opus` (as in ytm-rs).
 
-use std::path::Path;
+use std::io::{Cursor, ErrorKind, Read};
+
+use rubato::audioadapter_buffers::direct::InterleavedSlice;
+use rubato::{Fft, FixedSync, Indexing, Resampler};
+use rusty_opus::OpusDecoder;
+use symphonia::core::audio::SampleBuffer;
+use symphonia::core::codecs::{CODEC_TYPE_OPUS, CodecParameters, Decoder, DecoderOptions};
+use symphonia::core::errors::Error;
+use symphonia::core::formats::{FormatOptions, FormatReader, Packet};
+use symphonia::core::io::{MediaSourceStream, ReadOnlySource};
+use symphonia::default::formats::{AdtsReader, IsoMp4Reader, MkvReader};
 
 use super::StereoFrame;
 
-/// Upper bound for pre-allocation, so a bogus WAV header cannot reserve
-/// gigabytes (~23 minutes at 48 kHz; longer files still decode fine).
-const MAX_PREALLOC_FRAMES: usize = 1 << 26;
+/// Opus always decodes at 48 kHz.
+const OPUS_RATE: u32 = 48_000;
+/// The longest Opus packet, 120 ms, per channel.
+const OPUS_MAX_FRAME: usize = 5760;
+const RESAMPLER_CHUNK: usize = 1024;
 
 /// Convert raw f32le interleaved stereo PCM (ffmpeg `-f f32le -ac 2`) into frames.
 pub fn parse_pcm_f32le_stereo(bytes: &[u8]) -> Vec<StereoFrame> {
@@ -25,98 +39,224 @@ pub fn parse_pcm_f32le_stereo(bytes: &[u8]) -> Vec<StereoFrame> {
         .collect()
 }
 
-/// Decode a WAV file to stereo f32 frames, resampled to `target_rate`.
-pub fn decode_wav_stereo(path: &Path, target_rate: u32) -> Result<Vec<StereoFrame>, String> {
-    let reader = hound::WavReader::open(path)
-        .map_err(|e| format!("เปิดไฟล์เสียง {} ไม่สำเร็จ: {e}", path.display()))?;
-    let spec = reader.spec();
-    if spec.channels == 0 || spec.sample_rate == 0 {
-        return Err("ไฟล์เสียงมีข้อมูลไม่ถูกต้อง".to_string());
-    }
-    if spec.channels > 8 {
-        return Err(format!("ไม่รองรับไฟล์เสียงที่มี {} ช่องสัญญาณ", spec.channels));
-    }
-    let frames = match spec.sample_format {
-        hound::SampleFormat::Int => {
-            let bits = spec.bits_per_sample.clamp(1, 32);
-            let scale = 1.0f32 / ((1u64 << (bits - 1)) as f32);
-            read_frames(reader, |v: i32| v as f32 * scale)
-        }
-        hound::SampleFormat::Float => read_frames(reader, |v: f32| v),
-    }
-    .map_err(|e| format!("อ่านไฟล์เสียงไม่สำเร็จ: {e}"))?;
-    if frames.is_empty() {
-        return Err("ไฟล์เสียงไม่มีข้อมูล".to_string());
-    }
-    if spec.sample_rate == target_rate {
-        Ok(frames)
-    } else {
-        Ok(resample_stereo(&frames, spec.sample_rate, target_rate))
-    }
+fn failed(e: impl std::fmt::Display) -> String {
+    format!("ถอดรหัสเสียงไม่สำเร็จ: {e}")
 }
 
-/// Read interleaved samples as stereo: mono is duplicated, extra channels and a
-/// trailing partial frame are dropped.
-fn read_frames<R: std::io::Read, S: hound::Sample>(
-    reader: hound::WavReader<R>,
-    to_f32: impl Fn(S) -> f32,
-) -> Result<Vec<StereoFrame>, hound::Error> {
-    let channels = reader.spec().channels as usize;
-    let mut frames = Vec::with_capacity((reader.duration() as usize).min(MAX_PREALLOC_FRAMES));
-    let mut samples = reader.into_samples::<S>();
+/// Decode a WebM, MP4 or AAC (ADTS) file, read once from start to end, and hand
+/// its sound to `emit` piece by piece at `rate`.
+pub fn decode_stream(
+    mut input: impl Read + Send + Sync + 'static,
+    rate: u32,
+    mut emit: impl FnMut(&[StereoFrame]) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut head = [0u8; 12];
+    input.read_exact(&mut head).map_err(failed)?;
+    let source = ReadOnlySource::new(Cursor::new(head).chain(input));
+    let source = MediaSourceStream::new(Box::new(source), Default::default());
+    let options = FormatOptions::default();
+    let mut format: Box<dyn FormatReader> = if head.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
+        Box::new(MkvReader::try_new(source, &options).map_err(failed)?)
+    } else if &head[4..8] == b"ftyp" {
+        Box::new(IsoMp4Reader::try_new(source, &options).map_err(failed)?)
+    } else {
+        Box::new(AdtsReader::try_new(source, &options).map_err(failed)?)
+    };
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.sample_rate.is_some() || t.codec_params.codec == CODEC_TYPE_OPUS)
+        .ok_or_else(|| failed("ไม่พบเสียงในไฟล์"))?;
+    let id = track.id;
+    let mut codec = Codec::new(&track.codec_params)?;
+    let mut resampler = None;
+    let mut frames = Vec::new();
     loop {
-        let mut frame = [0.0f32; 2];
-        for channel in 0..channels {
-            let Some(sample) = samples.next() else {
-                return Ok(frames);
-            };
-            let sample = to_f32(sample?);
-            if let Some(slot) = frame.get_mut(channel) {
-                *slot = sample;
+        let packet = match format.next_packet() {
+            Ok(packet) if packet.track_id() == id => packet,
+            Ok(_) => continue,
+            Err(Error::IoError(e)) if e.kind() == ErrorKind::UnexpectedEof => break,
+            Err(e) => return Err(failed(e)),
+        };
+        frames.clear();
+        let Some(from) = codec.decode(&packet, &mut frames)? else {
+            continue;
+        };
+        if from == rate {
+            emit(&frames)?;
+            continue;
+        }
+        let resampler = match &mut resampler {
+            Some(resampler) => resampler,
+            none => none.insert(StreamResampler::new(from, rate)?),
+        };
+        emit(&resampler.push(&frames)?)?;
+    }
+    if let Some(resampler) = &mut resampler {
+        emit(&resampler.finish()?)?;
+    }
+    Ok(())
+}
+
+enum Codec {
+    Opus {
+        decoder: Box<OpusDecoder>,
+        channels: usize,
+        /// Frames still to drop from the start, as the encoder asks.
+        skip: usize,
+        buffer: Vec<f32>,
+    },
+    Other(Box<dyn Decoder>),
+}
+
+impl Codec {
+    fn new(params: &CodecParameters) -> Result<Self, String> {
+        if params.codec != CODEC_TYPE_OPUS {
+            let decoder = symphonia::default::get_codecs()
+                .make(params, &DecoderOptions::default())
+                .map_err(failed)?;
+            return Ok(Self::Other(decoder));
+        }
+        // OpusHead (RFC 7845 §5.1): channel count at byte 9, pre-skip at 10-11.
+        let head = params.extra_data.as_deref().unwrap_or_default();
+        let channels = head.get(9).map_or(2, |&c| usize::from(c));
+        let skip = head
+            .get(10..12)
+            .map_or(0, |b| usize::from(u16::from_le_bytes([b[0], b[1]])));
+        let decoder = OpusDecoder::new(OPUS_RATE as i32, channels)
+            .map_err(|e| failed(format!("Opus {e:?}")))?;
+        Ok(Self::Opus {
+            decoder: Box::new(decoder),
+            channels,
+            skip,
+            buffer: vec![0.0; OPUS_MAX_FRAME * channels],
+        })
+    }
+
+    /// Append the packet's sound to `frames` and return its rate; `None` for a
+    /// damaged packet, which is left out.
+    fn decode(
+        &mut self,
+        packet: &Packet,
+        frames: &mut Vec<StereoFrame>,
+    ) -> Result<Option<u32>, String> {
+        match self {
+            Self::Opus {
+                decoder,
+                channels,
+                skip,
+                buffer,
+            } => {
+                let Ok(n) = decoder.decode(&packet.data, OPUS_MAX_FRAME, buffer) else {
+                    return Ok(None);
+                };
+                let dropped = n.min(*skip);
+                *skip -= dropped;
+                push_stereo(
+                    &buffer[dropped * *channels..n * *channels],
+                    *channels,
+                    frames,
+                );
+                Ok(Some(OPUS_RATE))
+            }
+            Self::Other(decoder) => {
+                let sound = match decoder.decode(packet) {
+                    Ok(sound) => sound,
+                    Err(Error::DecodeError(_)) => return Ok(None),
+                    Err(e) => return Err(failed(e)),
+                };
+                let spec = *sound.spec();
+                let mut samples = SampleBuffer::<f32>::new(sound.capacity() as u64, spec);
+                samples.copy_interleaved_ref(sound);
+                push_stereo(samples.samples(), spec.channels.count(), frames);
+                Ok(Some(spec.rate))
             }
         }
-        if channels == 1 {
-            frame[1] = frame[0];
-        }
-        frames.push(frame);
     }
 }
 
-/// Catmull-Rom interpolation resampler (offline, at load time).
-fn resample_stereo(input: &[StereoFrame], src_rate: u32, dst_rate: u32) -> Vec<StereoFrame> {
-    if input.is_empty() || src_rate == 0 || dst_rate == 0 {
-        return Vec::new();
-    }
-    if src_rate == dst_rate {
-        return input.to_vec();
-    }
-    let ratio = src_rate as f64 / dst_rate as f64;
-    let out_len = (input.len() as f64 / ratio).round().max(1.0) as usize;
-    let frame_at = |idx: isize| -> StereoFrame {
-        usize::try_from(idx)
-            .ok()
-            .and_then(|i| input.get(i))
-            .copied()
-            .unwrap_or_default()
-    };
-    (0..out_len)
-        .map(|i| {
-            let pos = i as f64 * ratio;
-            let base = pos.floor() as isize;
-            let t = (pos - base as f64) as f32;
-            let [p0, p1, p2, p3] = [-1, 0, 1, 2].map(|offset| frame_at(base + offset));
-            std::array::from_fn(|c| {
-                let a0 = -0.5 * p0[c] + 1.5 * p1[c] - 1.5 * p2[c] + 0.5 * p3[c];
-                let a1 = p0[c] - 2.5 * p1[c] + 2.0 * p2[c] - 0.5 * p3[c];
-                let a2 = -0.5 * p0[c] + 0.5 * p2[c];
-                (((a0 * t + a1) * t + a2) * t + p1[c]).clamp(-1.0, 1.0)
-            })
+/// Interleaved samples as stereo: mono is doubled, extra channels are dropped.
+fn push_stereo(samples: &[f32], channels: usize, frames: &mut Vec<StereoFrame>) {
+    let clean = |s: f32| if s.is_finite() { s } else { 0.0 };
+    frames.extend(
+        samples
+            .chunks_exact(channels.max(1))
+            .map(|f| [clean(f[0]), clean(*f.get(1).unwrap_or(&f[0]))]),
+    );
+}
+
+/// Resamples a song that arrives in pieces, without a seam between them.
+struct StreamResampler {
+    fft: Fft<f32>,
+    ratio: f64,
+    /// Interleaved input not resampled yet.
+    waiting: Vec<f32>,
+    /// Frames of the resampler's delay still to drop.
+    delay: usize,
+    taken: usize,
+    given: usize,
+}
+
+impl StreamResampler {
+    fn new(from: u32, to: u32) -> Result<Self, String> {
+        let (from, to) = (from as usize, to as usize);
+        let fft = Fft::new(from, to, RESAMPLER_CHUNK, 2, FixedSync::Both).map_err(failed)?;
+        Ok(Self {
+            ratio: to as f64 / from as f64,
+            delay: fft.output_delay(),
+            fft,
+            waiting: Vec::new(),
+            taken: 0,
+            given: 0,
         })
-        .collect()
+    }
+
+    fn push(&mut self, frames: &[StereoFrame]) -> Result<Vec<StereoFrame>, String> {
+        self.taken += frames.len();
+        self.waiting.extend(frames.iter().flatten());
+        let mut out = Vec::new();
+        while self.waiting.len() / 2 >= self.fft.input_frames_next() {
+            self.step(&mut out)?;
+        }
+        self.given += out.len();
+        Ok(out)
+    }
+
+    /// The rest of the song.
+    fn finish(&mut self) -> Result<Vec<StereoFrame>, String> {
+        let wanted = (self.taken as f64 * self.ratio).round() as usize;
+        let mut out = Vec::new();
+        while self.given + out.len() < wanted {
+            self.step(&mut out)?;
+        }
+        out.truncate(wanted - self.given);
+        self.given = wanted;
+        Ok(out)
+    }
+
+    fn step(&mut self, out: &mut Vec<StereoFrame>) -> Result<(), String> {
+        let wanted = self.fft.input_frames_next();
+        let frames = wanted.min(self.waiting.len() / 2);
+        let indexing = (frames < wanted).then(|| Indexing::new().partial_len(frames));
+        let input = InterleavedSlice::new(&self.waiting, 2, self.waiting.len() / 2);
+        let input = input.map_err(failed)?;
+        let made = self
+            .fft
+            .process(&input, indexing.as_ref())
+            .map_err(failed)?;
+        self.waiting.drain(..frames * 2);
+        let made = made.take_data();
+        let (made, _) = made.as_chunks::<2>();
+        let dropped = self.delay.min(made.len());
+        self.delay -= dropped;
+        out.extend_from_slice(&made[dropped..]);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::test_support::sine;
     use super::*;
 
     #[test]
@@ -131,58 +271,36 @@ mod tests {
     }
 
     #[test]
-    fn wav_decoding_handles_mono_int_and_multichannel_float() {
-        let dir = std::env::temp_dir().join(format!("rustoke-wav-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let spec = |channels, bits_per_sample, sample_format| hound::WavSpec {
-            channels,
-            sample_rate: 44100,
-            bits_per_sample,
-            sample_format,
-        };
-
-        let mono = dir.join("mono.wav");
-        let mut writer =
-            hound::WavWriter::create(&mono, spec(1, 16, hound::SampleFormat::Int)).unwrap();
-        for v in [16384i16, -16384] {
-            writer.write_sample(v).unwrap();
-        }
-        writer.finalize().unwrap();
-        assert_eq!(
-            decode_wav_stereo(&mono, 44100).unwrap(),
-            vec![[0.5, 0.5], [-0.5, -0.5]]
-        );
-
-        let multi = dir.join("multi.wav");
-        let mut writer =
-            hound::WavWriter::create(&multi, spec(3, 32, hound::SampleFormat::Float)).unwrap();
-        for v in [0.1f32, 0.2, 0.9, 0.3, 0.4, 0.9] {
-            writer.write_sample(v).unwrap();
-        }
-        writer.finalize().unwrap();
-        assert_eq!(
-            decode_wav_stereo(&multi, 44100).unwrap(),
-            vec![[0.1, 0.2], [0.3, 0.4]]
-        );
-        let _ = std::fs::remove_dir_all(&dir);
+    fn any_channel_count_becomes_stereo() {
+        let mut frames = Vec::new();
+        push_stereo(&[0.5, f32::NAN], 1, &mut frames);
+        push_stereo(&[0.1, 0.2, 0.9, 0.3, 0.4, 0.9], 3, &mut frames);
+        assert_eq!(frames, [[0.5, 0.5], [0.0, 0.0], [0.1, 0.2], [0.3, 0.4]]);
     }
 
     #[test]
-    fn resampler_preserves_length_and_silence() {
-        let input = vec![[0.0f32, 0.0f32]; 44100];
-        let out = resample_stereo(&input, 44100, 48000);
-        assert_eq!(out.len(), 48000);
-        assert!(out.iter().all(|f| f[0] == 0.0 && f[1] == 0.0));
+    fn resampling_in_pieces_keeps_the_pitch_length_and_timing() {
+        let input = sine(44_100, 1.5);
+        let mut resampler = StreamResampler::new(44_100, 48_000).unwrap();
+        let mut out = Vec::new();
+        for piece in input.chunks(960) {
+            out.extend(resampler.push(piece).unwrap());
+        }
+        out.extend(resampler.finish().unwrap());
+        let wanted = sine(48_000, 1.5);
+        assert_eq!(out.len(), wanted.len());
+        let inside = 2000..wanted.len() - 2000;
+        let pairs = out[inside.clone()].iter().zip(&wanted[inside]);
+        let off = pairs.map(|(a, b)| (a[0] - b[0]).abs()).fold(0.0, f32::max);
+        // The slope of this sine is 0.03 a frame, so this is under half a frame.
+        assert!(off < 0.014, "{off}");
     }
 
     #[test]
-    fn resampler_handles_constant_signal() {
-        let input = vec![[0.5f32, -0.25f32]; 1000];
-        let out = resample_stereo(&input, 22050, 44100);
-        assert_eq!(out.len(), 2000);
-        // Interior samples should stay near the constant value.
-        let mid = out[1000];
-        assert!((mid[0] - 0.5).abs() < 0.01);
-        assert!((mid[1] + 0.25).abs() < 0.01);
+    fn unreadable_files_are_errors() {
+        for file in [&b"short"[..], &[7u8; 5000][..]] {
+            let result = decode_stream(Cursor::new(file.to_vec()), 48_000, |_| Ok(()));
+            assert!(result.is_err());
+        }
     }
 }

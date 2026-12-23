@@ -220,9 +220,6 @@ fn dep_warning(server: &Server) -> Option<String> {
         return None;
     }
     let mut messages = Vec::new();
-    if deps.ffmpeg == Some(false) {
-        messages.push("เครื่องหลักยังไม่พร้อม: ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่สำเร็จ");
-    }
     if deps.separation == Some(false) {
         messages.push("เครื่องหลักยังไม่มีตัวตัดเสียงร้อง — เพลงจะมีเสียงร้องต้นฉบับจนกว่าจะติดตั้งเสร็จ");
     }

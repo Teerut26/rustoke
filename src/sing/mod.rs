@@ -12,7 +12,7 @@ mod proto;
 pub mod stems;
 pub mod worker;
 
-pub use stems::Stems;
+pub use stems::{Length, Stems};
 
 /// Sample rate and STFT hop of the MDX-Net models.
 pub const MODEL_RATE: u32 = 44_100;

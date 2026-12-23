@@ -138,10 +138,6 @@ fn missing_dependencies(server: &ServerDto) -> Vec<&'static str> {
     let tunnel_disabled = server.tunnel_status.contains("ปิด");
     [
         (
-            !deps.ffmpeg,
-            "ไม่พบ ffmpeg — ดาวน์โหลด/แปลงเสียงจะไม่ทำงานจนกว่าจะติดตั้งเสร็จ",
-        ),
-        (
             !deps.separation,
             "ยังไม่มีตัวตัดเสียงร้อง — เพลงจะเล่นโดยมีเสียงร้องต้นฉบับจนกว่าจะติดตั้งเสร็จ",
         ),
