@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::lyrics::Language;
+use crate::model::LyricFont;
 use crate::sing::{self, MODELS, Model};
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
@@ -61,6 +62,7 @@ struct SavedSettings {
     translate_lyrics: bool,
     /// Language code.
     translate_to: Option<String>,
+    lyric_font: Option<String>,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -135,6 +137,22 @@ pub fn save_video_quality(quality: VideoQuality) -> Result<(), String> {
         quality.height().into(),
     )
     .map_err(|e| format!("บันทึกการตั้งค่าความละเอียดวิดีโอไม่สำเร็จ: {e}"))
+}
+
+/// What Thai lyrics look like, as chosen in the desktop GUI.
+pub fn load_saved_lyric_font() -> LyricFont {
+    load_lyric_font_from(&saved_settings_path())
+}
+
+fn load_lyric_font_from(path: &Path) -> LyricFont {
+    read_settings(path)
+        .and_then(|s| LyricFont::from_key(&s.lyric_font?))
+        .unwrap_or_default()
+}
+
+pub fn save_lyric_font(font: LyricFont) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "lyric_font", font.key().into())
+        .map_err(|e| format!("บันทึกการตั้งค่าฟอนต์เนื้อเพลงไม่สำเร็จ: {e}"))
 }
 
 /// Whether lyrics are translated, and to what.
@@ -344,6 +362,22 @@ mod tests {
         assert_eq!(load_video_quality_from(&path), VideoQuality::P720);
         write_setting(&path, "video_quality", 999.into()).unwrap();
         assert_eq!(load_video_quality_from(&path), VideoQuality::P360);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_lyric_font_falls_back_to_the_standard_one() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_lyric_font_from(&path), LyricFont::Standard);
+        for font in LyricFont::ALL {
+            write_setting(&path, "lyric_font", font.key().into()).unwrap();
+            assert_eq!(load_lyric_font_from(&path), font);
+        }
+        write_setting(&path, "lyric_font", "unknown".into()).unwrap();
+        assert_eq!(load_lyric_font_from(&path), LyricFont::Standard);
         let _ = std::fs::remove_file(&path);
     }
 

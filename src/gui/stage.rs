@@ -13,7 +13,7 @@ use super::widgets::*;
 use super::yuv::YuvPicture;
 use super::{Requests, View};
 use crate::lyrics::Translation;
-use crate::model::Song;
+use crate::model::{LyricFont, Song};
 use crate::state::Shared;
 use crate::video::Picture;
 
@@ -38,7 +38,16 @@ pub fn show(
         let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่";
         let position = view.engine.position_secs - song.lyrics_offset_secs();
         let translation = shown_translation(view, song);
-        lyrics_view(ui, song, translation, position, MAIN_MAX_LINE, Some(hint));
+        let look = view.shared.lyric_font();
+        lyrics_view(
+            ui,
+            song,
+            translation,
+            position,
+            MAIN_MAX_LINE,
+            look,
+            Some(hint),
+        );
     }
 }
 
@@ -54,7 +63,16 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
     } else {
         let position = view.engine.position_secs - song.lyrics_offset_secs();
         let translation = shown_translation(view, song);
-        lyrics_view(ui, song, translation, position, DISPLAY_MAX_LINE, None);
+        let look = view.shared.lyric_font();
+        lyrics_view(
+            ui,
+            song,
+            translation,
+            position,
+            DISPLAY_MAX_LINE,
+            look,
+            None,
+        );
     }
 }
 
@@ -234,12 +252,21 @@ fn lyrics_view(
     translation: Option<&Translation>,
     position_secs: f64,
     max_line: f32,
+    look: LyricFont,
     missing_hint: Option<&str>,
 ) {
     let lyrics = &song.lyrics;
     if !lyrics.synced.is_empty() {
         let timeline = Timeline::new(lyrics, song.duration_secs);
-        karaoke::show(ui, lyrics, translation, &timeline, position_secs, max_line);
+        karaoke::show(
+            ui,
+            lyrics,
+            translation,
+            &timeline,
+            position_secs,
+            max_line,
+            look,
+        );
     } else if let Some(plain) = lyrics.plain.as_deref().filter(|p| !p.trim().is_empty()) {
         // Plain lyrics grow with the window only in the separate window.
         let size = if max_line > MAIN_MAX_LINE {
@@ -256,10 +283,11 @@ fn lyrics_view(
                         if line.trim().is_empty() {
                             ui.add_space(12.0);
                         } else {
-                            wrapped(ui, text(line, size, TEXT));
+                            wrapped(ui, text(line, size, TEXT).font(lyric(size, look)));
                             if let Some(meaning) = translation.and_then(|t| t.line(line)) {
-                                wrapped(ui, text(meaning, size * 0.7, MUTED));
-                                ui.add_space(size * 0.3);
+                                let size = size * 0.7;
+                                wrapped(ui, text(meaning, size, MUTED).font(lyric(size, look)));
+                                ui.add_space(size * 0.4);
                             }
                         }
                     }

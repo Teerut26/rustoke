@@ -21,7 +21,7 @@ use egui_phosphor::regular as icons;
 use super::blur::{blurred, full_uv};
 use super::theme::*;
 use crate::lyrics::Translation;
-use crate::model::{LyricLine, Lyrics, char_ms, sing_ms};
+use crate::model::{LyricFont, LyricLine, Lyrics, char_ms, sing_ms};
 
 /// Lines light up this much early so they never look late.
 const LINE_LEAD: f64 = 0.02;
@@ -596,9 +596,9 @@ fn paint_text(painter: &Painter, galley: &Galley, place: Place, atlas: Vec2, col
 
 /// Identifies a text as it is laid out. The size of each glyph counts too: a
 /// letter missing from the fonts so far can turn up in one of the system's.
-fn galley_key(galley: &Galley, font_size: f32, max_width: f32) -> u64 {
+fn galley_key(galley: &Galley, font: &FontId, max_width: f32) -> u64 {
     let mut hasher = DefaultHasher::new();
-    (galley.text(), font_size.to_bits(), max_width.to_bits()).hash(&mut hasher);
+    (galley.text(), font, max_width.to_bits()).hash(&mut hasher);
     for glyph in galley.rows.iter().flat_map(|row| &row.glyphs) {
         let size = glyph.uv_rect.size;
         (size.x.to_bits(), size.y.to_bits()).hash(&mut hasher);
@@ -615,6 +615,7 @@ pub fn show(
     timeline: &Timeline,
     position_secs: f64,
     max_line: f32,
+    look: LyricFont,
 ) {
     let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
     if timeline.blocks.is_empty() {
@@ -633,7 +634,7 @@ pub fn show(
         let block = &timeline.blocks[index];
         let source = block.line.map(|line| lyrics.synced[line].text.as_str());
         let meaning = source.and_then(|line| translation?.line(line));
-        let mut laid = layout(&painter, source, meaning, rect.width(), font_size);
+        let mut laid = layout(&painter, source, meaning, rect.width(), font_size, look);
         if timeline.count_from(index).is_some() {
             laid.room = COUNT_ROOM * font_size;
         }
@@ -822,9 +823,10 @@ fn layout(
     meaning: Option<&str>,
     width: f32,
     size: f32,
+    look: LyricFont,
 ) -> Laid {
     let (text, font) = match line {
-        Some(line) => (line.trim(), bold(size)),
+        Some(line) => (line.trim(), lyric_bold(size, look)),
         None => (BREAK_ICON, solid_icon(size)),
     };
     // Thai has no spaces between words, so wrapping can split a word.
@@ -839,16 +841,17 @@ fn layout(
     let font_size = (size * scale.clamp(MIN_LINE_SCALE, 1.0)).floor();
     let font = FontId::new(font_size, font.family);
     let centered = |text: &str, font: FontId| {
-        let size = font.size;
+        let look = font.clone();
         let mut job = LayoutJob::simple(text.to_owned(), font, TEXT, max_width);
         job.halign = Align::Center;
         let galley = painter.layout_job(job);
-        let key = galley_key(&galley, size, max_width);
+        let key = galley_key(&galley, &look, max_width);
         (galley, key)
     };
     let (galley, key) = centered(text, font);
     // One size for all of them, however much their lines shrink.
-    let meaning = meaning.map(|text| centered(text, bold((size * MEANING_SIZE).floor())));
+    let meaning_font = lyric_bold((size * MEANING_SIZE).floor(), look);
+    let meaning = meaning.map(|text| centered(text, meaning_font));
     let mut laid = Laid {
         font_size,
         key,
@@ -1297,7 +1300,17 @@ mod tests {
         let ctx = eframe::egui::Context::default();
         setup(&ctx);
         let mut out = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
-            let line = |meaning| layout(ui.painter(), Some("Stand by me"), meaning, 800.0, 40.0);
+            let line = |meaning| {
+                let look = LyricFont::Standard;
+                layout(
+                    ui.painter(),
+                    Some("Stand by me"),
+                    meaning,
+                    800.0,
+                    40.0,
+                    look,
+                )
+            };
             let (alone, both) = (line(None), line(Some("ยืนเคียงข้างฉัน")));
             let (meaning, _) = both.meaning.as_ref().unwrap();
             assert!(both.meaning_top >= both.galley.size().y);

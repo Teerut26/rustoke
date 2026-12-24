@@ -1,4 +1,4 @@
-//! Side panel: separation, video quality, translation, cheers and YouTube login.
+//! Side panel: separation, video quality, lyric font, translation, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -6,6 +6,7 @@ use super::View;
 use super::theme::*;
 use super::widgets::*;
 use crate::lyrics::Language;
+use crate::model::LyricFont;
 use crate::sing::MODELS;
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
@@ -75,6 +76,28 @@ fn video_section(ui: &mut Ui, view: &View) {
     );
 }
 
+fn lyric_font_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ฟอนต์เนื้อเพลงภาษาไทย", 14.0));
+    ui.add_space(4.0);
+    let current = view.shared.lyric_font();
+    ui.horizontal(|ui| {
+        for font in LyricFont::ALL {
+            if ui.selectable_label(current == font, font.label()).clicked()
+                && current != font
+                && let Err(error) = view.shared.set_lyric_font(font)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    ui.add_space(4.0);
+    let sample = text("ตัวอย่างเนื้อเพลงภาษาไทย", 20.0, TEXT);
+    wrapped(ui, sample.font(lyric_bold(20.0, current)));
+    ui.add_space(4.0);
+    let hint = "มีผลกับเนื้อร้องและคำแปลภาษาไทยทันที · ภาษาอื่นและส่วนอื่นของแอปเหมือนเดิม";
+    wrapped(ui, text(hint, 12.0, DIM));
+}
+
 fn translation_section(ui: &mut Ui, view: &View) {
     ui.label(heading("แปลเนื้อเพลง", 14.0));
     let current = view.shared.translation();
@@ -133,6 +156,8 @@ impl SettingsPanel {
                 queue_limit_section(ui, view);
                 divider(ui, 16.0);
                 video_section(ui, view);
+                divider(ui, 16.0);
+                lyric_font_section(ui, view);
                 divider(ui, 16.0);
                 translation_section(ui, view);
                 divider(ui, 16.0);

@@ -56,6 +56,38 @@ const MS_PER_LATIN_CHAR: i64 = 100;
 const MS_PER_CHAR: i64 = 250;
 const MIN_LINE_MS: i64 = 500;
 
+/// What Thai letters in lyrics look like. Other letters stay the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LyricFont {
+    /// Noto Sans Thai, as in the rest of the app.
+    #[default]
+    Standard,
+    Sarabun,
+}
+
+impl LyricFont {
+    pub const ALL: [Self; 2] = [Self::Standard, Self::Sarabun];
+
+    /// Stable name in the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Sarabun => "sarabun",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|font| font.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Standard => "ค่าเริ่มต้น",
+            Self::Sarabun => "Sarabun",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
     /// Time-synced lines sorted by timestamp (milliseconds from song start).

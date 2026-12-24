@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Stroke, Vec2};
 
+use crate::model::LyricFont;
+
 // Neutral dark palette with a single accent colour.
 pub const BG: Color32 = Color32::from_rgb(10, 10, 11);
 pub const PANEL: Color32 = Color32::from_rgb(15, 15, 17);
@@ -19,6 +21,8 @@ pub const ACCENT_INK: Color32 = Color32::from_rgb(16, 16, 17);
 pub const RED: Color32 = Color32::from_rgb(248, 113, 113);
 
 const SOLID_ICONS: &str = "phosphor-fill";
+const SARABUN: &str = "sarabun";
+const SARABUN_BOLD: &str = "sarabun_bold";
 
 fn configure_fonts(fonts: &mut egui::FontDefinitions) {
     fonts.font_data.insert(
@@ -31,6 +35,19 @@ fn configure_fonts(fonts: &mut egui::FontDefinitions) {
         "noto_thai_bold".to_owned(),
         Arc::new(egui::FontData::from_static(include_bytes!(
             "../../assets/NotoSansThai-Bold.ttf"
+        ))),
+    );
+    // Cut down to Thai too, so that other letters look the same in both.
+    fonts.font_data.insert(
+        SARABUN.to_owned(),
+        Arc::new(egui::FontData::from_static(include_bytes!(
+            "../../assets/SarabunThai-Regular.ttf"
+        ))),
+    );
+    fonts.font_data.insert(
+        SARABUN_BOLD.to_owned(),
+        Arc::new(egui::FontData::from_static(include_bytes!(
+            "../../assets/SarabunThai-Bold.ttf"
         ))),
     );
     egui_phosphor::add_to_fonts(fonts, egui_phosphor::Variant::Regular);
@@ -63,6 +80,15 @@ fn configure_fonts(fonts: &mut egui::FontDefinitions) {
         .unwrap_or_default();
     bold_list.insert(0, "noto_thai_bold".to_owned());
     fonts.families.insert(bold_family(), bold_list);
+
+    for (name, like) in [
+        (SARABUN, FontFamily::Proportional),
+        (SARABUN_BOLD, bold_family()),
+    ] {
+        let mut list = fonts.families[&like].clone();
+        list.insert(0, name.to_owned());
+        fonts.families.insert(FontFamily::Name(name.into()), list);
+    }
 }
 
 fn bold_family() -> FontFamily {
@@ -71,6 +97,21 @@ fn bold_family() -> FontFamily {
 
 pub fn bold(size: f32) -> FontId {
     FontId::new(size, bold_family())
+}
+
+/// Lyrics without times, which are shown as plain text.
+pub fn lyric(size: f32, font: LyricFont) -> FontId {
+    match font {
+        LyricFont::Standard => FontId::proportional(size),
+        LyricFont::Sarabun => FontId::new(size, FontFamily::Name(SARABUN.into())),
+    }
+}
+
+pub fn lyric_bold(size: f32, font: LyricFont) -> FontId {
+    match font {
+        LyricFont::Standard => bold(size),
+        LyricFont::Sarabun => FontId::new(size, FontFamily::Name(SARABUN_BOLD.into())),
+    }
 }
 
 /// Filled icons, for the same characters as the usual outlined ones.
@@ -141,6 +182,27 @@ mod tests {
                     assert!(fonts.has_glyphs(&font, symbol), "no glyph for {symbol:?}");
                 }
             });
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn sarabun_changes_thai_letters_only() {
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for look in [lyric, lyric_bold] {
+                let width = |text: &str, font| {
+                    let galley = ui
+                        .painter()
+                        .layout_no_wrap(text.into(), look(40.0, font), TEXT);
+                    galley.size().x
+                };
+                let same =
+                    |text| width(text, LyricFont::Standard) == width(text, LyricFont::Sarabun);
+                assert!(same("Follow me, 1 2 3!"));
+                assert!(!same("ที่นี่ไม่มีใครเข้าใจ"));
+            }
         });
         out.textures_delta.clear();
     }

@@ -5,6 +5,13 @@ Source: https://github.com/googlefonts/noto-fonts / https://fonts.google.com/not
 
 Bundled unmodified for rendering Thai text in the Rustoke egui interface.
 
+Sarabun fonts (assets/SarabunThai-Regular.ttf, assets/SarabunThai-Bold.ttf)
+Copyright 2018 The Sarabun Project Authors (https://github.com/cadsondemak/Sarabun)
+Licensed under the SIL Open Font License, Version 1.1 (see Sarabun-OFL.txt).
+Source: https://fonts.google.com/specimen/Sarabun
+
+Modified: cut down to their Thai letters, for lyrics.
+
 ytm-rs (src/ytm/, src/sing/)
 Licensed under the GNU General Public License, version 3 only (see LICENSE).
 Source: https://github.com/grapedjuice/ytm-rs (revision 7b8b6f0)

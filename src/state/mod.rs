@@ -28,6 +28,7 @@ use crate::audio::EngineHandle;
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::media::Deps;
+use crate::model::LyricFont;
 use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
 use crate::ytm::Ytm;
@@ -102,6 +103,7 @@ pub struct Shared {
     pub tunnel: Mutex<TunnelState>,
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
+    lyric_font: Mutex<LyricFont>,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
     /// Wakes the translation task when the setting changes.
@@ -164,6 +166,7 @@ impl Shared {
             tunnel: Mutex::new(tunnel),
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),
+            lyric_font: Mutex::new(config::load_saved_lyric_font()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),
@@ -216,6 +219,17 @@ impl Shared {
     pub fn set_video_quality(&self, quality: VideoQuality) -> Result<(), String> {
         config::save_video_quality(quality)?;
         *self.video_quality.lock().unwrap() = quality;
+        Ok(())
+    }
+
+    pub fn lyric_font(&self) -> LyricFont {
+        *self.lyric_font.lock().unwrap()
+    }
+
+    /// Persist and apply the look of Thai lyrics.
+    pub fn set_lyric_font(&self, font: LyricFont) -> Result<(), String> {
+        config::save_lyric_font(font)?;
+        *self.lyric_font.lock().unwrap() = font;
         Ok(())
     }
 

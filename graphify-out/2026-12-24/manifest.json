@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "src/lyrics/translate.rs": {
-    "mtime": 1798120606.8726475,
-    "seen": 1798120640.0010629,
-    "ast_hash": "da9c380539c198d6f35496b786f44612",
+    "mtime": 1798121946.2484024,
+    "seen": 1798122015.4713202,
+    "ast_hash": "cad595de8908f8c9b130a9004e77b675",
     "semantic_hash": ""
   },
   "src/state/translation.rs": {
