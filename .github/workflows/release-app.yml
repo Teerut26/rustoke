@@ -39,7 +39,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config clang libclang-dev \
+          sudo apt-get install -y build-essential pkg-config clang libclang-dev libssl-dev \
             libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
             libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
 
@@ -86,7 +86,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config clang libclang-dev \
+          sudo apt-get install -y build-essential pkg-config clang libclang-dev libssl-dev \
             libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev \
             libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
             libxkbcommon-x11-0 file

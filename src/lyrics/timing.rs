@@ -1,6 +1,8 @@
 //! The word-timed formats: TTML, NetEase's yrc and KuGou's krc, and
 //! Musixmatch's richsync.
 
+use std::collections::HashMap;
+
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use serde_json::Value;
@@ -187,14 +189,24 @@ struct Paragraph {
     pieces: Vec<Piece>,
     /// Open spans: their times, `None` for one that only groups others.
     spans: Vec<Option<(i64, i64)>>,
-    /// Depth inside a translation or romanisation, whose text is left out.
+    /// Depth inside a translation or romanisation, whose text is not sung.
     skipped: u32,
+    /// By language. The last one is being read while `translating`.
+    translations: Vec<(String, String)>,
+    translating: bool,
 }
 
 impl Paragraph {
     fn open_span(&mut self, element: &BytesStart) {
         let role = attribute(element, "ttm:role").unwrap_or_default();
         if self.skipped > 0 || role == "x-translation" || role == "x-roman" {
+            if self.skipped == 0
+                && role == "x-translation"
+                && let Some(language) = attribute(element, "xml:lang")
+            {
+                self.translations.push((language, String::new()));
+                self.translating = true;
+            }
             self.skipped += 1;
             return;
         }
@@ -204,6 +216,11 @@ impl Paragraph {
 
     fn text(&mut self, text: &str) {
         if self.skipped > 0 {
+            if self.translating
+                && let Some((_, translation)) = self.translations.last_mut()
+            {
+                translation.push_str(text);
+            }
             return;
         }
         if let Some(&Some((begin, end))) = self.spans.last() {
@@ -217,11 +234,68 @@ impl Paragraph {
     }
 
     fn finish(self) -> Option<LyricLine> {
-        if !self.pieces.is_empty() {
-            return line_from_pieces(self.pieces);
+        let mut line = if self.pieces.is_empty() {
+            let text = one_line(&self.plain);
+            (!text.is_empty()).then(|| LyricLine::new(self.begin, text))
+        } else {
+            line_from_pieces(self.pieces)
+        }?;
+        let translations = self.translations.into_iter();
+        line.translations = translations
+            .map(|(language, text)| (language, one_line(&text)))
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
+        Some(line)
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The translations Apple Music lists in the head, for lines named by a key.
+#[derive(Default)]
+struct HeadTranslations {
+    language: Option<String>,
+    /// The line whose translation is being read.
+    key: Option<String>,
+    found: HashMap<String, Vec<(String, String)>>,
+}
+
+impl HeadTranslations {
+    fn open(&mut self, element: &BytesStart) {
+        match element.local_name().as_ref() {
+            b"translations" | b"translation" => {
+                if let Some(language) = attribute(element, "xml:lang") {
+                    self.language = Some(language);
+                }
+            }
+            b"text" => {
+                let named = attribute(element, "for").zip(self.language.clone());
+                self.key = named.as_ref().map(|(key, _)| key.clone());
+                if let Some((key, language)) = named {
+                    let line = self.found.entry(key).or_default();
+                    line.push((language, String::new()));
+                }
+            }
+            _ => {}
         }
-        let text = self.plain.split_whitespace().collect::<Vec<_>>().join(" ");
-        (!text.is_empty()).then(|| LyricLine::new(self.begin, text))
+    }
+
+    fn text(&mut self, text: &str) {
+        let line = self.key.as_ref().and_then(|key| self.found.get_mut(key));
+        if let Some((_, translation)) = line.and_then(|line| line.last_mut()) {
+            translation.push_str(text);
+        }
+    }
+
+    fn close(&mut self, name: &[u8]) {
+        match name {
+            b"text" => self.key = None,
+            // Transliterations after it look the same.
+            b"translations" => self.language = None,
+            _ => {}
+        }
     }
 }
 
@@ -231,22 +305,26 @@ pub fn parse_ttml(document: &str) -> Vec<LyricLine> {
     let mut lines = Vec::new();
     let mut paragraph: Option<Paragraph> = None;
     let mut in_body = false;
+    let mut head = HeadTranslations::default();
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) => match element.name().as_ref() {
                 b"body" => in_body = true,
                 b"p" if in_body => {
                     let begin = attribute(&element, "begin").and_then(|v| ttml_time(&v));
+                    let key = attribute(&element, "itunes:key").unwrap_or_default();
                     paragraph = begin.map(|begin| Paragraph {
                         begin,
+                        translations: head.found.remove(&key).unwrap_or_default(),
                         ..Paragraph::default()
                     });
                 }
-                b"span" => {
+                b"span" if in_body => {
                     if let Some(p) = &mut paragraph {
                         p.open_span(&element);
                     }
                 }
+                _ if !in_body => head.open(&element),
                 _ => {}
             },
             Ok(Event::End(element)) => match element.name().as_ref() {
@@ -255,21 +333,29 @@ pub fn parse_ttml(document: &str) -> Vec<LyricLine> {
                     if let Some(p) = &mut paragraph {
                         if p.skipped > 0 {
                             p.skipped -= 1;
+                            p.translating &= p.skipped > 0;
                         } else {
                             p.spans.pop();
                         }
                     }
                 }
-                _ => {}
+                _ => head.close(element.local_name().as_ref()),
             },
             Ok(Event::Text(text)) => {
-                if let (Some(p), Ok(text)) = (&mut paragraph, text.decode()) {
-                    p.text(&text);
+                if let Ok(text) = text.decode() {
+                    match &mut paragraph {
+                        Some(p) => p.text(&text),
+                        None => head.text(&text),
+                    }
                 }
             }
             Ok(Event::GeneralRef(reference)) => {
-                if let (Some(p), Ok(name)) = (&mut paragraph, reference.decode()) {
-                    p.text(&super::unescape(&format!("&{name};")));
+                if let Ok(name) = reference.decode() {
+                    let text = super::unescape(&format!("&{name};"));
+                    match &mut paragraph {
+                        Some(p) => p.text(&text),
+                        None => head.text(&text),
+                    }
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -307,6 +393,25 @@ mod tests {
         assert_eq!((lines[1].t_ms, lines[1].text.as_str()), (62_000, ""));
         assert_eq!(lines[2].text, "whole line");
         assert!(lines[2].words.is_empty());
+    }
+
+    #[test]
+    fn ttml_translations_are_kept_apart_from_the_words() {
+        let lines = parse_ttml(
+            r#"<tt><head><metadata><iTunesMetadata><translations><translation type="subtitle" xml:lang="en">
+<text for="L1">Hello <span>&amp; bye</span></text></translation></translations>
+<transliterations><transliteration xml:lang="ja-Latn"><text for="L1">kon</text></transliteration></transliterations>
+</iTunesMetadata></metadata></head><body><div>
+<p begin="1" end="2" itunes:key="L1"><span begin="1" end="2">今日</span><span ttm:role="x-translation" xml:lang="th">สวัส<span>ดี</span></span><span ttm:role="x-roman" xml:lang="ja">x</span></p>
+<p begin="3" end="4" itunes:key="L2">次</p></div></body></tt>"#,
+        );
+        assert_eq!(lines[0].text, "今日");
+        let expected = [("en", "Hello & bye"), ("th", "สวัสดี")];
+        assert_eq!(
+            lines[0].translations,
+            expected.map(|(l, t)| (l.to_string(), t.to_string()))
+        );
+        assert!(lines[1].translations.is_empty());
     }
 
     #[test]

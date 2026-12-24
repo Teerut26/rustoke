@@ -4,6 +4,8 @@ mod lrc;
 pub mod matching;
 mod providers;
 mod timing;
+mod translate;
+mod translation_cache;
 
 use std::time::Duration;
 
@@ -12,6 +14,8 @@ use crate::model::{LyricLine, Lyrics};
 pub use lrc::parse_lrc;
 pub use matching::Query;
 pub use providers::Provider;
+pub use translate::{Language, Translation, translate};
+pub use translation_cache::sweep as sweep_translations;
 
 /// A provider slower than this is left out.
 const PROVIDER_TIMEOUT: Duration = Duration::from_secs(12);

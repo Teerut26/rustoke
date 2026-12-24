@@ -1,11 +1,13 @@
-//! Side panel: separation, video quality, cheers and YouTube login.
+//! Side panel: separation, video quality, translation, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
 use super::View;
 use super::theme::*;
 use super::widgets::*;
+use crate::lyrics::Language;
 use crate::sing::MODELS;
+use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
 
@@ -73,6 +75,46 @@ fn video_section(ui: &mut Ui, view: &View) {
     );
 }
 
+fn translation_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("แปลเนื้อเพลง", 14.0));
+    let current = view.shared.translation();
+    let mut wanted = current;
+    let label = text("แสดงคำแปลใต้เนื้อเพลงแต่ละบรรทัด", 12.5, TEXT);
+    ui.checkbox(&mut wanted.on, label);
+    if current.on {
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(text("แปลเป็น", 12.5, MUTED));
+            for language in Language::ALL {
+                ui.selectable_value(&mut wanted.language, language, language.label());
+            }
+        });
+    }
+    if wanted != current {
+        change_translation(view, wanted);
+    }
+    ui.add_space(4.0);
+    wrapped(
+        ui,
+        text(
+            "เมื่อเปิด เนื้อเพลงจะถูกส่งไปแปลที่ Unison (Better Lyrics) และ Google Translate (ต้องต่ออินเทอร์เน็ต) · บรรทัดที่เป็นภาษานั้นอยู่แล้วไม่แสดงคำแปล",
+            12.0,
+            DIM,
+        ),
+    );
+    if current.on
+        && let Some(error) = view.shared.translation_error()
+    {
+        wrapped(ui, warning(&error, 12.0));
+    }
+}
+
+fn change_translation(view: &View, wanted: TranslationSetting) {
+    if let Err(error) = view.shared.set_translation(wanted) {
+        eprintln!("[settings] {error}");
+    }
+}
+
 #[derive(Default)]
 pub struct SettingsPanel {
     model_error: Option<String>,
@@ -91,6 +133,8 @@ impl SettingsPanel {
                 queue_limit_section(ui, view);
                 divider(ui, 16.0);
                 video_section(ui, view);
+                divider(ui, 16.0);
+                translation_section(ui, view);
                 divider(ui, 16.0);
                 cheers_section(ui, view);
                 divider(ui, 16.0);

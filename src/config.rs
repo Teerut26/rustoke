@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lyrics::Language;
 use crate::sing::{self, MODELS, Model};
+use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
 
 pub const DEFAULT_PORT: u16 = 8787;
@@ -55,6 +57,10 @@ struct SavedSettings {
     queue_limit: Option<usize>,
     /// Picture height.
     video_quality: Option<u32>,
+    #[serde(default)]
+    translate_lyrics: bool,
+    /// Language code.
+    translate_to: Option<String>,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -129,6 +135,32 @@ pub fn save_video_quality(quality: VideoQuality) -> Result<(), String> {
         quality.height().into(),
     )
     .map_err(|e| format!("บันทึกการตั้งค่าความละเอียดวิดีโอไม่สำเร็จ: {e}"))
+}
+
+/// Whether lyrics are translated, and to what.
+pub fn load_saved_translation() -> TranslationSetting {
+    load_translation_from(&saved_settings_path())
+}
+
+fn load_translation_from(path: &Path) -> TranslationSetting {
+    let Some(saved) = read_settings(path) else {
+        return TranslationSetting::default();
+    };
+    let language = saved.translate_to.as_deref().and_then(Language::from_code);
+    TranslationSetting {
+        on: saved.translate_lyrics,
+        language: language.unwrap_or_default(),
+    }
+}
+
+pub fn save_translation(setting: TranslationSetting) -> Result<(), String> {
+    save_translation_to(&saved_settings_path(), setting)
+        .map_err(|e| format!("บันทึกการตั้งค่าแปลเนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+fn save_translation_to(path: &Path, setting: TranslationSetting) -> std::io::Result<()> {
+    write_setting(path, "translate_to", setting.language.code().into())?;
+    write_setting(path, "translate_lyrics", setting.on.into())
 }
 
 /// Set one field of the settings file, keeping the others.
@@ -312,6 +344,28 @@ mod tests {
         assert_eq!(load_video_quality_from(&path), VideoQuality::P720);
         write_setting(&path, "video_quality", 999.into()).unwrap();
         assert_eq!(load_video_quality_from(&path), VideoQuality::P360);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn translation_is_off_until_chosen_and_remembers_the_language() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        let fresh = load_translation_from(&path);
+        assert!(!fresh.on);
+        assert_eq!(fresh.language, Language::Thai);
+        write_setting(&path, "queue_limit", 5.into()).unwrap();
+        assert!(!load_translation_from(&path).on);
+        for on in [true, false] {
+            for language in Language::ALL {
+                let setting = TranslationSetting { on, language };
+                save_translation_to(&path, setting).unwrap();
+                assert_eq!(load_translation_from(&path), setting);
+            }
+        }
+        assert_eq!(load_queue_limit_from(&path), Some(5));
         let _ = std::fs::remove_file(&path);
     }
 

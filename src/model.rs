@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::lyrics::Translation;
 use crate::sing::Stems;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,29 +43,18 @@ impl SongStatus {
     }
 }
 
-/// Lines light up this much early so they never look late.
-const LINE_LEAD_MS: i64 = 20;
-
 /// Largest key change, in semitones either way.
 pub const MAX_KEY: i32 = 6;
 /// One press of the lyric timing buttons.
 pub const LYRICS_STEP_MS: i64 = 500;
 pub const MAX_LYRICS_OFFSET_MS: i64 = 10_000;
 
-/// The countdown covers this much before a line.
-const COUNTDOWN_MS: i64 = 3_000;
-/// Silence worth counting in: the intro or a marked instrumental break.
-const BREAK_MS: i64 = 5_000;
-/// Without a break marker, only a very long gap counts.
-const LONG_GAP_MS: i64 = 12_000;
 /// Estimated singing time of one letter, used to pace the colour wipe since
 /// lyrics only say when a line starts. Latin letters are much quicker than
 /// Thai or CJK ones.
 const MS_PER_LATIN_CHAR: i64 = 100;
 const MS_PER_CHAR: i64 = 250;
 const MIN_LINE_MS: i64 = 500;
-/// How long the lines take to glide up when the next one starts.
-const LINE_SCROLL_SECS: f64 = 0.35;
 
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
@@ -75,99 +65,6 @@ pub struct Lyrics {
 }
 
 impl Lyrics {
-    /// How many synced lines have started at `position_secs`; the last of them
-    /// is the line being sung.
-    pub fn lines_started(&self, position_secs: f64) -> usize {
-        let now_ms = (position_secs.max(0.0) * 1000.0) as i64;
-        self.synced
-            .partition_point(|line| line.t_ms <= now_ms + LINE_LEAD_MS)
-    }
-
-    /// Seconds from `position_secs` until the next synced line starts.
-    pub fn secs_until_next_line(&self, position_secs: f64) -> Option<f64> {
-        let next = self.synced.get(self.lines_started(position_secs))?;
-        Some(((next.t_ms - LINE_LEAD_MS) as f64 / 1000.0 - position_secs).max(0.0))
-    }
-
-    /// How many characters of the active line have been sung, when the lyrics
-    /// time each of its words.
-    pub fn sung_chars(&self, position_secs: f64) -> Option<f32> {
-        let index = self.lines_started(position_secs).checked_sub(1)?;
-        let line = &self.synced[index];
-        if line.words.is_empty() {
-            return None;
-        }
-        let at = (position_secs * 1000.0) as i64 - line.t_ms;
-        let mut done = 0.0;
-        for word in &line.words {
-            let chars = word.text.chars().count() as f32;
-            if at < word.end_ms {
-                let span = (word.end_ms - word.start_ms).max(1) as f32;
-                return Some(done + chars * ((at - word.start_ms) as f32 / span).clamp(0.0, 1.0));
-            }
-            done += chars;
-        }
-        Some(done)
-    }
-
-    /// Share (0 to 1) of the active line that has been sung. Without word times
-    /// it is estimated from the length, and never later than the next line.
-    pub fn line_progress(&self, position_secs: f64) -> f32 {
-        let Some(index) = self.lines_started(position_secs).checked_sub(1) else {
-            return 0.0;
-        };
-        let line = &self.synced[index];
-        if let Some(sung) = self.sung_chars(position_secs) {
-            return sung / line.text.chars().count().max(1) as f32;
-        }
-        let mut duration = sing_ms(&line.text);
-        if let Some(next) = self.synced.get(index + 1) {
-            // Finish a little early so the full line is seen.
-            duration = duration.min((next.t_ms - line.t_ms) * 95 / 100);
-        }
-        let sung = position_secs * 1000.0 - line.t_ms as f64;
-        (sung / duration.max(1) as f64).clamp(0.0, 1.0) as f32
-    }
-
-    /// How far (0 to 1) the lines have glided to their places since the active
-    /// line started. The first line does not move.
-    pub fn line_scroll(&self, position_secs: f64) -> f32 {
-        let started = self.lines_started(position_secs);
-        if started < 2 {
-            return 1.0;
-        }
-        let from = (self.synced[started - 1].t_ms - LINE_LEAD_MS) as f64 / 1000.0;
-        ((position_secs - from) / LINE_SCROLL_SECS).clamp(0.0, 1.0) as f32
-    }
-
-    /// Whether the synced lyrics are moving and need a redraw every frame.
-    pub fn is_animating(&self, position_secs: f64) -> bool {
-        let Some(index) = self.lines_started(position_secs).checked_sub(1) else {
-            return false;
-        };
-        let singing = !self.synced[index].text.trim().is_empty();
-        self.line_scroll(position_secs) < 1.0
-            || (singing && self.line_progress(position_secs) < 1.0)
-    }
-
-    /// 3, 2 or 1 just before singing resumes after the intro or a long break.
-    pub fn countdown(&self, position_secs: f64) -> Option<u8> {
-        let next = self.lines_started(position_secs);
-        let line = self.synced.get(next)?;
-        if line.text.trim().is_empty() {
-            return None;
-        }
-        let previous = next.checked_sub(1).map(|i| &self.synced[i]);
-        let (quiet_from, needed) = match previous {
-            None => (0, BREAK_MS),
-            Some(p) if p.text.trim().is_empty() => (p.t_ms, BREAK_MS),
-            Some(p) => (p.t_ms, LONG_GAP_MS),
-        };
-        let left = line.t_ms - LINE_LEAD_MS - (position_secs * 1000.0) as i64;
-        let counting = line.t_ms - quiet_from >= needed && (1..=COUNTDOWN_MS).contains(&left);
-        counting.then(|| ((left + 999) / 1000) as u8)
-    }
-
     pub fn is_empty(&self) -> bool {
         self.synced.is_empty()
             && self
@@ -179,18 +76,20 @@ impl Lyrics {
     }
 }
 
-fn sing_ms(text: &str) -> i64 {
-    let ms: i64 = text
-        .chars()
-        .map(|c| match c {
-            // Thai vowels and tone marks above or below add no time.
-            '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}'..='\u{0E4E}' => 0,
-            c if !c.is_alphanumeric() => 0,
-            c if c.is_ascii() => MS_PER_LATIN_CHAR,
-            _ => MS_PER_CHAR,
-        })
-        .sum();
-    ms.max(MIN_LINE_MS)
+/// Estimated time to sing a line, in milliseconds.
+pub fn sing_ms(text: &str) -> i64 {
+    text.chars().map(char_ms).sum::<i64>().max(MIN_LINE_MS)
+}
+
+/// Estimated time to sing one character, in milliseconds.
+pub fn char_ms(c: char) -> i64 {
+    match c {
+        // Thai vowels and tone marks above or below add no time.
+        '\u{0E31}' | '\u{0E34}'..='\u{0E3A}' | '\u{0E47}'..='\u{0E4E}' => 0,
+        c if !c.is_alphanumeric() => 0,
+        c if c.is_ascii() => MS_PER_LATIN_CHAR,
+        _ => MS_PER_CHAR,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -200,6 +99,8 @@ pub struct LyricLine {
     /// The words of the line in order, empty when only the line is timed.
     /// Together their texts make up `text`.
     pub words: Vec<LyricWord>,
+    /// Translations that came with it, by language code.
+    pub translations: Vec<(String, String)>,
 }
 
 impl LyricLine {
@@ -208,6 +109,7 @@ impl LyricLine {
             t_ms,
             text: text.into(),
             words: Vec::new(),
+            translations: Vec::new(),
         }
     }
 
@@ -308,6 +210,8 @@ pub struct Song {
     pub stems: Option<Arc<Stems>>,
     /// Shared so UI snapshots do not copy the whole text.
     pub lyrics: Arc<Lyrics>,
+    /// What those lyrics mean, when the host wants it shown.
+    pub translation: Option<Arc<Translation>>,
     /// Lyrics are being looked up.
     pub lyrics_loading: bool,
     /// Key chosen when the song was added, in semitones.
@@ -414,89 +318,6 @@ mod tests {
         );
         assert_eq!(PlayMode::parse(Some("3")).unwrap(), PlayMode::VideoKaraoke);
         assert!(PlayMode::parse(Some("unknown")).is_err());
-    }
-
-    #[test]
-    fn synced_line_timing() {
-        let line = |t_ms| LyricLine::new(t_ms, "la");
-        let lyrics = Lyrics {
-            synced: vec![line(1000), line(3000)],
-            plain: None,
-        };
-        assert_eq!(lyrics.lines_started(0.5), 0);
-        assert_eq!(lyrics.lines_started(0.98), 1);
-        assert_eq!(lyrics.lines_started(5.0), 2);
-        let wait = lyrics.secs_until_next_line(2.0).unwrap();
-        assert!((wait - 0.98).abs() < 1e-9);
-        assert_eq!(lyrics.secs_until_next_line(3.0), None);
-    }
-
-    #[test]
-    fn line_wipe_follows_length_and_the_next_line() {
-        let line = |t_ms, text: &str| LyricLine::new(t_ms, text);
-        let lyrics = Lyrics {
-            // 10 letters: 1 s of singing. The second line has only 1 s of room.
-            synced: vec![
-                line(1_000, "abcde fghij"),
-                line(9_000, "กขคงจฉชซฌญ"),
-                line(10_000, ""),
-            ],
-            plain: None,
-        };
-        assert_eq!(lyrics.line_progress(0.0), 0.0);
-        assert!((lyrics.line_progress(1.5) - 0.5).abs() < 1e-6);
-        assert_eq!(lyrics.line_progress(5.0), 1.0);
-        assert!((lyrics.line_progress(9.475) - 0.5).abs() < 1e-6);
-        assert!(lyrics.is_animating(1.5));
-        assert!(!lyrics.is_animating(5.0));
-        assert_eq!(lyrics.line_scroll(1.0), 1.0);
-        assert!(lyrics.line_scroll(9.0) < 1.0);
-        assert_eq!(lyrics.line_scroll(9.5), 1.0);
-    }
-
-    #[test]
-    fn word_timed_wipe_follows_the_words() {
-        let mut line = LyricLine::new(1_000, "go now");
-        line.words = [(0, 1_000, "go "), (2_000, 3_000, "now")]
-            .map(|(start_ms, end_ms, text)| LyricWord {
-                start_ms,
-                end_ms,
-                text: text.into(),
-            })
-            .to_vec();
-        let lyrics = Lyrics {
-            synced: vec![line],
-            plain: None,
-        };
-        assert_eq!(lyrics.sung_chars(1.5), Some(1.5));
-        // Waits at the end of a word until the next one starts.
-        assert_eq!(lyrics.sung_chars(2.5), Some(3.0));
-        assert_eq!(lyrics.sung_chars(3.5), Some(4.5));
-        assert_eq!(lyrics.line_progress(9.0), 1.0);
-        assert!(lyrics.is_animating(2.5));
-    }
-
-    #[test]
-    fn countdown_before_intro_and_breaks_only() {
-        let line = |t_ms, text: &str| LyricLine::new(t_ms, text);
-        let lyrics = Lyrics {
-            synced: vec![
-                line(8_000, "one"),
-                line(11_000, "two"),
-                line(14_000, ""),
-                line(22_000, "three"),
-                line(40_000, "four"),
-            ],
-            plain: None,
-        };
-        assert_eq!(lyrics.countdown(4.0), None);
-        assert_eq!(lyrics.countdown(5.1), Some(3));
-        assert_eq!(lyrics.countdown(7.5), Some(1));
-        assert_eq!(lyrics.countdown(8.0), None);
-        // Lines that follow each other closely are not counted in.
-        assert_eq!(lyrics.countdown(10.0), None);
-        assert_eq!(lyrics.countdown(20.5), Some(2));
-        assert_eq!(lyrics.countdown(38.5), Some(2));
     }
 
     #[test]

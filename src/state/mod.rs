@@ -11,6 +11,7 @@ mod pipeline;
 mod queue;
 mod reactions;
 mod separation;
+mod translation;
 mod youtube;
 
 use std::collections::HashMap;
@@ -41,6 +42,7 @@ use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
 pub use separation::separation_loop;
+pub use translation::{TranslationSetting, translation_loop};
 use youtube::SearchCacheEntry;
 
 const TUNNEL_DISABLED_STATUS: &str = "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost";
@@ -100,6 +102,10 @@ pub struct Shared {
     pub tunnel: Mutex<TunnelState>,
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
+    translation: Mutex<TranslationSetting>,
+    translation_error: Mutex<Option<String>>,
+    /// Wakes the translation task when the setting changes.
+    translation_changed: Notify,
     /// Wakes the tunnel supervisor after tools were (re)installed.
     pub tools_changed: Notify,
     runtime: OnceLock<tokio::runtime::Handle>,
@@ -158,6 +164,9 @@ impl Shared {
             tunnel: Mutex::new(tunnel),
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),
+            translation: Mutex::new(config::load_saved_translation()),
+            translation_error: Mutex::new(None),
+            translation_changed: Notify::new(),
             tools_changed: Notify::new(),
             runtime: OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),

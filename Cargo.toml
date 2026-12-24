@@ -8,9 +8,9 @@ license = "GPL-3.0-only"
 [dependencies]
 axum = "0.8"
 base64 = "0.22"
-eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu_no_default_features", "x11", "wayland", "default_fonts", "clipboard", "links"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu_no_default_features", "x11", "wayland", "default_fonts", "system_fonts", "clipboard", "links"] }
 egui = "0.38"
-egui-phosphor = "0.15"
+egui-phosphor = { version = "0.15", features = ["fill"] }
 flate2 = "1"
 innertube-rs = "0.14.1"
 quick-xml = "0.41"
@@ -33,6 +33,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sy
 tokio-util = { version = "0.7", features = ["rt"] }
 # Only selects the graphics backends eframe uses; machines without them fall back to glow.
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "dx12", "vulkan"] }
+# Only for Google Translate, which turns most requests made through rustls away. Kept apart
+# from reqwest, where the system's TLS would replace rustls for every other connection.
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]

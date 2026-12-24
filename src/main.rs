@@ -143,6 +143,9 @@ async fn run_services(
             eprintln!("\n[rustoke] กำลังปิด...");
             shared.request_shutdown();
         });
+    } else {
+        // Only the desktop windows show lyrics.
+        tokio::spawn(state::translation_loop(shared.clone()));
     }
     shared.shutdown.cancelled().await;
     // Give child processes and open connections a moment to stop.

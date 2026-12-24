@@ -18,6 +18,8 @@ pub const ACCENT: Color32 = Color32::from_rgb(199, 244, 100);
 pub const ACCENT_INK: Color32 = Color32::from_rgb(16, 16, 17);
 pub const RED: Color32 = Color32::from_rgb(248, 113, 113);
 
+const SOLID_ICONS: &str = "phosphor-fill";
+
 fn configure_fonts(fonts: &mut egui::FontDefinitions) {
     fonts.font_data.insert(
         "noto_thai".to_owned(),
@@ -32,6 +34,9 @@ fn configure_fonts(fonts: &mut egui::FontDefinitions) {
         ))),
     );
     egui_phosphor::add_to_fonts(fonts, egui_phosphor::Variant::Regular);
+
+    let solid = egui_phosphor::Variant::Fill.font_bytes();
+    egui_phosphor::add_font_bytes_as_family(fonts, SOLID_ICONS, solid);
 
     // The bundled Noto Sans Thai files only contain Thai glyphs (no Latin
     // letters, digits or `_`). Latin text must fall back to Ubuntu-Light
@@ -66,6 +71,11 @@ fn bold_family() -> FontFamily {
 
 pub fn bold(size: f32) -> FontId {
     FontId::new(size, bold_family())
+}
+
+/// Filled icons, for the same characters as the usual outlined ones.
+pub fn solid_icon(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(SOLID_ICONS.into()))
 }
 
 pub fn alpha(color: Color32, a: u8) -> Color32 {
@@ -127,7 +137,7 @@ mod tests {
             ui.ctx().fonts_mut(|fonts| {
                 let font = FontId::proportional(32.0);
                 let icons = crate::gui::cheers::LOOK.map(|(icon, _)| icon);
-                for symbol in icons.into_iter().chain(["•"]) {
+                for symbol in icons.into_iter().chain([crate::gui::karaoke::BREAK_ICON]) {
                     assert!(fonts.has_glyphs(&font, symbol), "no glyph for {symbol:?}");
                 }
             });

@@ -1,9 +1,11 @@
 //! Desktop window (egui): stage, side panels and dialogs.
 
 mod add_dialog;
+mod blur;
 mod cheers;
 mod history_panel;
 mod idle;
+mod karaoke;
 mod lyrics_dialog;
 mod player_bar;
 mod qr_panel;
@@ -28,6 +30,7 @@ use crate::model::Song;
 use crate::state::{QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
 use history_panel::HistoryPanel;
+use karaoke::Timeline;
 use lyrics_dialog::{LyricsDialog, LyricsTarget};
 use qr_panel::QrPanel;
 use settings_panel::SettingsPanel;
@@ -277,23 +280,21 @@ impl eframe::App for RustokeApp {
 }
 
 /// Time until the picture changes by itself: the playback clock, or exactly
-/// when the next lyric line starts if that is sooner.
+/// when the lyrics start to move if that is sooner.
 fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
     if !engine.playing {
         return IDLE_REPAINT;
     }
-    if let Some(song) = current.filter(|song| !song.mode.is_video())
-        && song
-            .lyrics
-            .is_animating(engine.position_secs - song.lyrics_offset_secs())
-    {
+    let Some(song) = current.filter(|song| !song.mode.is_video()) else {
+        return PLAYING_REPAINT;
+    };
+    let timeline = Timeline::new(&song.lyrics, song.duration_secs);
+    let position = engine.position_secs - song.lyrics_offset_secs();
+    if timeline.is_animating(position) {
         return ANIMATION_REPAINT;
     }
-    current
-        .and_then(|song| {
-            let position = engine.position_secs - song.lyrics_offset_secs();
-            song.lyrics.secs_until_next_line(position)
-        })
+    timeline
+        .secs_until_change(position)
         .map(|secs| Duration::from_secs_f64(secs / engine.speed.max(0.1) as f64))
         .map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT))
 }
