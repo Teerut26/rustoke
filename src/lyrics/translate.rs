@@ -72,9 +72,7 @@ impl Language {
             Self::Thai => matches!(c, '\u{0E00}'..='\u{0E7F}'),
             Self::English => false,
             Self::Japanese => is_kana(c) || kana && is_han(c),
-            Self::Korean => {
-                matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7AF}')
-            }
+            Self::Korean => is_hangul(c),
             Self::Chinese => !kana && is_han(c),
         };
         let letters = line.chars().filter(|c| c.is_alphabetic());
@@ -85,6 +83,21 @@ impl Language {
         }
         same * 2 > all
     }
+
+    /// Whether a translation still has letters of another language in it, as
+    /// services answer when they take a line for a language it is not in.
+    fn is_garbled(self, text: &str) -> bool {
+        text.chars().any(|c| match self {
+            Self::Japanese => is_hangul(c),
+            Self::Korean => is_kana(c) || is_han(c),
+            Self::Chinese => is_hangul(c) || is_kana(c),
+            Self::Thai | Self::English => is_hangul(c) || is_kana(c) || is_han(c),
+        })
+    }
+}
+
+fn is_hangul(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7AF}')
 }
 
 fn is_kana(c: char) -> bool {
@@ -137,28 +150,34 @@ pub async fn translate(
     if wanted.is_empty() {
         return Ok(Translation { language, lines });
     }
-    if let Some(kept) = translation_cache::load(cache, &wanted, language) {
+    // Older versions kept garbled lines too: those songs are asked for again.
+    let kept = translation_cache::load(cache, &wanted, language)
+        .filter(|kept| !kept.values().any(|text| language.is_garbled(text)));
+    if let Some(kept) = kept {
         lines.extend(kept);
         return Ok(Translation { language, lines });
     }
 
     let mut translated = HashMap::new();
-    let mut missing = wanted.clone();
-    let unison = ask_unison(http, &wanted, language).await;
-    match &unison {
-        Ok(answers) => {
-            missing.clear();
-            for (line, answer) in wanted.iter().zip(answers) {
-                match answer {
-                    Answer::Translated(text) => {
-                        translated.insert(line.to_string(), text.clone());
+    let mut missing = Vec::new();
+    for (_, group) in by_source(&wanted) {
+        match ask_unison(http, &group, language).await {
+            Ok(answers) => {
+                for (line, answer) in group.into_iter().zip(answers) {
+                    match answer {
+                        Answer::Translated(text) => {
+                            translated.insert(line.to_string(), text);
+                        }
+                        Answer::Same => {}
+                        Answer::Missing => missing.push(line),
                     }
-                    Answer::Same => {}
-                    Answer::Missing => missing.push(line),
                 }
             }
+            Err(error) => {
+                eprintln!("[lyrics] Unison: {error}");
+                missing.extend(group);
+            }
         }
-        Err(error) => eprintln!("[lyrics] Unison: {error}"),
     }
     match ask_google(&missing, language).await {
         Ok(found) => {
@@ -168,7 +187,7 @@ pub async fn translate(
             }
         }
         // Some lines are better than none, but the rest is asked for next time.
-        Err(error) if unison.is_ok() && !translated.is_empty() => {
+        Err(error) if !translated.is_empty() => {
             eprintln!("[lyrics] แปลได้ไม่ครบทุกบรรทัด: {error}");
         }
         Err(error) => return Err(error),
@@ -224,10 +243,11 @@ async fn ask_unison(
     let response = request.send().await.and_then(|r| r.error_for_status());
     let response = response.map_err(|e| e.without_url().to_string())?;
     let answer = response.json().await;
-    read_unison(&answer.map_err(|e| e.without_url().to_string())?, lines)
+    let answer = answer.map_err(|e| e.without_url().to_string())?;
+    read_unison(&answer, lines, language)
 }
 
-fn read_unison(answer: &Value, lines: &[&str]) -> Result<Vec<Answer>, String> {
+fn read_unison(answer: &Value, lines: &[&str], language: Language) -> Result<Vec<Answer>, String> {
     let rows = answer["lines"].as_array().ok_or("no lines")?;
     if rows.len() != lines.len() {
         return Err(format!("{} lines for {}", rows.len(), lines.len()));
@@ -239,6 +259,7 @@ fn read_unison(answer: &Value, lines: &[&str]) -> Result<Vec<Answer>, String> {
         match row["translation"].as_str().map(str::trim) {
             None | Some("") => Answer::Missing,
             Some(text) if plain_form(text) == plain_form(line) => Answer::Same,
+            Some(text) if language.is_garbled(text) => Answer::Missing,
             Some(text) => Answer::Translated(text.to_string()),
         }
     };
@@ -250,14 +271,14 @@ async fn ask_google(lines: &[&str], language: Language) -> Result<HashMap<String
     // A stack, so that a batch that comes back garbled can be cut in two.
     let mut batches = batches(lines);
     batches.reverse();
-    while let Some(batch) = batches.pop() {
-        let answer = ask(batch.join("\n"), language).await?;
+    while let Some((source, batch)) = batches.pop() {
+        let answer = ask(batch.join("\n"), source, language).await?;
         match read_answer(&answer, &batch, language)? {
             Some(found) => translated.extend(found),
             None if batch.len() > 1 => {
                 let (first, second) = batch.split_at(batch.len() / 2);
-                batches.push(second.to_vec());
-                batches.push(first.to_vec());
+                batches.push((source, second.to_vec()));
+                batches.push((source, first.to_vec()));
             }
             None => {}
         }
@@ -283,36 +304,65 @@ fn wanted_lines(lyrics: &Lyrics, language: Language) -> Vec<&str> {
         .collect()
 }
 
-/// Group lines into requests. The service guesses one language per request, so
-/// English lines of, say, a Korean song go separately.
-fn batches<'a>(lines: &[&'a str]) -> Vec<Vec<&'a str>> {
-    let latin = |line: &&str| {
-        let mut letters = line.chars().filter(|c| c.is_alphabetic());
-        letters.all(|c| c < '\u{0250}' || matches!(c, '\u{1E00}'..='\u{1EFF}'))
+/// Lines by the language they are in, as far as their letters tell. The
+/// services guess one language per request, so the few Korean lines of a mostly
+/// English song would be read as English.
+fn by_source<'a>(lines: &[&'a str]) -> Vec<(&'static str, Vec<&'a str>)> {
+    let latin = |c: char| c < '\u{0250}' || matches!(c, '\u{1E00}'..='\u{1EFF}');
+    let kana = lines.iter().any(|line| line.chars().any(is_kana));
+    let source = |line: &str| {
+        let has = |test: fn(char) -> bool| line.chars().any(test);
+        if has(is_hangul) {
+            "ko"
+        } else if has(is_kana) || kana && has(is_han) {
+            "ja"
+        } else if line.chars().filter(|c| c.is_alphabetic()).all(latin) {
+            // Many languages share these letters.
+            LATIN
+        } else {
+            "auto"
+        }
     };
-    let (latin, other): (Vec<&str>, Vec<&str>) = lines.iter().copied().partition(latin);
-    let mut batches: Vec<Vec<&str>> = Vec::new();
-    for group in [other, latin] {
-        let mut room = 0;
+    let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+    for line in lines {
+        let source = source(line);
+        match groups.iter_mut().find(|(other, _)| *other == source) {
+            Some((_, group)) => group.push(line),
+            None => groups.push((source, vec![line])),
+        }
+    }
+    groups
+}
+
+const LATIN: &str = "latin";
+
+/// Requests for Google, each with the language its lines are in.
+fn batches<'a>(lines: &[&'a str]) -> Vec<(&'static str, Vec<&'a str>)> {
+    let mut batches = Vec::new();
+    for (source, group) in by_source(lines) {
+        let source = if source == LATIN { "auto" } else { source };
+        let mut batch = Vec::new();
+        let mut size = 0;
         for line in group {
             let chars = line.chars().count() + 1;
-            if room < chars || batches.is_empty() {
-                batches.push(Vec::new());
-                room = MAX_CHARS.max(chars);
+            if size + chars > MAX_CHARS && !batch.is_empty() {
+                batches.push((source, std::mem::take(&mut batch)));
+                size = 0;
             }
-            room -= chars;
-            batches.last_mut().expect("just added").push(line);
+            size += chars;
+            batch.push(line);
         }
+        batches.push((source, batch));
     }
     batches
 }
 
-async fn ask(text: String, language: Language) -> Result<Value, String> {
-    let request = tokio::task::spawn_blocking(move || ask_blocking(&text, language));
+async fn ask(text: String, source: &'static str, language: Language) -> Result<Value, String> {
+    let request = tokio::task::spawn_blocking(move || ask_blocking(&text, source, language));
     request.await.map_err(|e| format!("แปลไม่สำเร็จ: {e}"))?
 }
 
-fn ask_blocking(text: &str, language: Language) -> Result<Value, String> {
+fn ask_blocking(text: &str, source: &str, language: Language) -> Result<Value, String> {
     static AGENT: LazyLock<Agent> = LazyLock::new(|| {
         let tls = TlsConfig::builder()
             .provider(TlsProvider::NativeTls)
@@ -325,7 +375,7 @@ fn ask_blocking(text: &str, language: Language) -> Result<Value, String> {
     });
     let query = [
         ("client", "gtx"),
-        ("sl", "auto"),
+        ("sl", source),
         ("tl", language.code()),
         ("dt", "t"),
     ];
@@ -361,7 +411,9 @@ fn read_answer(
         return Ok(None);
     }
     let pairs = batch.iter().zip(translated);
-    let changed = pairs.filter(|(from, to)| !to.is_empty() && plain_form(from) != plain_form(to));
+    let changed = pairs.filter(|(from, to)| {
+        !to.is_empty() && !language.is_garbled(to) && plain_form(from) != plain_form(to)
+    });
     Ok(Some(
         changed
             .map(|(from, to)| (from.to_string(), to.to_string()))
@@ -413,12 +465,20 @@ mod tests {
     #[test]
     fn batches_keep_scripts_apart_and_stay_small() {
         assert_eq!(
-            batches(&["hello", "사랑해", "café"]),
-            [vec!["사랑해"], vec!["hello", "café"]]
+            batches(&["hello", "사랑해 baby", "café", "永遠", "夜に", "любовь"]),
+            [
+                ("auto", vec!["hello", "café"]),
+                ("ko", vec!["사랑해 baby"]),
+                ("ja", vec!["永遠", "夜に"]),
+                ("auto", vec!["любовь"]),
+            ]
         );
         assert!(batches(&[]).is_empty());
         let long = "a".repeat(900);
-        let sizes: Vec<_> = batches(&[long.as_str(); 5]).iter().map(Vec::len).collect();
+        let sizes: Vec<_> = batches(&[long.as_str(); 5])
+            .iter()
+            .map(|(_, b)| b.len())
+            .collect();
         assert_eq!(sizes, [2, 2, 1]);
         assert_eq!(batches(&[long.repeat(6).as_str()]).len(), 1);
     }
@@ -465,12 +525,67 @@ mod tests {
             {"translation": "La la!", "needsTranslation": true},
             {"translation": null, "needsTranslation": true},
             {"translation": null, "needsTranslation": false},
+            {"translation": "อูรี 둘이 나란히", "needsTranslation": true},
         ]});
-        let read = read_unison(&answer, &["Hello", "la la", "x", "y"]).unwrap();
+        let read = |lines: &[&str]| read_unison(&answer, lines, Language::Thai);
         let hello = Answer::Translated("สวัสดี".into());
-        assert_eq!(read, [hello, Answer::Same, Answer::Missing, Answer::Same]);
-        assert!(read_unison(&answer, &["Hello"]).is_err());
-        assert!(read_unison(&json!({"error": "no"}), &["Hello"]).is_err());
+        assert_eq!(
+            read(&["Hello", "la la", "x", "y", "우리 둘이 나란히"]).unwrap(),
+            [
+                hello,
+                Answer::Same,
+                Answer::Missing,
+                Answer::Same,
+                // Taken for English and only half spelled out.
+                Answer::Missing,
+            ]
+        );
+        assert!(read(&["Hello"]).is_err());
+        assert!(read_unison(&json!({"error": "no"}), &["Hello"], Language::Thai).is_err());
+    }
+
+    #[test]
+    fn garbled_translations_are_noticed() {
+        assert!(Language::Thai.is_garbled("보อีจิ (봐)"));
+        assert!(Language::Thai.is_garbled("しょがない"));
+        assert!(!Language::Thai.is_garbled("เราสองคนเคียงข้างกัน baby"));
+        assert!(!Language::Japanese.is_garbled("二人で並んで"));
+        assert!(!Language::Chinese.is_garbled("我们俩并肩"));
+        assert!(!Language::Korean.is_garbled("우리 둘이"));
+    }
+
+    #[tokio::test]
+    #[ignore = "needs the internet"]
+    async fn live_korean_lines_of_an_english_song() {
+        let korean = [
+            "우리 둘이 나란히",
+            "보이지 (봐)",
+            "누구보다도",
+            "떨리는 지금도",
+        ];
+        let song = plain(&format!(
+            "I'm super shy\nFollow me\nYou're on my mind all the time\nLooking pretty\n{}",
+            korean.join("\n")
+        ));
+        let http = reqwest::Client::new();
+        let cache = std::env::temp_dir().join(format!("rustoke-live-{}", uuid::Uuid::new_v4()));
+        // As kept by the versions that sent all the lines at once.
+        let wanted = wanted_lines(&song, Language::Thai);
+        let old = HashMap::from([(korean[0].to_string(), "อูรี 둘이 나란히".to_string())]);
+        translation_cache::store(&cache, &wanted, Language::Thai, &old).unwrap();
+        let google = ask_google(&korean, Language::Thai).await;
+        println!("Google: {google:?}");
+        let found = translate(&http, &cache, &song, Language::Thai).await;
+        let _ = std::fs::remove_dir_all(&cache);
+        let found = found.unwrap();
+        for line in wanted {
+            println!("{line} = {:?}", found.line(line));
+            assert!(
+                found
+                    .line(line)
+                    .is_some_and(|t| !Language::Thai.is_garbled(t))
+            );
+        }
     }
 
     #[tokio::test]
