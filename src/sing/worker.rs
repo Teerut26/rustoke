@@ -8,28 +8,36 @@ use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ort::environment::Environment;
 use ort::session::Session;
+use ort::session::builder::{GraphOptimizationLevel, SessionBuilder};
 use ort::value::Tensor;
 use realfft::num_complex::Complex32;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
-use super::client::Ep;
+use super::client::{Ep, Planar};
 use super::{MODEL_RATE, Model, SEGMENT, proto};
+use crate::beat::worker as beat;
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const FLAG: &str = "--sing-worker";
 
-/// Run the worker if the app was started as one. Never returns then.
+/// Run a worker, for separation or for beats, if the app was started as one. Never
+/// returns then.
 pub fn run_if_asked() {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if args.first().is_none_or(|a| a != FLAG) {
-        return;
-    }
-    let code = match main(&args[1..]) {
+    let work = match args.first().and_then(|a| a.to_str()) {
+        Some(FLAG) => main,
+        Some(beat::FLAG) => beat::main,
+        _ => return,
+    };
+    lower_priority();
+    end_with_app();
+    let code = match work(&args[1..]) {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("sing worker: {e}");
+            eprintln!("worker: {e}");
             let _ = proto::write_failed(&mut std::io::stdout().lock(), &e.to_string());
             1
         }
@@ -46,16 +54,20 @@ fn main(args: &[OsString]) -> Result<()> {
         .ok_or_else(|| format!("unknown model {model_id:?}"))?;
     let ep = Ep::from_arg(&ep.to_string_lossy()).ok_or_else(|| format!("unknown ep {ep:?}"))?;
     let threads: usize = threads.to_string_lossy().parse().unwrap_or(2);
-    lower_priority();
-    end_with_app();
 
     let mut sep = Mdx::load(&runtime, Path::new(model_file), model, ep, threads)?;
+    serve(ep, |rate, l, r| separate(&mut sep, rate, l, r))
+}
+
+/// Say that the model is loaded on `ep`, then answer requests until the app closes
+/// the pipe.
+pub fn serve(ep: Ep, mut answer: impl FnMut(u32, &[f32], &[f32]) -> Result<Planar>) -> Result<()> {
     let mut out = BufWriter::with_capacity(1 << 20, std::io::stdout().lock());
     proto::write_ready(&mut out, ep.code())?;
     let mut input = BufReader::with_capacity(1 << 20, std::io::stdin().lock());
     while let Some((rate, l, r)) = proto::read_request(&mut input)? {
-        match separate(&mut sep, rate, &l, &r) {
-            Ok((vl, vr)) => proto::write_vocal(&mut out, &vl, &vr)?,
+        match answer(rate, &l, &r) {
+            Ok((l, r)) => proto::write_vocal(&mut out, &l, &r)?,
             // Unrecoverable for this session (DirectML's device lost, say): the app
             // starts another worker, on the CPU if this one was on the GPU.
             Err(e) => return Err(e),
@@ -134,6 +146,31 @@ pub fn resample(l: &[f32], r: &[f32], from: u32, to: u32) -> Result<(Vec<f32>, V
     ))
 }
 
+/// Load ONNX Runtime from its folder.
+pub fn open_runtime(runtime: &Path) -> Result<Environment> {
+    let lib = runtime.join(super::files::RUNTIME_LIB);
+    let env = ort::init_from(&lib)
+        .map_err(|e| format!("load {}: {e}", lib.display()))?
+        .with_name("rustoke-worker")
+        .build();
+    Ok(env.map_err(|e| e.to_string())?)
+}
+
+/// Run on `threads` of the CPU, which sleep while there is nothing to do.
+fn on_cpu(b: SessionBuilder, threads: usize) -> Result<SessionBuilder> {
+    let e = |e: ort::Error<SessionBuilder>| e.to_string();
+    let b = b.with_intra_threads(threads).map_err(e)?;
+    let b = b.with_inter_threads(1).map_err(e)?;
+    Ok(b.with_intra_op_spinning(false).map_err(e)?)
+}
+
+/// For a model on the CPU.
+pub fn cpu_session(env: &Environment, threads: usize) -> Result<SessionBuilder> {
+    let b = Session::builder(env).map_err(|e| e.to_string())?;
+    let b = b.with_optimization_level(GraphOptimizationLevel::Level3);
+    on_cpu(b.map_err(|e| e.to_string())?, threads)
+}
+
 /// MDX-Net: the STFT is outside the graph. Input and output `[1, 4, dim_f, dim_t]` with
 /// channels (L re, L im, R re, R im), periodic Hann, hop 1024, centered (reflect pad).
 struct Mdx {
@@ -154,20 +191,15 @@ impl Mdx {
         ep: Ep,
         threads: usize,
     ) -> Result<Self> {
-        let lib = runtime.join(super::files::RUNTIME_LIB);
         if ep == Ep::DirectMl {
             ort::util::preload_dylib(runtime.join("DirectML.dll"))
                 .map_err(|e| format!("load DirectML.dll: {e}"))?;
         }
-        let env = ort::init_from(&lib)
-            .map_err(|e| format!("load {}: {e}", lib.display()))?
-            .with_name("rustoke-sing")
-            .build()
-            .map_err(|e| e.to_string())?;
-        let e = |e: ort::Error<ort::session::builder::SessionBuilder>| e.to_string();
+        let env = open_runtime(runtime)?;
+        let e = |e: ort::Error<SessionBuilder>| e.to_string();
         let mut b = Session::builder(&env)
             .map_err(|e| e.to_string())?
-            .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level3)
+            .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(e)?
             .with_dimension_override("batch_size", 1)
             .map_err(e)?;
@@ -186,13 +218,7 @@ impl Mdx {
                 .map_err(e)?
                 .with_execution_providers([ort::ep::CoreML::default().build().error_on_failure()])
                 .map_err(e)?,
-            _ => b
-                .with_intra_threads(threads)
-                .map_err(e)?
-                .with_inter_threads(1)
-                .map_err(e)?
-                .with_intra_op_spinning(false)
-                .map_err(e)?,
+            _ => on_cpu(b, threads)?,
         };
         let s = b.commit_from_file(model_file).map_err(|e| e.to_string())?;
         let inp = s

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 mod audio;
+mod beat;
 mod config;
 mod gui;
 mod installer;
@@ -25,7 +26,7 @@ use state::{Cmd, Shared};
 use tokio::sync::mpsc;
 
 fn main() {
-    // Started by this program itself, to separate vocals.
+    // Started by this program itself, to separate vocals or to find beats.
     sing::worker::run_if_asked();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().skip(1).any(|a| a == "--help" || a == "-h") {
@@ -79,6 +80,14 @@ fn run(cfg: Config) -> Result<(), String> {
         .name("rustoke-separation".to_string())
         .spawn(move || state::separation_loop(&separation.0, &separation.1))
         .expect("spawn separation thread");
+    if !headless {
+        // Only the desktop windows show the beats.
+        let beats = (shared.clone(), runtime.handle().clone());
+        std::thread::Builder::new()
+            .name("rustoke-beats".to_string())
+            .spawn(move || state::beat_loop(&beats.0, &beats.1))
+            .expect("spawn beat thread");
+    }
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let services = run_services(shared.clone(), listener, cmd_rx);
     let runtime_thread = std::thread::Builder::new()

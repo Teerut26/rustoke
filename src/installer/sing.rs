@@ -30,10 +30,17 @@ pub(super) async fn install(
     model: &'static Model,
     cancel: &CancellationToken,
 ) -> Result<(), InstallError> {
+    fetch(shared, files::plan(model), cancel).await
+}
+
+async fn fetch(
+    shared: &Shared,
+    mut missing: Vec<(PathBuf, Asset)>,
+    cancel: &CancellationToken,
+) -> Result<(), InstallError> {
     if !files::supported() {
         return Err(InstallError::Failed("เครื่องรุ่นนี้ยังตัดเสียงร้องไม่ได้".to_string()));
     }
-    let mut missing = files::plan(model);
     missing.retain(|(path, asset)| !files::in_place(path, asset));
     if missing.is_empty() {
         return Ok(());
@@ -96,11 +103,17 @@ pub async fn ensure_separation_ready(
     Ok(())
 }
 
+/// The same for the beat counter.
+pub async fn ensure_beat_ready(shared: &Shared, cancel: &CancellationToken) -> Result<(), String> {
+    let _guard = or_cancelled(cancel, shared.install_lock.lock()).await?;
+    Ok(fetch(shared, files::beat_plan(), cancel).await?)
+}
+
 /// Delete files that are not what they should be, so that they are downloaded
 /// again. Returns whether there were any.
-pub fn remove_damaged(model: &Model) -> bool {
+pub fn remove_damaged(plan: Vec<(PathBuf, Asset)>) -> bool {
     let mut any = false;
-    for (path, asset) in files::plan(model) {
+    for (path, asset) in plan {
         if sha256(&path).is_ok_and(|sha| sha != asset.sha256) {
             eprintln!("[sing] ไฟล์ {} เสียหาย จะดาวน์โหลดใหม่", asset.file);
             any |= std::fs::remove_file(&path).is_ok();

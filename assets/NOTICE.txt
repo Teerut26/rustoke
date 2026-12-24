@@ -27,3 +27,6 @@ ONNX Runtime (https://github.com/microsoft/onnxruntime), Copyright (c) Microsoft
 DirectML (Windows only, https://www.nuget.org/packages/Microsoft.AI.DirectML), under Microsoft's own license terms.
 Kim_Vocal_2 and UVR_MDXNET_KARA_2 vocal separation models, from the Ultimate Vocal Remover model
 repository (https://github.com/TRvlvr/model_repo).
+Beat This! beat tracking model, small0 (https://github.com/CPJKU/beat_this), Copyright (c) 2024 Institute of
+Computational Perception, JKU Linz, MIT License, as converted to ONNX at
+https://huggingface.co/jenila-ai/beat-this-small0-onnx.

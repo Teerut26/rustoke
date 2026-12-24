@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
+use crate::beat;
 use crate::lyrics::Translation;
 use crate::sing::Stems;
 
@@ -240,6 +241,8 @@ pub struct Song {
     pub workdir: PathBuf,
     /// The downloaded sound and its vocal, in modes that remove it.
     pub stems: Option<Arc<Stems>>,
+    /// Its beats, as far as they are known.
+    pub beats: Arc<beat::Track>,
     /// Shared so UI snapshots do not copy the whole text.
     pub lyrics: Arc<Lyrics>,
     /// What those lyrics mean, when the host wants it shown.

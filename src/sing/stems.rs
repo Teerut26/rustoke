@@ -225,9 +225,13 @@ impl Stems {
     /// The song's own sound for region `index`, as long as the model wants it
     /// (shorter at the end of the song).
     pub fn segment(&self, index: usize) -> Result<Planar, String> {
-        let start = index * self.step;
-        let frames = self.length().arrived.saturating_sub(start);
-        let sound = read_frames(&self.mix, start, frames.min(self.segment), MIX_SCALE)
+        self.part(index * self.step, self.segment)
+    }
+
+    /// The song's own sound from frame `start` on, at most `frames` of it.
+    pub fn part(&self, start: usize, frames: usize) -> Result<Planar, String> {
+        let there = self.length().arrived.saturating_sub(start);
+        let sound = read_frames(&self.mix, start, frames.min(there), MIX_SCALE)
             .map_err(|e| format!("อ่านไฟล์เสียงไม่สำเร็จ: {e}"))?;
         Ok(sound.into_iter().map(|[l, r]| (l, r)).unzip())
     }

@@ -6,6 +6,7 @@ use eframe::egui::{
 use eframe::egui_wgpu::RenderState;
 use egui_phosphor::regular as icons;
 
+use super::beat_counter;
 use super::karaoke::{self, Timeline};
 use super::lyrics_dialog::LyricsTarget;
 use super::theme::*;
@@ -32,6 +33,7 @@ pub fn show(
 ) {
     header(ui, view, song, requests);
     ui.add_space(12.0);
+    let area = ui.available_rect_before_wrap();
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
@@ -49,6 +51,7 @@ pub fn show(
             Some(hint),
         );
     }
+    beat_counter::show(ui, area, view, song, true);
 }
 
 /// The stage without controls, for the separate karaoke window.
@@ -58,6 +61,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
         truncated(ui, text(song_meta(song), 17.0, MUTED));
     });
     ui.add_space(12.0);
+    let area = ui.available_rect_before_wrap();
     if song.mode.is_video() {
         picture.show(ui, view.shared.video.error().as_deref());
     } else {
@@ -74,6 +78,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
             None,
         );
     }
+    beat_counter::show(ui, area, view, song, false);
 }
 
 fn song_meta(song: &Song) -> String {

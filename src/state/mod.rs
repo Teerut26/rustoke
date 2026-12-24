@@ -1,6 +1,7 @@
 //! Application hub: everything the web server, desktop UI and background tasks
 //! share, plus the queue, preparation pipeline and playback scheduler.
 
+mod beats;
 mod control;
 mod deps;
 mod director;
@@ -16,7 +17,7 @@ mod youtube;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -33,6 +34,7 @@ use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
 use crate::ytm::Ytm;
 
+pub use beats::beat_loop;
 pub use control::Control;
 pub use deps::{dependency_check_task, refresh_dependencies};
 pub use director::director_loop;
@@ -104,6 +106,7 @@ pub struct Shared {
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
     lyric_font: Mutex<LyricFont>,
+    beat_counter: AtomicBool,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
     /// Wakes the translation task when the setting changes.
@@ -167,6 +170,7 @@ impl Shared {
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
+            beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),
@@ -230,6 +234,17 @@ impl Shared {
     pub fn set_lyric_font(&self, font: LyricFont) -> Result<(), String> {
         config::save_lyric_font(font)?;
         *self.lyric_font.lock().unwrap() = font;
+        Ok(())
+    }
+
+    /// Whether the beats are counted on screen.
+    pub fn beat_counter(&self) -> bool {
+        self.beat_counter.load(Ordering::Relaxed)
+    }
+
+    pub fn set_beat_counter(&self, on: bool) -> Result<(), String> {
+        config::save_beat_counter_off(!on)?;
+        self.beat_counter.store(on, Ordering::Relaxed);
         Ok(())
     }
 

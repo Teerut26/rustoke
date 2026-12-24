@@ -146,11 +146,27 @@ pub fn supported() -> bool {
     RUNTIME.is_some()
 }
 
+/// The small model of "Beat This!", for the beat counter. MIT licence.
+const BEAT_MODEL: Asset = Asset {
+    file: "beat_this_small0.onnx",
+    url: "https://huggingface.co/jenila-ai/beat-this-small0-onnx/resolve/a1e1e4a99a55e167f4a7dc2df254ae404c2729ec/beat_this_small0.onnx",
+    entry: None,
+    size: 10_401_066,
+    download: 10_401_066,
+    sha256: "1dbbac9e2410debf083d4002f2c2b12b61a42b3cde9b0f6fb27cc9e1b61e7517",
+};
+
+pub fn beat_model_path() -> PathBuf {
+    dir().join("models").join(BEAT_MODEL.file)
+}
+
+/// Every file the beat counter needs, and where it goes.
+pub fn beat_plan() -> Vec<(PathBuf, Asset)> {
+    with_runtime(beat_model_path(), BEAT_MODEL)
+}
+
 /// Every file `model` needs, and where it goes.
 pub fn plan(model: &Model) -> Vec<(PathBuf, Asset)> {
-    let Some(runtime) = &RUNTIME else {
-        return Vec::new();
-    };
     let weights = Asset {
         file: model.file,
         url: model.url,
@@ -159,10 +175,17 @@ pub fn plan(model: &Model) -> Vec<(PathBuf, Asset)> {
         download: model.size,
         sha256: model.sha256,
     };
+    with_runtime(model_path(model), weights)
+}
+
+fn with_runtime(path: PathBuf, weights: Asset) -> Vec<(PathBuf, Asset)> {
+    let Some(runtime) = &RUNTIME else {
+        return Vec::new();
+    };
     let runtime = runtime.assets.iter();
     runtime
         .map(|asset| (runtime_dir().join(asset.file), *asset))
-        .chain([(model_path(model), weights)])
+        .chain([(path, weights)])
         .collect()
 }
 
@@ -173,10 +196,15 @@ pub fn in_place(path: &Path, asset: &Asset) -> bool {
 }
 
 pub fn installed(model: &Model) -> bool {
-    supported()
-        && plan(model)
-            .iter()
-            .all(|(path, asset)| in_place(path, asset))
+    all_in_place(&plan(model))
+}
+
+pub fn beat_installed() -> bool {
+    all_in_place(&beat_plan())
+}
+
+fn all_in_place(plan: &[(PathBuf, Asset)]) -> bool {
+    supported() && plan.iter().all(|(path, asset)| in_place(path, asset))
 }
 
 #[cfg(test)]
@@ -194,5 +222,9 @@ mod tests {
             assert!(has(runtime_dir().join(RUNTIME_LIB)));
             assert!(plan.iter().all(|(_, a)| a.sha256.len() == 64));
         }
+        // Both use the same runtime.
+        let beat = beat_plan();
+        assert_eq!(beat.len(), plan(&MODELS[0]).len());
+        assert!(beat.iter().any(|(p, _)| *p == beat_model_path()));
     }
 }

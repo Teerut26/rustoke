@@ -10,6 +10,7 @@ use super::queue::pick_candidate;
 use super::youtube::REFUSED_RETRY_WINDOW;
 use super::{Cmd, Shared};
 use crate::audio::{EngineHandle, StereoFrame, parse_pcm_f32le_stereo};
+use crate::beat::Mono;
 use crate::installer;
 use crate::media::run_command;
 use crate::model::{PlayMode, Song, SongStatus};
@@ -163,6 +164,10 @@ impl Shared {
         };
         if song.mode == PlayMode::Video {
             let (video, pcm) = video.ok_or("ไม่ได้รับข้อมูลเสียงจากวิดีโอ".to_string())?;
+            song.beats.set_sound(Some(Mono {
+                rate: self.engine.output_rate().max(8000),
+                samples: pcm.iter().map(|[l, r]| (l + r) / 2.0).collect(),
+            }));
             self.load_blocking(move |engine| engine.load_pcm(pcm))
                 .await
                 .map_err(|e| format!("โหลดเสียงจากสตรีมวิดีโอไม่สำเร็จ: {e}"))?;

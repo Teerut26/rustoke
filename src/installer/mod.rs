@@ -18,7 +18,7 @@ use crate::state::{Shared, refresh_dependencies};
 pub use ffmpeg::ensure_ffmpeg_ready;
 pub use paths::{app_data_dir, resolve_cloudflared, resolve_ffmpeg};
 use process::or_cancelled;
-pub use sing::{ensure_separation_ready, remove_damaged};
+pub use sing::{ensure_beat_ready, ensure_separation_ready, remove_damaged};
 
 /// Something the installer can set up.
 #[derive(Clone, Copy, Debug)]

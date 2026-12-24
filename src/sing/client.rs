@@ -2,6 +2,7 @@
 //! crashes, hangs (a GPU reset) or cannot start on the GPU is replaced by one on
 //! the CPU for the rest of the session.
 
+use std::ffi::OsString;
 use std::io::{BufReader, BufWriter};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -141,7 +142,7 @@ impl Client {
 }
 
 /// The worker process, killed when dropped.
-struct ChildConn {
+pub struct ChildConn {
     child: Arc<Mutex<Child>>,
     /// When the worker has to be done with what it is doing.
     deadline: Arc<Mutex<Option<Instant>>>,
@@ -158,6 +159,52 @@ impl Drop for ChildConn {
 }
 
 impl ChildConn {
+    /// Start this program as the worker `flag` and wait for its model to load on `ep`.
+    pub fn spawn(flag: &str, args: &[OsString], ep: Ep, log: &str) -> Result<Self, String> {
+        let exe = std::env::current_exe().map_err(|e| format!("หาตำแหน่งโปรแกรมไม่พบ: {e}"))?;
+        let log = std::fs::File::create(files::dir().join(log))
+            .map_or_else(|_| Stdio::null(), Stdio::from);
+        let mut cmd = Command::new(exe);
+        cmd.arg(flag)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(log);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+            cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+        }
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("เริ่มตัวแยกเสียงไม่สำเร็จ: {e}"))?;
+        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            return Err("เริ่มตัวแยกเสียงไม่สำเร็จ".to_string());
+        };
+        let mut conn = ChildConn {
+            child: Arc::new(Mutex::new(child)),
+            deadline: Arc::default(),
+            stdin: BufWriter::with_capacity(1 << 20, stdin),
+            stdout: BufReader::with_capacity(1 << 20, stdout),
+        };
+        conn.watch();
+        let got = conn.within(LOAD_LIMIT, |conn| proto::read_ready(&mut conn.stdout))?;
+        if got != ep.code() {
+            return Err(format!("ตัวแยกเสียงเริ่มผิดแบบ ({got})"));
+        }
+        Ok(conn)
+    }
+
+    /// Send one part of a song and wait for the answer.
+    pub fn ask(&mut self, rate: u32, l: &[f32], r: &[f32]) -> Result<Planar, String> {
+        self.within(SEGMENT_LIMIT, |conn| {
+            proto::write_request(&mut conn.stdin, rate, l, r)?;
+            proto::read_vocal(&mut conn.stdout)
+        })
+    }
+
     /// Run `work` on the pipes; a worker over the limit is killed, which ends it.
     fn within<T>(
         &mut self,
@@ -191,10 +238,11 @@ impl ChildConn {
 
 impl Conn for ChildConn {
     fn separate(&mut self, rate: u32, l: &[f32], r: &[f32]) -> Result<Planar, String> {
-        self.within(SEGMENT_LIMIT, |conn| {
-            proto::write_request(&mut conn.stdin, rate, l, r)?;
-            proto::read_vocal(&mut conn.stdout, l.len())
-        })
+        let vocal = self.ask(rate, l, r)?;
+        if vocal.0.len() != l.len() {
+            return Err("ตัวแยกเสียงตอบเสียงร้องมาไม่ครบ".to_string());
+        }
+        Ok(vocal)
     }
 }
 
@@ -208,41 +256,14 @@ fn threads() -> usize {
 /// Start a worker and wait for it to load its model.
 fn spawn_child(ep: Ep, model: &'static Model) -> Result<Box<dyn Conn>, String> {
     let started = Instant::now();
-    let exe = std::env::current_exe().map_err(|e| format!("หาตำแหน่งโปรแกรมไม่พบ: {e}"))?;
-    let log = std::fs::File::create(files::dir().join("worker.log"))
-        .map_or_else(|_| Stdio::null(), Stdio::from);
-    let mut cmd = Command::new(exe);
-    cmd.arg(worker::FLAG)
-        .arg(files::runtime_dir())
-        .arg(files::model_path(model))
-        .args([model.id, ep.arg(), &threads().to_string()])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(log);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
-        cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
-    }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("เริ่มตัวแยกเสียงไม่สำเร็จ: {e}"))?;
-    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err("เริ่มตัวแยกเสียงไม่สำเร็จ".to_string());
-    };
-    let mut conn = ChildConn {
-        child: Arc::new(Mutex::new(child)),
-        deadline: Arc::default(),
-        stdin: BufWriter::with_capacity(1 << 20, stdin),
-        stdout: BufReader::with_capacity(1 << 20, stdout),
-    };
-    conn.watch();
-    let got = conn.within(LOAD_LIMIT, |conn| proto::read_ready(&mut conn.stdout))?;
-    if got != ep.code() {
-        return Err(format!("ตัวแยกเสียงเริ่มผิดแบบ ({got})"));
-    }
+    let args = [
+        files::runtime_dir().into_os_string(),
+        files::model_path(model).into_os_string(),
+        model.id.into(),
+        ep.arg().into(),
+        threads().to_string().into(),
+    ];
+    let conn = ChildConn::spawn(worker::FLAG, &args, ep, "worker.log")?;
     eprintln!(
         "[sing] โหลดโมเดล {} บน {} แล้ว ({:.1}s)",
         model.id,

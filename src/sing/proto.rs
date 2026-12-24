@@ -1,7 +1,8 @@
 //! What the app and its separation worker say to each other over the worker's stdin and stdout.
 //! Little-endian. The worker first answers with `READY` (or `ERROR`). Each request is one
 //! stereo segment, planar (all of the left channel, then the right), at the song's rate.
-//! The answer is the segment's vocal, the same length and layout.
+//! The answer is the segment's vocal, the same length and layout. The beat worker
+//! (`crate::beat`) talks the same way, but answers two values for each of its frames.
 
 use std::io::{self, Read, Write};
 
@@ -130,13 +131,13 @@ pub fn write_vocal(w: &mut impl Write, l: &[f32], r: &[f32]) -> io::Result<()> {
     w.flush()
 }
 
-/// The vocal for a request of `frames`, or the worker's error.
-pub fn read_vocal(r: &mut impl Read, frames: usize) -> io::Result<(Vec<f32>, Vec<f32>)> {
+/// The answer to a request, or the worker's error.
+pub fn read_vocal(r: &mut impl Read) -> io::Result<(Vec<f32>, Vec<f32>)> {
     match &read_tag(r)? {
         VOCAL => {
             let n = read_u32(r)? as usize;
-            if n != frames {
-                return Err(bad("sing: vocal of the wrong length"));
+            if n > MAX_FRAMES {
+                return Err(bad("sing: answer too long"));
             }
             Ok((read_samples(r, n)?, read_samples(r, n)?))
         }
@@ -170,9 +171,7 @@ mod tests {
 
         let mut buf = Vec::new();
         write_vocal(&mut buf, &r, &l).unwrap();
-        assert_eq!(read_vocal(&mut Cursor::new(&buf), 3).unwrap(), (r, l));
-        // An answer that doesn't fit the request is refused, not misread.
-        assert!(read_vocal(&mut Cursor::new(&buf), 4).is_err());
+        assert_eq!(read_vocal(&mut Cursor::new(&buf)).unwrap(), (r, l));
     }
 
     #[test]
@@ -186,7 +185,7 @@ mod tests {
         let e = read_ready(&mut Cursor::new(&buf)).unwrap_err();
         assert!(e.to_string().contains("device removed"));
         assert!(
-            read_vocal(&mut Cursor::new(&buf), 1)
+            read_vocal(&mut Cursor::new(&buf))
                 .unwrap_err()
                 .to_string()
                 .contains("device removed")
@@ -196,7 +195,7 @@ mod tests {
         let mut buf = Vec::new();
         write_vocal(&mut buf, &[1.0; 8], &[1.0; 8]).unwrap();
         buf.truncate(buf.len() - 3);
-        assert!(read_vocal(&mut Cursor::new(&buf), 8).is_err());
+        assert!(read_vocal(&mut Cursor::new(&buf)).is_err());
         // Nothing at all (the worker died before answering).
         assert!(read_ready(&mut Cursor::new(Vec::new())).is_err());
         // Garbage.

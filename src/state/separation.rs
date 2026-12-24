@@ -145,7 +145,7 @@ fn separate(client: &mut Client, model: &'static Model, job: &Job) -> Result<(),
 fn failed(shared: &Shared, model: &Model, error: &str) -> bool {
     eprintln!("[sing] {error}");
     shared.set_separation_error(Some(format!("ตัดเสียงร้องไม่สำเร็จ: {error}")));
-    installer::remove_damaged(model)
+    installer::remove_damaged(files::plan(model))
 }
 
 /// Wait, but not once another model is chosen.
@@ -201,7 +201,7 @@ impl Shared {
         *self.separation_error.lock().unwrap() = error;
     }
 
-    fn has_song(&self, song_id: &str) -> bool {
+    pub(super) fn has_song(&self, song_id: &str) -> bool {
         let inner = self.inner.lock().unwrap();
         let mut songs = inner.pending.iter().chain(&inner.current);
         songs.any(|s| s.id == song_id)

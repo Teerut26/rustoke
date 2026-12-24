@@ -1,6 +1,7 @@
 //! Desktop window (egui): stage, side panels and dialogs.
 
 mod add_dialog;
+mod beat_counter;
 mod blur;
 mod cheers;
 mod fade;
@@ -310,7 +311,7 @@ impl eframe::App for RustokeApp {
         let delay = if opacity < 1.0 {
             ANIMATION_REPAINT
         } else {
-            repaint_delay(&view.engine, current)
+            repaint_delay(&view, current)
         };
         ctx.request_repaint_after(delay);
     }
@@ -322,12 +323,15 @@ impl eframe::App for RustokeApp {
 
 /// Time until the picture changes by itself: the playback clock, or exactly
 /// when the lyrics start to move if that is sooner.
-fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
+fn repaint_delay(view: &View, current: Option<&Song>) -> Duration {
+    let engine = &view.engine;
     if !engine.playing {
         return IDLE_REPAINT;
     }
+    let beat = current.and_then(|song| beat_counter::until_next(view, song));
+    let still = beat.map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT));
     let Some(song) = current.filter(|song| !song.mode.is_video()) else {
-        return PLAYING_REPAINT;
+        return still;
     };
     let timeline = Timeline::new(&song.lyrics, song.duration_secs);
     let position = engine.position_secs - song.lyrics_offset_secs();
@@ -337,5 +341,5 @@ fn repaint_delay(engine: &EngineSnapshot, current: Option<&Song>) -> Duration {
     timeline
         .secs_until_change(position)
         .map(|secs| Duration::from_secs_f64(secs / engine.speed.max(0.1) as f64))
-        .map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT))
+        .map_or(still, |delay| delay.min(still))
 }

@@ -1,4 +1,4 @@
-//! Side panel: separation, video quality, lyric font, translation, cheers and YouTube login.
+//! Side panel: separation, video quality, lyric font, translation, beat counter, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -98,6 +98,20 @@ fn lyric_font_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, DIM));
 }
 
+fn beat_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ตัวนับจังหวะ", 14.0));
+    let mut on = view.shared.beat_counter();
+    let label = text("แสดงกล่องนับจังหวะและ BPM ที่มุมล่างซ้าย", 12.5, TEXT);
+    if ui.checkbox(&mut on, label).changed()
+        && let Err(error) = view.shared.set_beat_counter(on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(4.0);
+    let hint = "AI ในเครื่องฟังจังหวะจากเพลงเอง (โหลดโมเดล 10 MB ครั้งแรกครั้งเดียว) · ถ้านับจังหวะที่ 1 ผิด ให้คลิกกล่องที่ควรเป็นจังหวะที่ 1 บนจอหลัก";
+    wrapped(ui, text(hint, 12.0, DIM));
+}
+
 fn translation_section(ui: &mut Ui, view: &View) {
     ui.label(heading("แปลเนื้อเพลง", 14.0));
     let current = view.shared.translation();
@@ -160,6 +174,8 @@ impl SettingsPanel {
                 lyric_font_section(ui, view);
                 divider(ui, 16.0);
                 translation_section(ui, view);
+                divider(ui, 16.0);
+                beat_section(ui, view);
                 divider(ui, 16.0);
                 cheers_section(ui, view);
                 divider(ui, 16.0);
