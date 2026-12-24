@@ -34,6 +34,8 @@ const QUICK_MIN: usize = 300;
 const QUICK_LEAD: usize = 150;
 /// The count stops when no beat came for this long.
 const LOST_SECS: f64 = 2.0;
+/// Tempos closer than this are one and the same.
+const SAME_BPM: f64 = 1.0;
 
 /// A part of the song to analyse, in frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,33 +179,8 @@ pub struct Beats {
     pub beats: Vec<Beat>,
     /// Beats in a bar; 0 while nothing is known.
     pub bar: usize,
-    /// Usual tempo of the song.
+    /// Tempo of the song.
     pub bpm: f64,
-}
-
-impl Beats {
-    /// Tempo around beat `at`: the song's own, unless it really differs there.
-    fn tempo(&self, at: usize) -> f64 {
-        const REACH: usize = 8;
-        let steady = |a: &Beat, b: &Beat| b.secs - a.secs < LOST_SECS;
-        let near = &self.beats[at.saturating_sub(REACH)..(at + REACH + 1).min(self.beats.len())];
-        let mine = at - at.saturating_sub(REACH);
-        let mut from = 0;
-        for run in near.chunk_by(steady) {
-            if mine < from + run.len() {
-                let secs = run[run.len() - 1].secs - run[0].secs;
-                let local = 60.0 * (run.len() - 1) as f64 / secs;
-                let differs = (local / self.bpm - 1.0).abs() > 0.03;
-                return if run.len() > 4 && differs {
-                    local
-                } else {
-                    self.bpm
-                };
-            }
-            from += run.len();
-        }
-        self.bpm
-    }
 }
 
 /// What the counter shows at one moment.
@@ -236,8 +213,16 @@ pub struct Track {
 }
 
 impl Track {
-    pub fn set(&self, beats: Beats) {
-        *self.beats.write().unwrap() = Arc::new(beats);
+    pub fn set(&self, mut beats: Beats) {
+        let mut shown = self.beats.write().unwrap();
+        // The counter does not flicker while more of the song is analysed.
+        if beats.bar == 0 && shown.bar > 0 {
+            return;
+        }
+        if (beats.bpm - shown.bpm).abs() < SAME_BPM {
+            beats.bpm = shown.bpm;
+        }
+        *shown = Arc::new(beats);
     }
 
     /// Give or drop the sound of a song without `Stems`.
@@ -265,11 +250,10 @@ impl Track {
         let current = next
             .checked_sub(1)
             .filter(|&at| secs - beats.beats[at].secs < LOST_SECS);
-        let near = current.or((next_secs.is_some_and(|s| s - secs < LOST_SECS)).then_some(next));
         Now {
             place: current.map(|at| self.place(&beats, at)),
             bar: beats.bar,
-            bpm: near.map(|at| beats.tempo(at)),
+            bpm: (beats.bar > 0).then_some(beats.bpm),
             next_secs,
         }
     }
@@ -381,8 +365,17 @@ mod tests {
         assert_eq!(before.bpm, Some(120.0));
         let now = track.now(2.6);
         assert_eq!((now.place, now.next_secs), (Some(3), Some(3.0)));
-        // After the last beat it stops.
-        assert_eq!(track.now(70.0).place, None);
+        // After the last beat it stops, but the tempo stays.
+        let after = track.now(70.0);
+        assert_eq!((after.place, after.bpm), (None, Some(120.0)));
+        track.set(Beats {
+            bar: 4,
+            bpm: 120.6,
+            ..Beats::default()
+        });
+        assert_eq!(track.now(1.0).bpm, Some(120.0));
+        track.set(Beats::default());
+        assert_eq!(track.now(1.0).bar, 4);
     }
 
     #[test]
