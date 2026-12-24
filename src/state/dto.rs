@@ -2,8 +2,9 @@
 
 use serde::Serialize;
 
-use super::queue::{Inner, owner_order, rr_order};
+use super::queue::{Inner, owner_order};
 use super::{DESKTOP_CLIENT_ID, HistoryEntry, Shared};
+use crate::audio::EngineSnapshot;
 use crate::installer::InstallDto;
 use crate::media::Deps;
 use crate::model::{PlayMode, Song, SongStatus};
@@ -114,7 +115,9 @@ pub struct QueueSnapshot {
     /// Waiting songs in round-robin display order.
     pub queue: Vec<GuiQueueItem>,
     pub failed: Vec<GuiQueueItem>,
+    /// The song playing or just about to.
     pub current: Option<Song>,
+    pub engine: EngineSnapshot,
 }
 
 /// Progress + elapsed time shown while a song is downloaded, then while its
@@ -190,9 +193,9 @@ impl Shared {
     /// Everything the web remote shows, from the point of view of `client_id`.
     pub fn state_dto(&self, client_id: &str) -> StateDto {
         let is_mine = |s: &Song| !client_id.is_empty() && s.owner_id == client_id;
-        let snap = self.engine.snapshot();
         let inner = self.inner.lock().unwrap();
-        let now_playing = inner.current.as_ref().map(|s| NowPlayingDto {
+        let snap = self.engine.snapshot();
+        let now_playing = inner.on_stage().map(|s| NowPlayingDto {
             id: s.id.clone(),
             title: s.title.clone(),
             artist: s.artist.clone(),
@@ -210,7 +213,8 @@ impl Shared {
             synced_lyrics: !s.lyrics.synced.is_empty(),
             lyrics_offset_ms: s.lyrics_offset_ms,
         });
-        let queue = rr_order(&inner)
+        let queue = inner
+            .waiting()
             .into_iter()
             .map(|s| QueueItemDto::new(s, is_mine(s), movable(&inner, s)))
             .collect();
@@ -261,7 +265,8 @@ impl Shared {
     pub fn queue_snapshot(&self) -> QueueSnapshot {
         let inner = self.inner.lock().unwrap();
         QueueSnapshot {
-            queue: rr_order(&inner)
+            queue: inner
+                .waiting()
                 .into_iter()
                 .map(|song| {
                     let (can_up, can_down) = movable(&inner, song);
@@ -278,7 +283,9 @@ impl Shared {
                 .filter(|s| s.status.is_failed())
                 .map(Into::into)
                 .collect(),
-            current: inner.current.clone(),
+            current: inner.on_stage().cloned(),
+            // Read under the lock, so that a new song never gets the old position.
+            engine: self.engine.snapshot(),
         }
     }
 }

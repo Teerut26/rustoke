@@ -35,6 +35,22 @@ pub struct Inner {
 }
 
 impl Inner {
+    /// The song to show: the one playing, or the ready one the director is about
+    /// to start. Without the latter, the idle screen flashes between two songs.
+    pub fn on_stage(&self) -> Option<&Song> {
+        self.current
+            .as_ref()
+            .or_else(|| pick_candidate(self).map(|i| &self.pending[i]))
+    }
+
+    /// Waiting songs in playing order, without the one on stage.
+    pub fn waiting(&self) -> Vec<&Song> {
+        let on_stage = self.on_stage().map(|s| s.id.as_str());
+        let mut songs = rr_order(self);
+        songs.retain(|s| Some(s.id.as_str()) != on_stage);
+        songs
+    }
+
     /// Number of songs an owner has waiting (failed ones do not count).
     pub fn owner_pending(&self, owner_id: &str) -> usize {
         self.pending
@@ -475,6 +491,26 @@ pub(super) mod tests {
         }
         assert!(inner.defer("id-1").is_none());
         assert!(inner.defer("missing").is_none());
+    }
+
+    #[test]
+    fn next_ready_song_is_on_stage_as_soon_as_the_last_one_ends() {
+        let mut inner = inner_with(vec![
+            song(2, "A", SongStatus::Downloading),
+            song(3, "B", SongStatus::Ready),
+        ]);
+        let ids = |inner: &Inner| {
+            let waiting: Vec<String> = inner.waiting().iter().map(|s| s.id.clone()).collect();
+            (inner.on_stage().map(|s| s.id.clone()), waiting)
+        };
+        let both = vec!["id-2".to_string(), "id-3".to_string()];
+        inner.current = Some(song(1, "A", SongStatus::Ready));
+        assert_eq!(ids(&inner), (Some("id-1".into()), both.clone()));
+        inner.current = None;
+        assert_eq!(ids(&inner), (Some("id-3".into()), vec!["id-2".into()]));
+        // Nothing is ready: the stage is empty and both still wait.
+        inner.pending[1].status = SongStatus::Queued;
+        assert_eq!(ids(&inner), (None, both));
     }
 
     #[test]

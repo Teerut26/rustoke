@@ -1,4 +1,5 @@
-//! Main area while nothing is playing: ways to add a song, setup progress and warnings.
+//! Main area while nothing is playing: ways to add a song or the song being
+//! prepared, setup progress and warnings.
 
 use eframe::egui::{self, Align, Frame, Layout, Sense, Stroke, Ui, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
@@ -8,7 +9,6 @@ use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
 use crate::installer::{InstallDto, InstallStatus};
-use crate::model::SongStatus;
 use crate::state::{GuiQueueItem, ServerDto, Shared};
 use crate::util::truncate_chars;
 use std::sync::Arc;
@@ -44,10 +44,41 @@ pub fn show(ui: &mut Ui, view: &View, qr: Option<&mut QrPanel>, requests: &mut R
                 });
             }
         });
-        if !view.songs.queue.is_empty() {
-            queue_summary(ui, &view.songs.queue);
-        }
     });
+}
+
+/// Main area while the next song is still being prepared.
+pub fn show_next(ui: &mut Ui, view: &View, song: &GuiQueueItem) {
+    centered_block(ui, "next", BLOCK_WIDTH, |ui| {
+        next_song(ui, song, 1.0);
+        notices(ui, view);
+    });
+}
+
+/// Who sings what next, and how far its download is.
+pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
+    ui.spacing_mut().item_spacing.y = 8.0 * scale;
+    ui.label(text("เพลงถัดไป", 16.0 * scale, ACCENT));
+    truncated(ui, heading(&song.title, 32.0 * scale));
+    let artist = artist_or_default(&song.artist);
+    truncated(ui, text(artist, 16.0 * scale, MUTED));
+    truncated(
+        ui,
+        text(format!("ร้องโดย {}", song.owner_name), 16.0 * scale, TEXT),
+    );
+    ui.add_space(12.0 * scale);
+    let percent = song.progress_pct.unwrap_or(0);
+    ui.add(
+        egui::ProgressBar::new(f32::from(percent) / 100.0)
+            .fill(ACCENT)
+            .desired_width(320.0 * scale)
+            .desired_height(6.0 * scale),
+    );
+    let status = match song.progress_pct {
+        Some(percent) => format!("กำลังโหลด {percent}%"),
+        None => "กำลังเตรียมเพลง...".to_string(),
+    };
+    ui.label(text(status, 13.0 * scale, MUTED));
 }
 
 fn option_card(ui: &mut Ui, size: Vec2, contents: impl FnOnce(&mut Ui)) {
@@ -111,26 +142,6 @@ fn notice_card(ui: &mut Ui, frame: Frame, contents: impl FnOnce(&mut Ui)) {
         ui.set_width(ui.available_width());
         ui.with_layout(Layout::top_down(Align::Min), contents);
     });
-}
-
-fn queue_summary(ui: &mut Ui, queue: &[GuiQueueItem]) {
-    let ready = queue.iter().filter(|s| s.status.is_ready()).count();
-    let working = queue
-        .iter()
-        .filter(|s| !s.status.is_ready() && s.status != SongStatus::Queued)
-        .count();
-    ui.add_space(12.0);
-    ui.label(text(
-        format!(
-            "ในคิว {} เพลง · พร้อมเล่น {ready} · กำลังเตรียม {working}",
-            queue.len()
-        ),
-        13.0,
-        TEXT,
-    ));
-    if working > 0 {
-        ui.label(text("เพลงแรกจะเริ่มอัตโนมัติเมื่อพร้อม", 12.5, MUTED));
-    }
 }
 
 fn missing_dependencies(server: &ServerDto) -> Vec<&'static str> {

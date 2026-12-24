@@ -6,12 +6,13 @@ use eframe::egui::{
     ViewportId,
 };
 
-use super::View;
 use super::cheers;
+use super::idle::next_song;
 use super::qr_panel::QrPanel;
 use super::stage::{self, VideoPicture};
 use super::theme::*;
 use super::widgets::*;
+use super::{Page, View};
 use crate::state::Reaction;
 
 const IDLE_QR_SIZE: f32 = 260.0;
@@ -23,6 +24,7 @@ pub fn show(
     picture: &VideoPicture,
     qr: &mut QrPanel,
     reactions: &[Reaction],
+    opacity: f32,
 ) -> bool {
     let builder = ViewportBuilder::default()
         .with_title("Rustoke — จอคาราโอเกะ")
@@ -39,10 +41,14 @@ pub fn show(
                     .inner_margin(Margin::symmetric(32, 24)),
             )
             .show(ui, |ui| {
+                ui.set_opacity(opacity);
                 // Keeps layout memory apart from the same widgets in the main window.
-                ui.push_id("stage_window", |ui| match &view.songs.current {
-                    Some(song) => stage::show_display(ui, view, song, picture),
-                    None => idle(ui, view, qr),
+                ui.push_id("stage_window", |ui| match view.page() {
+                    Page::Song(song) => stage::show_display(ui, view, song, picture),
+                    Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
+                        next_song(ui, song, 1.7);
+                    }),
+                    Page::Idle => idle(ui, view, qr),
                 });
             });
         cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);

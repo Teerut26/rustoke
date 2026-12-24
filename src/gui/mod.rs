@@ -3,6 +3,7 @@
 mod add_dialog;
 mod blur;
 mod cheers;
+mod fade;
 mod history_panel;
 mod idle;
 mod karaoke;
@@ -27,8 +28,9 @@ use egui_phosphor::regular as icons;
 use crate::audio::{AudioHost, EngineSnapshot};
 use crate::config;
 use crate::model::Song;
-use crate::state::{QueueSnapshot, ServerDto, Shared};
+use crate::state::{GuiQueueItem, QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
+use fade::Fade;
 use history_panel::HistoryPanel;
 use karaoke::Timeline;
 use lyrics_dialog::{LyricsDialog, LyricsTarget};
@@ -64,6 +66,24 @@ struct View<'a> {
     songs: QueueSnapshot,
 }
 
+/// What the stage shows.
+enum Page<'a> {
+    Song(&'a Song),
+    /// Songs are queued, but none is ready yet.
+    Next(&'a GuiQueueItem),
+    Idle,
+}
+
+impl View<'_> {
+    fn page(&self) -> Page<'_> {
+        match (&self.songs.current, self.songs.queue.first()) {
+            (Some(song), _) => Page::Song(song),
+            (None, Some(next)) => Page::Next(next),
+            (None, None) => Page::Idle,
+        }
+    }
+}
+
 /// Dialogs that widgets asked to open during a frame.
 #[derive(Default)]
 struct Requests {
@@ -84,6 +104,7 @@ struct RustokeApp {
     add: AddDialog,
     lyrics: Option<LyricsDialog>,
     picture: VideoPicture,
+    fade: Fade,
 }
 
 impl RustokeApp {
@@ -108,6 +129,7 @@ impl RustokeApp {
             add: AddDialog::new(),
             lyrics: None,
             picture,
+            fade: Fade::default(),
             shared,
         }
     }
@@ -201,15 +223,17 @@ impl eframe::App for RustokeApp {
         self.handle_shortcuts(&ctx);
 
         let shared = self.shared.clone();
+        let songs = shared.queue_snapshot();
         let view = View {
             shared: &shared,
-            engine: shared.engine.snapshot(),
+            engine: songs.engine.clone(),
             server: shared.server_dto(),
-            songs: shared.queue_snapshot(),
+            songs,
         };
         let current = view.songs.current.as_ref();
         let reactions = shared.live_reactions();
         self.picture.update(&ctx, &shared, current);
+        let opacity = self.fade.opacity(&view.page(), ctx.input(|i| i.time));
         let mut requests = Requests::default();
 
         egui::Panel::top("top_bar")
@@ -245,20 +269,32 @@ impl eframe::App for RustokeApp {
                     .fill(BG)
                     .inner_margin(Margin::symmetric(24, 20)),
             )
-            .show(ui, |ui| match current {
-                Some(song) => stage::show(ui, &view, song, &self.picture, &mut requests),
-                None => {
-                    // The side panel already shows the QR code when it is open.
-                    let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
-                    idle::show(ui, &view, qr, &mut requests);
+            .show(ui, |ui| {
+                ui.set_opacity(opacity);
+                match view.page() {
+                    Page::Song(song) => {
+                        stage::show(ui, &view, song, &self.picture, &mut requests);
+                    }
+                    Page::Next(song) => idle::show_next(ui, &view, song),
+                    Page::Idle => {
+                        // The side panel already shows the QR code when it is open.
+                        let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
+                        idle::show(ui, &view, qr, &mut requests);
+                    }
                 }
             })
             .response
             .rect;
 
         if self.stage_window {
-            self.stage_window =
-                stage_window::show(&ctx, &view, &self.picture, &mut self.qr, &reactions);
+            self.stage_window = stage_window::show(
+                &ctx,
+                &view,
+                &self.picture,
+                &mut self.qr,
+                &reactions,
+                opacity,
+            );
         }
         cheers::paint(&ctx, stage, &reactions);
 
@@ -271,7 +307,12 @@ impl eframe::App for RustokeApp {
         self.add.show(&ctx, &shared);
         self.lyrics.take_if(|dialog| !dialog.show(&ctx, &shared));
 
-        ctx.request_repaint_after(repaint_delay(&view.engine, current));
+        let delay = if opacity < 1.0 {
+            ANIMATION_REPAINT
+        } else {
+            repaint_delay(&view.engine, current)
+        };
+        ctx.request_repaint_after(delay);
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
