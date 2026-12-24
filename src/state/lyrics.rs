@@ -5,7 +5,6 @@ use std::time::Instant;
 
 use super::Shared;
 use super::pipeline::song_log;
-use super::separation::lyrics_offset_ms;
 use crate::lyrics;
 use crate::model::{Lyrics, Song};
 
@@ -63,17 +62,9 @@ impl Shared {
 
     /// Replace the lyrics shown for a pending or currently playing song.
     pub fn set_song_lyrics(&self, song_id: &str, lyrics: Lyrics) -> Result<(), String> {
-        // Read the vocal before locking for the change.
-        let stems = {
-            let inner = self.inner.lock().unwrap();
-            let mut songs = inner.pending.iter().chain(&inner.current);
-            songs
-                .find(|s| s.id == song_id)
-                .and_then(|s| s.stems.clone())
-        };
-        let offset = stems.map_or(0, |stems| lyrics_offset_ms(&stems, &lyrics));
         let found = self.change_song(song_id, |song| {
-            song.set_lyrics(Arc::new(lyrics), offset);
+            song.lyrics = Arc::new(lyrics);
+            song.lyrics_offset_ms = 0;
         });
         found.then_some(()).ok_or_else(|| SONG_GONE.to_string())
     }

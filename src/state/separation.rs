@@ -9,10 +9,8 @@ use std::time::{Duration, Instant};
 use super::Shared;
 use super::pipeline::song_log;
 use super::queue::{Inner, rr_order};
-use crate::audio::StereoFrame;
 use crate::config;
 use crate::installer;
-use crate::lyrics_sync;
 use crate::model::{Song, SongStatus};
 use crate::sing::client::Client;
 use crate::sing::{MODELS, Model, Stems, files};
@@ -123,7 +121,6 @@ pub fn separation_loop(shared: &Arc<Shared>, runtime: &tokio::runtime::Handle) {
                 shared.set_separation_error(None);
                 if job.stems.is_whole(model) {
                     song_log(&job.song_id, "✓ แยกเสียงร้องครบทั้งเพลง");
-                    shared.fit_lyrics(&job.song_id, &job.stems);
                 }
             }
             Err(_) if !shared.has_song(&job.song_id) => {}
@@ -209,41 +206,6 @@ impl Shared {
         let mut songs = inner.pending.iter().chain(&inner.current);
         songs.any(|s| s.id == song_id)
     }
-
-    /// Shift the lyrics to the finished vocal, unless someone already did by hand.
-    fn fit_lyrics(&self, song_id: &str, stems: &Stems) {
-        let find = |inner: &mut Inner, change: &mut dyn FnMut(&mut Song)| {
-            let mut songs = inner.pending.iter_mut().chain(&mut inner.current);
-            if let Some(song) = songs.find(|s| s.id == song_id) {
-                change(song);
-            }
-        };
-        let mut lyrics = None;
-        find(&mut self.inner.lock().unwrap(), &mut |song| {
-            lyrics = Some(song.lyrics.clone());
-        });
-        let Some(lyrics) = lyrics.filter(|l| !l.synced.is_empty()) else {
-            return;
-        };
-        let offset = lyrics_offset_ms(stems, &lyrics);
-        find(&mut self.inner.lock().unwrap(), &mut |song| {
-            let untouched =
-                Arc::ptr_eq(&song.lyrics, &lyrics) && song.lyrics_offset_ms == song.auto_offset_ms;
-            if untouched && song.auto_offset_ms != offset {
-                song_log(song_id, format!("✓ เลื่อนเนื้อเพลงตามเสียงร้อง {offset:+} ms"));
-                song.auto_offset_ms = offset;
-                song.lyrics_offset_ms = offset;
-            }
-        });
-    }
-}
-
-/// How far the lyrics are off the vocal; 0 until all of it is separated.
-pub(super) fn lyrics_offset_ms(stems: &Stems, lyrics: &crate::model::Lyrics) -> i64 {
-    let vocal: Option<Vec<StereoFrame>> = stems.whole_vocal();
-    vocal
-        .and_then(|vocal| lyrics_sync::estimate_offset_ms(&vocal, stems.rate, lyrics))
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

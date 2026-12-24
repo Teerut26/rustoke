@@ -8,7 +8,6 @@ mod config;
 mod gui;
 mod installer;
 mod lyrics;
-mod lyrics_sync;
 mod media;
 mod model;
 mod server;

@@ -332,18 +332,6 @@ impl Stems {
         mix(&live.mix[part.clone()], &live.vocal[part], ahead)
     }
 
-    /// The whole vocal, once every region is made.
-    pub fn whole_vocal(&self) -> Option<Vec<StereoFrame>> {
-        let Length {
-            frames, complete, ..
-        } = self.length();
-        if !complete || self.percent() < 100 {
-            return None;
-        }
-        let _file = self.file.lock().unwrap();
-        self.read_vocal(0, frames).ok()
-    }
-
     /// Pretend the regions were made, with a constant vocal.
     #[cfg(test)]
     pub fn fake(&self, regions: Range<usize>, vocal: f32) {
@@ -479,7 +467,6 @@ mod tests {
         // A little longer than expected.
         stems.push(7000, &sound(7000, 20_500)).unwrap();
         assert_eq!(stems.length(), length(20_500, 20_500, false));
-        assert!(stems.whole_vocal().is_none());
         stems.finish().unwrap();
         assert_eq!(stems.length(), length(20_500, 20_500, true));
         let same = |mix: &[StereoFrame], vocal: &[StereoFrame], _| {
@@ -525,7 +512,7 @@ mod tests {
             vocal.len() == frames && vocal.iter().flatten().all(|v| (v - 0.25).abs() < 1e-3)
         };
         assert!(stems.with_sound(0, usize::MAX, |_, vocal, _| same(vocal)));
-        assert!(same(&stems.whole_vocal().unwrap()));
+        assert!(same(&stems.read_vocal(0, frames).unwrap()));
         stems.unload();
         assert_eq!(ahead(7), (0, usize::MAX));
         std::fs::remove_dir_all(dir).unwrap();
