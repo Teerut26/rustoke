@@ -83,6 +83,19 @@ const GLOW_MIN_SECS: f64 = 1.2;
 pub const BREAK_ICON: &str = icons::MUSIC_NOTE;
 const BREAK_WAVE_SECS: f64 = 1.25;
 
+/// Dots above a line that count down to it, one going out each second.
+const COUNT_DOTS: u32 = 3;
+/// Time for the dots to appear, and for each one to go out.
+const COUNT_FADE: f64 = 0.3;
+/// With less warning than this the dots would only flash by.
+const COUNT_MIN_SECS: f64 = 1.0;
+/// Room for the dots above the line, their radius, the distance between them
+/// and how far above the text they are, in font sizes.
+const COUNT_ROOM: f32 = 0.65;
+const COUNT_RADIUS: f32 = 0.15;
+const COUNT_STEP: f32 = 0.6;
+const COUNT_ABOVE: f32 = 0.32;
+
 /// A CSS `cubic-bezier()` timing function.
 struct Bezier(f32, f32, f32, f32);
 
@@ -194,6 +207,25 @@ impl Timeline {
         self.started(time).saturating_sub(1)
     }
 
+    /// When the dots counting down to a block appear. Only the first line and
+    /// those after a break have them: there is nothing to sing before them.
+    fn count_from(&self, index: usize) -> Option<f64> {
+        let block = self.blocks.get(index)?;
+        block.line?;
+        let quiet_from = match index.checked_sub(1).map(|before| &self.blocks[before]) {
+            Some(before) if before.line.is_some() => return None,
+            Some(rest) => rest.start,
+            None => 0.0,
+        };
+        let from = block.start - f64::from(COUNT_DOTS) - COUNT_FADE;
+        (block.start - quiet_from >= COUNT_MIN_SECS).then(|| match index {
+            // Nothing comes before the first line, so its dots can be there
+            // from the very start of the song.
+            0 => from,
+            _ => from.max(quiet_from),
+        })
+    }
+
     /// Whether the picture is moving and needs a redraw every frame.
     pub fn is_animating(&self, position_secs: f64) -> bool {
         let now = position_secs + LINE_LEAD;
@@ -202,7 +234,11 @@ impl Timeline {
         if focus > 0 && ahead - self.blocks[focus].start < SCROLL_MAX {
             return true;
         }
-        let Some(index) = self.started(now).checked_sub(1) else {
+        let started = self.started(now);
+        if self.count_from(started).is_some_and(|from| now >= from) {
+            return true;
+        }
+        let Some(index) = started.checked_sub(1) else {
             return false;
         };
         let block = &self.blocks[index];
@@ -219,8 +255,11 @@ impl Timeline {
     pub fn secs_until_change(&self, position_secs: f64) -> Option<f64> {
         let now = position_secs + LINE_LEAD;
         let glide = self.blocks.get(self.started(now + SCROLL_LEAD));
-        let line = self.blocks.get(self.started(now));
+        let started = self.started(now);
+        let line = self.blocks.get(started);
+        let count = self.count_from(started).filter(|from| *from > now);
         let waits = [
+            count.map(|from| from - now),
             glide.map(|block| block.start - SCROLL_LEAD - now),
             line.map(|block| block.start - now),
         ];
@@ -516,6 +555,8 @@ struct Laid {
     meaning: Option<(Arc<Galley>, u64)>,
     /// From the top of the line to the top of its meaning.
     meaning_top: f32,
+    /// Extra space above the block, for the dots counting down to it.
+    room: f32,
     /// Middle of the block, measured from the middle of the first one laid out.
     center: f32,
     height: f32,
@@ -592,7 +633,11 @@ pub fn show(
         let block = &timeline.blocks[index];
         let source = block.line.map(|line| lyrics.synced[line].text.as_str());
         let meaning = source.and_then(|line| translation?.line(line));
-        layout(&painter, source, meaning, rect.width(), font_size)
+        let mut laid = layout(&painter, source, meaning, rect.width(), font_size);
+        if timeline.count_from(index).is_some() {
+            laid.room = COUNT_ROOM * font_size;
+        }
+        laid
     };
     let count = timeline.blocks.len();
     let (first, laid) = visible(oldest..newest + 1, count, rect.height(), lay_out);
@@ -639,6 +684,19 @@ pub fn show(
             pivot: vec2(0.0, item.content_height() / 2.0),
             scale: lerp(REST_SCALE, 1.0, grown),
         };
+
+        if let Some(from) = timeline.count_from(index) {
+            let above = item.content_height() / 2.0 * place.scale + COUNT_ABOVE * font_size;
+            let middle = place.center - vec2(0.0, above);
+            paint_count(
+                &painter,
+                middle,
+                font_size,
+                edge,
+                now - from,
+                block.start - now,
+            );
+        }
 
         for (level, (opacity, blur)) in LADDER.iter().enumerate().skip(1) {
             let alpha = levels[level] * opacity * edge * DIM_ALPHA;
@@ -688,6 +746,37 @@ pub fn show(
     }
 }
 
+/// How brightly each dot is lit, left to right, `left` seconds before the
+/// singing. They go out from the right.
+fn count_levels(left: f64) -> [f32; COUNT_DOTS as usize] {
+    std::array::from_fn(|dot| 1.0 - EASE.over(dot as f64 - left, COUNT_FADE))
+}
+
+/// The dots counting down to a line, `elapsed` seconds after they appeared and
+/// `left` seconds before the singing.
+fn paint_count(
+    painter: &Painter,
+    middle: Pos2,
+    font_size: f32,
+    strength: f32,
+    elapsed: f64,
+    left: f64,
+) {
+    let shown = strength * EASE.over(elapsed, COUNT_FADE) * (1.0 - EASE.over(-left, COUNT_FADE));
+    if shown <= 0.0 {
+        return;
+    }
+    let radius = COUNT_RADIUS * font_size;
+    for (dot, lit) in count_levels(left).into_iter().enumerate() {
+        let x = (dot as f32 - (COUNT_DOTS - 1) as f32 / 2.0) * COUNT_STEP * font_size;
+        let center = middle + vec2(x, 0.0);
+        let dim = TEXT.gamma_multiply(shown * DIM_ALPHA * 0.5);
+        painter.circle_filled(center, radius * 0.6, dim);
+        let color = ACCENT.gamma_multiply(shown * lit);
+        painter.circle_filled(center, radius * lerp(0.6, 1.0, lit), color);
+    }
+}
+
 /// Lay out the blocks that can be on screen: those in `focus` and enough of
 /// them above and below. Returns the index of the first.
 fn visible(
@@ -719,6 +808,7 @@ fn visible(
     }
     let mut top = 0.0;
     for item in &mut laid {
+        top += item.room;
         item.center = top + item.height / 2.0;
         top += item.height;
     }
@@ -764,6 +854,7 @@ fn layout(
         key,
         meaning_top: galley.size().y + size * MEANING_GAP,
         meaning,
+        room: 0.0,
         center: 0.0,
         height: 0.0,
         galley,
@@ -1071,7 +1162,7 @@ mod tests {
 
     #[test]
     fn redraws_only_while_something_moves() {
-        let song = lyrics(&[(1_000, "abcde"), (9_000, "abcde")]);
+        let song = lyrics(&[(900, "abcde"), (9_000, "abcde")]);
         let timeline = Timeline::new(&song, Some(12.0));
         assert!(!timeline.is_animating(0.2));
         assert!(timeline.is_animating(1.2));
@@ -1081,6 +1172,43 @@ mod tests {
         assert!((wait - 3.48).abs() < 1e-9);
         assert!(timeline.is_animating(8.6));
         assert_eq!(timeline.secs_until_change(11.0), None);
+    }
+
+    #[test]
+    fn dots_count_down_to_the_first_line_and_after_breaks() {
+        let song = lyrics(&[
+            (4_500, "abcde"),
+            (6_000, "abcde"),
+            (8_000, ""),
+            (10_000, "abcde"),
+            (12_000, ""),
+            (12_500, "abcde"),
+            (30_000, "abcde"),
+        ]);
+        let timeline = Timeline::new(&song, Some(33.0));
+        let counted: Vec<_> = (0..timeline.blocks.len())
+            .filter_map(|index| Some((timeline.blocks[index].start, timeline.count_from(index)?)))
+            .collect();
+        // Never before the break starts, and not for a break of half a second.
+        let expected = [(4.5, 1.2), (10.0, 8.0), (30.0, 26.7)];
+        assert_eq!(counted.len(), expected.len());
+        for ((start, from), (want_start, want_from)) in counted.into_iter().zip(expected) {
+            assert_eq!(start, want_start);
+            assert!((from - want_from).abs() < 1e-9);
+        }
+
+        // The app wakes up for the dots and keeps moving until the singing.
+        assert!(!timeline.is_animating(0.5));
+        assert!((timeline.secs_until_change(0.5).unwrap() - 0.68).abs() < 1e-9);
+        assert!(timeline.is_animating(1.2));
+        assert!(timeline.is_animating(3.0));
+
+        // A song that starts at once counts only the seconds it has.
+        let quick = Timeline::new(&lyrics(&[(2_000, "abcde")]), Some(6.0));
+        assert!(quick.count_from(0).unwrap() < 0.0);
+        assert_eq!(count_levels(3.0), [1.0, 1.0, 1.0]);
+        assert_eq!(count_levels(1.5), [1.0, 1.0, 0.0]);
+        assert_eq!(count_levels(0.5), [1.0, 0.0, 0.0]);
     }
 
     #[test]
