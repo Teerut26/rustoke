@@ -36,7 +36,7 @@ const STARVED_WAIT: Duration = Duration::from_millis(1);
 const MIN_PITCH: f32 = -12.0;
 const MAX_PITCH: f32 = 12.0;
 const MAX_GAIN: f32 = 1.5;
-const DEFAULT_VOLUME: f32 = 0.9;
+const DEFAULT_VOLUME: f32 = 1.0;
 /// How long the singer takes to fade out once the vocal is separated, and back
 /// in ahead of a part where it is not.
 const DUCK_SECS: f32 = 0.4;
@@ -196,6 +196,8 @@ pub(super) struct EngineState {
     fifo: VecDeque<StereoFrame>,
     pub(super) paused: bool,
     pub(super) vocal_gain: f32,
+    /// Vocal level last chosen on the desktop; every separated song starts at it.
+    chosen_vocal_gain: f32,
     pub(super) pitch_semitones: f32,
     pub(super) speed: f32,
     pub(super) volume: f32,
@@ -227,6 +229,7 @@ impl EngineState {
             fifo: VecDeque::with_capacity(AUDIO_CHUNK_FRAMES * 4),
             paused: true,
             vocal_gain: 0.0, // karaoke mode by default
+            chosen_vocal_gain: 0.0,
             pitch_semitones: 0.0,
             speed: 1.0,
             volume: DEFAULT_VOLUME,
@@ -254,14 +257,15 @@ impl EngineState {
         self.total_frames as f64 / self.output_rate.max(1) as f64
     }
 
-    /// Install a track (playing, default key/speed) and rewind to its start.
+    /// Install a track (playing, default key/speed, chosen vocal level) and
+    /// rewind to its start.
     fn load(&mut self, sound: Sound) {
         self.total_frames = sound.length().frames;
         self.pitch_semitones = 0.0;
         self.speed = 1.0;
         self.vocal_gain = match sound {
             Sound::Original(_) => 1.0,
-            Sound::Separated(_) => 0.0,
+            Sound::Separated(_) => self.chosen_vocal_gain,
         };
         self.track = Some(LoadedTrack {
             sound,
@@ -582,8 +586,8 @@ impl EngineHandle {
         self.state.lock().unwrap().output_rate
     }
 
-    /// Load a song (blocking) and start playing it, without its singer wherever
-    /// the vocal is separated. The rest of both may still be on its way.
+    /// Load a song (blocking) and start playing it, with its singer at the
+    /// chosen level wherever the vocal is separated. The rest of both may still be on its way.
     pub fn load_stems(&self, stems: Arc<Stems>) -> Result<(), String> {
         if stems.rate != self.output_rate() {
             return Err("อัตราสุ่มสัญญาณของไฟล์เสียงไม่ตรงกับอุปกรณ์เสียง".to_string());
@@ -632,7 +636,16 @@ impl EngineHandle {
         self.update(|st| st.speed = speed.clamp(MIN_SPEED, MAX_SPEED));
     }
 
+    /// Set the vocal level of this song and the ones after it.
     pub fn set_vocal_gain(&self, gain: f32) {
+        self.update(|st| {
+            st.vocal_gain = gain.clamp(0.0, MAX_GAIN);
+            st.chosen_vocal_gain = st.vocal_gain;
+        });
+    }
+
+    /// Set the vocal level of this song only.
+    pub fn set_song_vocal_gain(&self, gain: f32) {
         self.update(|st| st.vocal_gain = gain.clamp(0.0, MAX_GAIN));
     }
 
@@ -768,6 +781,32 @@ mod tests {
         assert!(st.final_done && !st.buffering);
         assert_eq!(st.duration_secs(), 6.0);
         assert!((all as f64 / f64::from(rate) - 6.0).abs() < 0.15, "{all}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_next_song_keeps_the_levels_chosen_on_the_desktop() {
+        let (stems, dir) = crate::sing::stems::test_song(20.0);
+        let stems = Arc::new(stems);
+        let engine = EngineHandle::new(stems.rate, true);
+        let levels = || {
+            let snap = engine.snapshot();
+            (snap.vocal_gain, snap.volume)
+        };
+        engine.load_stems(stems.clone()).unwrap();
+        assert_eq!(levels(), (0.0, 1.0));
+        engine.set_vocal_gain(0.4);
+        engine.set_volume(0.7);
+        // A singer's own change ends with their song.
+        engine.set_song_vocal_gain(0.8);
+        assert_eq!(levels(), (0.8, 0.7));
+        // So does a video with its original sound.
+        engine.load_pcm(sine(stems.rate, 0.5)).unwrap();
+        assert_eq!(levels(), (1.0, 0.7));
+        engine.stop();
+        engine.load_stems(stems).unwrap();
+        assert_eq!(levels(), (0.4, 0.7));
+        engine.stop();
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -93,7 +93,7 @@ impl Shared {
                     return Err("เพลงนี้ปรับเสียงร้องนำไม่ได้".to_string());
                 }
                 let gain = now.vocal_gain + step as f32 * VOCAL_STEP;
-                self.engine.set_vocal_gain(gain.clamp(0.0, 1.0));
+                self.engine.set_song_vocal_gain(gain.clamp(0.0, 1.0));
             }
             Control::Lyrics(step) => shift(song, step),
             Control::LyricsSync => song.sync_lyrics_at(now.position_secs),
