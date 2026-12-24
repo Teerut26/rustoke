@@ -319,7 +319,9 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     out
 }
 
-/// Songs allowed to be prepared at once, counted from the front of the queue.
+/// Songs kept prepared ahead of the one playing, counted from the front of the
+/// queue. Those already prepared count too, so a long playlist is downloaded as
+/// it is sung and not all at once.
 const PREP_WINDOW: usize = 4;
 
 /// Whether a song is close enough to its turn to be downloaded. Preparing in
@@ -327,7 +329,6 @@ const PREP_WINDOW: usize = 4;
 pub fn is_prep_turn(inner: &Inner, song_id: &str) -> bool {
     rr_order(inner)
         .into_iter()
-        .filter(|s| !s.status.is_ready())
         .take(PREP_WINDOW)
         .any(|s| s.id == song_id)
 }
@@ -402,8 +403,24 @@ pub(super) mod tests {
         assert!(is_prep_turn(&inner, "id-9"));
         assert!(is_prep_turn(&inner, "id-3"));
         assert!(!is_prep_turn(&inner, "id-4"));
-        inner.pending[0].status = SongStatus::Ready;
+        // Downloading the first ones does not start the next...
+        for ready in &mut inner.pending {
+            if ["id-1", "id-2", "id-3", "id-9"].contains(&ready.id.as_str()) {
+                ready.status = SongStatus::Ready;
+            }
+        }
+        assert!(!is_prep_turn(&inner, "id-4"));
+        // ...but singing one does, and so does one that failed.
+        inner.pending.remove(0);
+        inner.mark_played("a");
         assert!(is_prep_turn(&inner, "id-4"));
+        assert!(!is_prep_turn(&inner, "id-5"));
+        inner.pending[0].status = SongStatus::Failed("x".into());
+        assert!(is_prep_turn(&inner, "id-5"));
+        // A song moved to the front is prepared right away.
+        assert!(!is_prep_turn(&inner, "id-8"));
+        inner.pending[6].boost = Some(1);
+        assert!(is_prep_turn(&inner, "id-8"));
     }
 
     #[test]

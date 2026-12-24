@@ -1365,114 +1365,125 @@
       "source_location": "L51"
     },
     {
-      "id": "src_lyrics_translate_ask",
-      "label": "ask()",
+      "id": "src_sing_client_client",
+      "label": "Client",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "ask()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L360"
+      "norm_label": "client",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L68"
     },
     {
-      "id": "src_lyrics_translate_ask_blocking",
-      "label": "ask_blocking()",
+      "id": "src_sing_client_client_fall_back",
+      "label": ".fall_back()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "ask_blocking()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L365"
+      "norm_label": ".fall_back()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L115"
     },
     {
-      "id": "src_lyrics_translate_language",
-      "label": "Language",
+      "id": "src_sing_client_client_running",
+      "label": ".running()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "language",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L25"
+      "norm_label": ".running()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L87"
     },
     {
-      "id": "src_lyrics_translate_language_code",
-      "label": ".code()",
+      "id": "src_sing_client_client_separate",
+      "label": ".separate()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": ".code()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L43"
+      "norm_label": ".separate()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L122"
     },
     {
-      "id": "src_lyrics_translate_language_from_code",
-      "label": ".from_code()",
+      "id": "src_sing_client_client_start",
+      "label": ".start()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": ".from_code()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L53"
+      "norm_label": ".start()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L97"
     },
     {
-      "id": "src_lyrics_translate_language_label",
-      "label": ".label()",
+      "id": "src_sing_client_client_stop",
+      "label": ".stop()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": ".label()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L57"
+      "norm_label": ".stop()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L92"
     },
     {
-      "id": "src_lyrics_translate_rs_option",
-      "label": "Option",
+      "id": "src_sing_client_conn",
+      "label": "Conn",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "option",
+      "norm_label": "conn",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L62"
+    },
+    {
+      "id": "src_sing_client_rs_model",
+      "label": "Model",
+      "_origin": "ast",
+      "community": 101,
+      "community_name": "Client",
+      "file_type": "code",
+      "norm_label": "model",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_lyrics_translate_rs_self",
-      "label": "Self",
+      "id": "src_sing_client_rs_send",
+      "label": "Send",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "self",
+      "norm_label": "send",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_lyrics_translate_rs_value",
-      "label": "Value",
+      "id": "src_youtube_streams_probe_open_range",
+      "label": "probe_open_range()",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": "value",
-      "source_file": "",
-      "source_location": ""
+      "norm_label": "probe_open_range()",
+      "source_file": "src/youtube/streams.rs",
+      "source_location": "L155"
     },
     {
-      "id": "src_lyrics_translate_translation_of",
-      "label": ".of()",
+      "id": "started",
+      "label": "Started",
       "_origin": "ast",
       "community": 101,
-      "community_name": "Language",
+      "community_name": "Client",
       "file_type": "code",
-      "norm_label": ".of()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L129"
+      "norm_label": "started",
+      "source_file": "",
+      "source_location": ""
     },
     {
       "id": "i",
@@ -1640,92 +1651,92 @@
       "source_location": ""
     },
     {
-      "id": "cell",
-      "label": "Cell",
+      "id": "src_lyrics_providers_netease",
+      "label": "netease.rs",
       "_origin": "ast",
       "community": 103,
-      "community_name": "remote.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "cell",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "function",
-      "label": "Function",
-      "_origin": "ast",
-      "community": 103,
-      "community_name": "remote.rs",
-      "file_type": "code",
-      "norm_label": "function",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "web_wasm_src_lib",
-      "label": "lib.rs",
-      "_origin": "ast",
-      "community": 103,
-      "community_name": "remote.rs",
-      "file_type": "code",
-      "norm_label": "lib.rs",
-      "source_file": "web/wasm/src/lib.rs",
+      "norm_label": "netease.rs",
+      "source_file": "src/lyrics/providers/netease.rs",
       "source_location": "L1"
     },
     {
-      "id": "web_wasm_src_remote",
-      "label": "remote.rs",
+      "id": "src_lyrics_providers_netease_attach_translations",
+      "label": "attach_translations()",
       "_origin": "ast",
       "community": 103,
-      "community_name": "remote.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "remote.rs",
-      "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L1"
+      "norm_label": "attach_translations()",
+      "source_file": "src/lyrics/providers/netease.rs",
+      "source_location": "L48"
     },
     {
-      "id": "web_wasm_src_remote_is_picked_video",
-      "label": "is_picked_video()",
+      "id": "src_lyrics_providers_netease_get",
+      "label": "get()",
       "_origin": "ast",
       "community": 103,
-      "community_name": "remote.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "is_picked_video()",
-      "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L413"
+      "norm_label": "get()",
+      "source_file": "src/lyrics/providers/netease.rs",
+      "source_location": "L14"
     },
     {
-      "id": "web_wasm_src_remote_refresh",
-      "label": "Refresh",
+      "id": "src_lyrics_providers_netease_rs_value",
+      "label": "Value",
       "_origin": "ast",
       "community": 103,
-      "community_name": "remote.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "refresh",
-      "source_file": "web/wasm/src/remote.rs",
-      "source_location": "L27"
-    },
-    {
-      "id": "web_wasm_src_remote_rs_model",
-      "label": "Model",
-      "_origin": "ast",
-      "community": 103,
-      "community_name": "remote.rs",
-      "file_type": "code",
-      "norm_label": "model",
+      "norm_label": "value",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "web_wasm_src_remote_rs_searchresult",
-      "label": "SearchResult",
+      "id": "src_lyrics_providers_netease_rs_vec",
+      "label": "Vec",
       "_origin": "ast",
       "community": 103,
-      "community_name": "remote.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "searchresult",
+      "norm_label": "vec",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "src_lyrics_providers_netease_search",
+      "label": "search()",
+      "_origin": "ast",
+      "community": 103,
+      "community_name": "search",
+      "file_type": "code",
+      "norm_label": "search()",
+      "source_file": "src/lyrics/providers/netease.rs",
+      "source_location": "L64"
+    },
+    {
+      "id": "src_lyrics_providers_netease_synced_lines",
+      "label": "synced_lines()",
+      "_origin": "ast",
+      "community": 103,
+      "community_name": "search",
+      "file_type": "code",
+      "norm_label": "synced_lines()",
+      "source_file": "src/lyrics/providers/netease.rs",
+      "source_location": "L23"
+    },
+    {
+      "id": "src_lyrics_providers_netease_translations_go_with_their_lines",
+      "label": "translations_go_with_their_lines()",
+      "_origin": "ast",
+      "community": 103,
+      "community_name": "search",
+      "file_type": "code",
+      "norm_label": "translations_go_with_their_lines()",
+      "source_file": "src/lyrics/providers/netease.rs",
+      "source_location": "L104"
     },
     {
       "id": "headermap",
@@ -1761,6 +1772,28 @@
       "source_location": "L360"
     },
     {
+      "id": "src_youtube_download_payload",
+      "label": "payload()",
+      "_origin": "ast",
+      "community": 104,
+      "community_name": "ranged",
+      "file_type": "code",
+      "norm_label": "payload()",
+      "source_file": "src/youtube/download.rs",
+      "source_location": "L673"
+    },
+    {
+      "id": "src_youtube_download_plain",
+      "label": "plain()",
+      "_origin": "ast",
+      "community": 104,
+      "community_name": "ranged",
+      "file_type": "code",
+      "norm_label": "plain()",
+      "source_file": "src/youtube/download.rs",
+      "source_location": "L696"
+    },
+    {
       "id": "src_youtube_download_probe_only",
       "label": "probe_only()",
       "_origin": "ast",
@@ -1794,268 +1827,92 @@
       "source_location": ""
     },
     {
-      "id": "web_wasm_src_text",
-      "label": "text.rs",
+      "id": "src_youtube_download_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 104,
+      "community_name": "ranged",
+      "file_type": "code",
+      "norm_label": "vec",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_providers_alsong",
+      "label": "alsong.rs",
       "_origin": "ast",
       "community": 105,
-      "community_name": "text.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "text.rs",
-      "source_file": "web/wasm/src/text.rs",
+      "norm_label": "alsong.rs",
+      "source_file": "src/lyrics/providers/alsong.rs",
       "source_location": "L1"
     },
     {
-      "id": "web_wasm_src_text_added_message",
-      "label": "added_message()",
+      "id": "src_lyrics_providers_alsong_escape",
+      "label": "escape()",
       "_origin": "ast",
       "community": 105,
-      "community_name": "text.rs",
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "added_message()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L100"
-    },
-    {
-      "id": "web_wasm_src_text_fmt_time",
-      "label": "fmt_time()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "fmt_time()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L3"
-    },
-    {
-      "id": "web_wasm_src_text_link_kind",
-      "label": "link_kind()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "link_kind()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L50"
-    },
-    {
-      "id": "web_wasm_src_text_linkkind",
-      "label": "LinkKind",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "linkkind",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L43"
-    },
-    {
-      "id": "web_wasm_src_text_looks_like_url",
-      "label": "looks_like_url()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "looks_like_url()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L28"
-    },
-    {
-      "id": "web_wasm_src_text_mode_hint",
-      "label": "mode_hint()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "mode_hint()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L88"
-    },
-    {
-      "id": "web_wasm_src_text_mode_label",
-      "label": "mode_label()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "mode_label()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L71"
-    },
-    {
-      "id": "web_wasm_src_text_mode_text",
-      "label": "mode_text()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "mode_text()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L81"
-    },
-    {
-      "id": "web_wasm_src_text_rs_t",
-      "label": "T",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "t",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "web_wasm_src_text_signed",
-      "label": "signed()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "signed()",
-      "source_file": "web/wasm/src/text.rs",
-      "source_location": "L11"
-    },
-    {
-      "id": "web_wasm_src_view_now",
-      "label": "now()",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "now()",
-      "source_file": "web/wasm/src/view.rs",
-      "source_location": "L355"
-    },
-    {
-      "id": "web_wasm_src_view_rs_nowplaying",
-      "label": "NowPlaying",
-      "_origin": "ast",
-      "community": 105,
-      "community_name": "text.rs",
-      "file_type": "code",
-      "norm_label": "nowplaying",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "lines",
-      "label": "Lines",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "lines",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_translation_cache",
-      "label": "translation_cache.rs",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "translation_cache.rs",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_lyrics_translation_cache_file",
-      "label": "file()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "file()",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L20"
-    },
-    {
-      "id": "src_lyrics_translation_cache_keeps_what_is_used_and_fits",
-      "label": "keeps_what_is_used_and_fits()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "keeps_what_is_used_and_fits()",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L86"
-    },
-    {
-      "id": "src_lyrics_translation_cache_load",
-      "label": "load()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "load()",
-      "source_file": "src/lyrics/translation_cache.rs",
+      "norm_label": "escape()",
+      "source_file": "src/lyrics/providers/alsong.rs",
       "source_location": "L30"
     },
     {
-      "id": "src_lyrics_translation_cache_rs_option",
-      "label": "Option",
+      "id": "src_lyrics_providers_alsong_parse",
+      "label": "parse()",
       "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
+      "community": 105,
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "option",
+      "norm_label": "parse()",
+      "source_file": "src/lyrics/providers/alsong.rs",
+      "source_location": "L43"
+    },
+    {
+      "id": "src_lyrics_providers_alsong_results_are_read",
+      "label": "results_are_read()",
+      "_origin": "ast",
+      "community": 105,
+      "community_name": "search",
+      "file_type": "code",
+      "norm_label": "results_are_read()",
+      "source_file": "src/lyrics/providers/alsong.rs",
+      "source_location": "L66"
+    },
+    {
+      "id": "src_lyrics_providers_alsong_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 105,
+      "community_name": "search",
+      "file_type": "code",
+      "norm_label": "vec",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_lyrics_translation_cache_rs_path",
-      "label": "Path",
+      "id": "src_lyrics_providers_alsong_search",
+      "label": "search()",
       "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
+      "community": 105,
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "path",
-      "source_file": "",
-      "source_location": ""
+      "norm_label": "search()",
+      "source_file": "src/lyrics/providers/alsong.rs",
+      "source_location": "L11"
     },
     {
-      "id": "src_lyrics_translation_cache_rs_pathbuf",
-      "label": "PathBuf",
+      "id": "src_lyrics_providers_alsong_tag",
+      "label": "tag()",
       "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
+      "community": 105,
+      "community_name": "search",
       "file_type": "code",
-      "norm_label": "pathbuf",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_translation_cache_store",
-      "label": "store()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "store()",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L40"
-    },
-    {
-      "id": "src_lyrics_translation_cache_sweep",
-      "label": "sweep()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "sweep()",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L55"
-    },
-    {
-      "id": "src_lyrics_translation_cache_sweep_to",
-      "label": "sweep_to()",
-      "_origin": "ast",
-      "community": 106,
-      "community_name": "translation_cache.rs",
-      "file_type": "code",
-      "norm_label": "sweep_to()",
-      "source_file": "src/lyrics/translation_cache.rs",
-      "source_location": "L59"
+      "norm_label": "tag()",
+      "source_file": "src/lyrics/providers/alsong.rs",
+      "source_location": "L36"
     },
     {
       "id": "src_audio_snapshot_enginesnapshot",
@@ -2348,7 +2205,7 @@
       "label": ".from_key()",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": ".from_key()",
       "source_file": "src/model.rs",
@@ -2359,40 +2216,95 @@
       "label": ".new()",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": ".new()",
       "source_file": "src/model.rs",
       "source_location": "L140"
     },
     {
+      "id": "src_model_playmode",
+      "label": "PlayMode",
+      "_origin": "ast",
+      "community": 109,
+      "community_name": "PlayMode",
+      "file_type": "code",
+      "norm_label": "playmode",
+      "source_file": "src/model.rs",
+      "source_location": "L168"
+    },
+    {
+      "id": "src_model_playmode_cuts_vocals",
+      "label": ".cuts_vocals()",
+      "_origin": "ast",
+      "community": 109,
+      "community_name": "PlayMode",
+      "file_type": "code",
+      "norm_label": ".cuts_vocals()",
+      "source_file": "src/model.rs",
+      "source_location": "L223"
+    },
+    {
+      "id": "src_model_playmode_is_video",
+      "label": ".is_video()",
+      "_origin": "ast",
+      "community": 109,
+      "community_name": "PlayMode",
+      "file_type": "code",
+      "norm_label": ".is_video()",
+      "source_file": "src/model.rs",
+      "source_location": "L219"
+    },
+    {
       "id": "src_model_playmode_key",
       "label": ".key()",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": ".key()",
       "source_file": "src/model.rs",
       "source_location": "L195"
     },
     {
+      "id": "src_model_playmode_label",
+      "label": ".label()",
+      "_origin": "ast",
+      "community": 109,
+      "community_name": "PlayMode",
+      "file_type": "code",
+      "norm_label": ".label()",
+      "source_file": "src/model.rs",
+      "source_location": "L203"
+    },
+    {
       "id": "src_model_playmode_parse",
       "label": ".parse()",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": ".parse()",
       "source_file": "src/model.rs",
       "source_location": "L181"
     },
     {
+      "id": "src_model_playmode_short_label",
+      "label": ".short_label()",
+      "_origin": "ast",
+      "community": 109,
+      "community_name": "PlayMode",
+      "file_type": "code",
+      "norm_label": ".short_label()",
+      "source_file": "src/model.rs",
+      "source_location": "L211"
+    },
+    {
       "id": "src_model_rs_into",
       "label": "Into",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": "into",
       "source_file": "",
@@ -2403,7 +2315,7 @@
       "label": "Self",
       "_origin": "ast",
       "community": 109,
-      "community_name": ".from_key",
+      "community_name": "PlayMode",
       "file_type": "code",
       "norm_label": "self",
       "source_file": "",
@@ -2598,105 +2510,6 @@
       "norm_label": "shift()",
       "source_file": "src/state/control.rs",
       "source_location": "L44"
-    },
-    {
-      "id": "src_state_lyrics_rs_fnonce",
-      "label": "FnOnce",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": "fnonce",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_lyrics_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_lyrics_rs_song",
-      "label": "Song",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": "song",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_lyrics_shared",
-      "label": "Shared",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": "shared",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L13"
-    },
-    {
-      "id": "src_state_lyrics_shared_change_song",
-      "label": ".change_song()",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": ".change_song()",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L45"
-    },
-    {
-      "id": "src_state_lyrics_shared_load_lyrics",
-      "label": ".load_lyrics()",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": ".load_lyrics()",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L16"
-    },
-    {
-      "id": "src_state_lyrics_shared_reload_song_lyrics",
-      "label": ".reload_song_lyrics()",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": ".reload_song_lyrics()",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L74"
-    },
-    {
-      "id": "src_state_lyrics_shared_set_song_lyrics",
-      "label": ".set_song_lyrics()",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": ".set_song_lyrics()",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L64"
-    },
-    {
-      "id": "src_state_lyrics_shared_song_lyrics_source",
-      "label": ".song_lyrics_source()",
-      "_origin": "ast",
-      "community": 112,
-      "community_name": ".load_lyrics",
-      "file_type": "code",
-      "norm_label": ".song_lyrics_source()",
-      "source_file": "src/state/lyrics.rs",
-      "source_location": "L53"
     },
     {
       "id": "src_installer_process_rs_drop",
@@ -2917,61 +2730,6 @@
       "norm_label": "option",
       "source_file": "",
       "source_location": ""
-    },
-    {
-      "id": "src_lyrics_translate_is_han",
-      "label": "is_han()",
-      "_origin": "ast",
-      "community": 116,
-      "community_name": ".is_garbled",
-      "file_type": "code",
-      "norm_label": "is_han()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L107"
-    },
-    {
-      "id": "src_lyrics_translate_is_hangul",
-      "label": "is_hangul()",
-      "_origin": "ast",
-      "community": 116,
-      "community_name": ".is_garbled",
-      "file_type": "code",
-      "norm_label": "is_hangul()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L99"
-    },
-    {
-      "id": "src_lyrics_translate_is_kana",
-      "label": "is_kana()",
-      "_origin": "ast",
-      "community": 116,
-      "community_name": ".is_garbled",
-      "file_type": "code",
-      "norm_label": "is_kana()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L103"
-    },
-    {
-      "id": "src_lyrics_translate_language_is_garbled",
-      "label": ".is_garbled()",
-      "_origin": "ast",
-      "community": 116,
-      "community_name": ".is_garbled",
-      "file_type": "code",
-      "norm_label": ".is_garbled()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L89"
-    },
-    {
-      "id": "src_lyrics_translate_language_is_written_in",
-      "label": ".is_written_in()",
-      "_origin": "ast",
-      "community": 116,
-      "community_name": ".is_garbled",
-      "file_type": "code",
-      "norm_label": ".is_written_in()",
-      "source_file": "src/lyrics/translate.rs",
-      "source_location": "L70"
     },
     {
       "id": "fontdefinitions",
@@ -3777,6 +3535,17 @@
       "source_location": "L64"
     },
     {
+      "id": "lines",
+      "label": "Lines",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "lines",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_lyrics_translate",
       "label": "translate.rs",
       "_origin": "ast",
@@ -3808,6 +3577,28 @@
       "norm_label": "answers_are_matched_line_by_line()",
       "source_file": "src/lyrics/translate.rs",
       "source_location": "L487"
+    },
+    {
+      "id": "src_lyrics_translate_ask",
+      "label": "ask()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "ask()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L360"
+    },
+    {
+      "id": "src_lyrics_translate_ask_blocking",
+      "label": "ask_blocking()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "ask_blocking()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L365"
     },
     {
       "id": "src_lyrics_translate_ask_google",
@@ -3874,6 +3665,105 @@
       "norm_label": "garbled_translations_are_noticed()",
       "source_file": "src/lyrics/translate.rs",
       "source_location": "L548"
+    },
+    {
+      "id": "src_lyrics_translate_is_han",
+      "label": "is_han()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "is_han()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L107"
+    },
+    {
+      "id": "src_lyrics_translate_is_hangul",
+      "label": "is_hangul()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "is_hangul()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L99"
+    },
+    {
+      "id": "src_lyrics_translate_is_kana",
+      "label": "is_kana()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "is_kana()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L103"
+    },
+    {
+      "id": "src_lyrics_translate_language",
+      "label": "Language",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "language",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L25"
+    },
+    {
+      "id": "src_lyrics_translate_language_code",
+      "label": ".code()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".code()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L43"
+    },
+    {
+      "id": "src_lyrics_translate_language_from_code",
+      "label": ".from_code()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".from_code()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L53"
+    },
+    {
+      "id": "src_lyrics_translate_language_is_garbled",
+      "label": ".is_garbled()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".is_garbled()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L89"
+    },
+    {
+      "id": "src_lyrics_translate_language_is_written_in",
+      "label": ".is_written_in()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".is_written_in()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L70"
+    },
+    {
+      "id": "src_lyrics_translate_language_label",
+      "label": ".label()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".label()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L57"
     },
     {
       "id": "src_lyrics_translate_live_korean_lines_of_an_english_song",
@@ -3964,6 +3854,17 @@
       "source_location": ""
     },
     {
+      "id": "src_lyrics_translate_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_lyrics_translate_rs_path",
       "label": "Path",
       "_origin": "ast",
@@ -3971,6 +3872,28 @@
       "community_name": "translate.rs",
       "file_type": "code",
       "norm_label": "path",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_translate_rs_self",
+      "label": "Self",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "self",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_translate_rs_value",
+      "label": "Value",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "value",
       "source_file": "",
       "source_location": ""
     },
@@ -4019,6 +3942,17 @@
       "source_location": "L141"
     },
     {
+      "id": "src_lyrics_translate_translation_of",
+      "label": ".of()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".of()",
+      "source_file": "src/lyrics/translate.rs",
+      "source_location": "L129"
+    },
+    {
       "id": "src_lyrics_translate_translations_that_came_with_the_lyrics_win",
       "label": "translations_that_came_with_the_lyrics_win()",
       "_origin": "ast",
@@ -4050,6 +3984,336 @@
       "norm_label": "wanted_lines()",
       "source_file": "src/lyrics/translate.rs",
       "source_location": "L290"
+    },
+    {
+      "id": "src_lyrics_translation_cache",
+      "label": "translation_cache.rs",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "translation_cache.rs",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_lyrics_translation_cache_file",
+      "label": "file()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "file()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L20"
+    },
+    {
+      "id": "src_lyrics_translation_cache_keeps_what_is_used_and_fits",
+      "label": "keeps_what_is_used_and_fits()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "keeps_what_is_used_and_fits()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L86"
+    },
+    {
+      "id": "src_lyrics_translation_cache_load",
+      "label": "load()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "load()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L30"
+    },
+    {
+      "id": "src_lyrics_translation_cache_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_translation_cache_rs_path",
+      "label": "Path",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "path",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_translation_cache_rs_pathbuf",
+      "label": "PathBuf",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "pathbuf",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_translation_cache_store",
+      "label": "store()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "store()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L40"
+    },
+    {
+      "id": "src_lyrics_translation_cache_sweep",
+      "label": "sweep()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "sweep()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L55"
+    },
+    {
+      "id": "src_lyrics_translation_cache_sweep_to",
+      "label": "sweep_to()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "sweep_to()",
+      "source_file": "src/lyrics/translation_cache.rs",
+      "source_location": "L59"
+    },
+    {
+      "id": "src_model_lyrics",
+      "label": "Lyrics",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "lyrics",
+      "source_file": "src/model.rs",
+      "source_location": "L93"
+    },
+    {
+      "id": "src_model_lyrics_is_empty",
+      "label": ".is_empty()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".is_empty()",
+      "source_file": "src/model.rs",
+      "source_location": "L101"
+    },
+    {
+      "id": "src_state_translation",
+      "label": "translation.rs",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "translation.rs",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_state_translation_a_translation_of_replaced_lyrics_is_dropped",
+      "label": "a_translation_of_replaced_lyrics_is_dropped()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "a_translation_of_replaced_lyrics_is_dropped()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L162"
+    },
+    {
+      "id": "src_state_translation_cache_dir",
+      "label": "cache_dir()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "cache_dir()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L69"
+    },
+    {
+      "id": "src_state_translation_keep",
+      "label": "keep()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "keep()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L43"
+    },
+    {
+      "id": "src_state_translation_next_song",
+      "label": "next_song()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "next_song()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L30"
+    },
+    {
+      "id": "src_state_translation_rs_arc",
+      "label": "Arc",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "arc",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_translation_rs_duration",
+      "label": "Duration",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "duration",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_translation_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_translation_rs_pathbuf",
+      "label": "PathBuf",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "pathbuf",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_translation_rs_song",
+      "label": "Song",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "song",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_translation_shared",
+      "label": "Shared",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "shared",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L49"
+    },
+    {
+      "id": "src_state_translation_shared_set_translation",
+      "label": ".set_translation()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".set_translation()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L55"
+    },
+    {
+      "id": "src_state_translation_shared_translation",
+      "label": ".translation()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".translation()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L50"
+    },
+    {
+      "id": "src_state_translation_shared_translation_error",
+      "label": ".translation_error()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": ".translation_error()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L64"
+    },
+    {
+      "id": "src_state_translation_step",
+      "label": "step()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "step()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L95"
+    },
+    {
+      "id": "src_state_translation_the_song_playing_goes_first_and_each_is_done_once_per_language",
+      "label": "the_song_playing_goes_first_and_each_is_done_once_per_language()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "the_song_playing_goes_first_and_each_is_done_once_per_language()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L142"
+    },
+    {
+      "id": "src_state_translation_translation_loop",
+      "label": "translation_loop()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "translation_loop()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L74"
+    },
+    {
+      "id": "src_state_translation_with_lyrics",
+      "label": "with_lyrics()",
+      "_origin": "ast",
+      "community": 17,
+      "community_name": "translate.rs",
+      "file_type": "code",
+      "norm_label": "with_lyrics()",
+      "source_file": "src/state/translation.rs",
+      "source_location": "L132"
     },
     {
       "id": "src_gui_player_bar",
@@ -4272,17 +4536,6 @@
       "source_location": "L129"
     },
     {
-      "id": "src_gui_widgets_rs_color32",
-      "label": "Color32",
-      "_origin": "ast",
-      "community": 2,
-      "community_name": "player_bar.rs",
-      "file_type": "code",
-      "norm_label": "color32",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
       "id": "src_audio_consumer",
       "label": "consumer.rs",
       "_origin": "ast",
@@ -4485,40 +4738,29 @@
       "label": "backoff()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "backoff()",
       "source_file": "src/youtube/download.rs",
       "source_location": "L93"
     },
     {
-      "id": "src_youtube_download_is_download_blocked_error",
-      "label": "is_download_blocked_error()",
+      "id": "src_youtube_download_fetch_segment",
+      "label": "fetch_segment()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
-      "norm_label": "is_download_blocked_error()",
+      "norm_label": "fetch_segment()",
       "source_file": "src/youtube/download.rs",
-      "source_location": "L55"
-    },
-    {
-      "id": "src_youtube_download_is_retryable_download_error",
-      "label": "is_retryable_download_error()",
-      "_origin": "ast",
-      "community": 25,
-      "community_name": "Transfer",
-      "file_type": "code",
-      "norm_label": "is_retryable_download_error()",
-      "source_file": "src/youtube/download.rs",
-      "source_location": "L67"
+      "source_location": "L551"
     },
     {
       "id": "src_youtube_download_or_cancelled",
       "label": "or_cancelled()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "or_cancelled()",
       "source_file": "src/youtube/download.rs",
@@ -4529,7 +4771,7 @@
       "label": "probe_stream()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "probe_stream()",
       "source_file": "src/youtube/download.rs",
@@ -4540,7 +4782,7 @@
       "label": "RangePart",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "rangepart",
       "source_file": "src/youtube/download.rs",
@@ -4551,7 +4793,7 @@
       "label": ".download()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".download()",
       "source_file": "src/youtube/download.rs",
@@ -4562,7 +4804,7 @@
       "label": ".download_once()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".download_once()",
       "source_file": "src/youtube/download.rs",
@@ -4573,7 +4815,7 @@
       "label": "read_body()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "read_body()",
       "source_file": "src/youtube/download.rs",
@@ -4584,9 +4826,20 @@
       "label": "AtomicU64",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "atomicu64",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_youtube_download_rs_cancellationtoken",
+      "label": "CancellationToken",
+      "_origin": "ast",
+      "community": 25,
+      "community_name": "CancellationToken",
+      "file_type": "code",
+      "norm_label": "cancellationtoken",
       "source_file": "",
       "source_location": ""
     },
@@ -4595,7 +4848,7 @@
       "label": "Duration",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "duration",
       "source_file": "",
@@ -4606,7 +4859,7 @@
       "label": "FnMut",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "fnmut",
       "source_file": "",
@@ -4617,7 +4870,7 @@
       "label": "Future",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "future",
       "source_file": "",
@@ -4628,7 +4881,7 @@
       "label": "Instant",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "instant",
       "source_file": "",
@@ -4639,7 +4892,7 @@
       "label": "RequestBuilder",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "requestbuilder",
       "source_file": "",
@@ -4650,7 +4903,7 @@
       "label": "T",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "t",
       "source_file": "",
@@ -4661,7 +4914,7 @@
       "label": "send()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "send()",
       "source_file": "src/youtube/download.rs",
@@ -4672,7 +4925,7 @@
       "label": "Transfer",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "transfer",
       "source_file": "src/youtube/download.rs",
@@ -4683,7 +4936,7 @@
       "label": ".download_parallel()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".download_parallel()",
       "source_file": "src/youtube/download.rs",
@@ -4694,7 +4947,7 @@
       "label": ".download_single()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".download_single()",
       "source_file": "src/youtube/download.rs",
@@ -4705,7 +4958,7 @@
       "label": ".download_single_once()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".download_single_once()",
       "source_file": "src/youtube/download.rs",
@@ -4716,7 +4969,7 @@
       "label": ".report()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".report()",
       "source_file": "src/youtube/download.rs",
@@ -4727,7 +4980,7 @@
       "label": ".run()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": ".run()",
       "source_file": "src/youtube/download.rs",
@@ -4738,7 +4991,7 @@
       "label": "transfers_are_complete_with_and_without_ranges()",
       "_origin": "ast",
       "community": 25,
-      "community_name": "Transfer",
+      "community_name": "CancellationToken",
       "file_type": "code",
       "norm_label": "transfers_are_complete_with_and_without_ranges()",
       "source_file": "src/youtube/download.rs",
@@ -4764,7 +5017,7 @@
       "file_type": "code",
       "norm_label": "announces_the_song_that_will_really_play()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L529"
+      "source_location": "L546"
     },
     {
       "id": "src_state_queue_failed_songs_are_not_in_round_robin_or_picked",
@@ -4775,7 +5028,7 @@
       "file_type": "code",
       "norm_label": "failed_songs_are_not_in_round_robin_or_picked()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L436"
+      "source_location": "L453"
     },
     {
       "id": "src_state_queue_inner",
@@ -4863,7 +5116,7 @@
       "file_type": "code",
       "norm_label": "inner_with()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L387"
+      "source_location": "L388"
     },
     {
       "id": "src_state_queue_is_prep_turn",
@@ -4874,7 +5127,7 @@
       "file_type": "code",
       "norm_label": "is_prep_turn()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L327"
+      "source_location": "L329"
     },
     {
       "id": "src_state_queue_next_ready_song_is_on_stage_as_soon_as_the_last_one_ends",
@@ -4885,7 +5138,7 @@
       "file_type": "code",
       "norm_label": "next_ready_song_is_on_stage_as_soon_as_the_last_one_ends()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L509"
+      "source_location": "L526"
     },
     {
       "id": "src_state_queue_owner_order",
@@ -4907,7 +5160,7 @@
       "file_type": "code",
       "norm_label": "pick_candidate()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L337"
+      "source_location": "L338"
     },
     {
       "id": "src_state_queue_pick_prefers_owner_who_played_longest_ago",
@@ -4918,7 +5171,7 @@
       "file_type": "code",
       "norm_label": "pick_prefers_owner_who_played_longest_ago()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L450"
+      "source_location": "L467"
     },
     {
       "id": "src_state_queue_play_next_jumps_the_round_without_changing_it",
@@ -4929,7 +5182,7 @@
       "file_type": "code",
       "norm_label": "play_next_jumps_the_round_without_changing_it()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L465"
+      "source_location": "L482"
     },
     {
       "id": "src_state_queue_preparation_follows_playing_order",
@@ -4940,7 +5193,7 @@
       "file_type": "code",
       "norm_label": "preparation_follows_playing_order()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L395"
+      "source_location": "L396"
     },
     {
       "id": "src_state_queue_refused_song_waits_behind_everyone_then_fails",
@@ -4951,7 +5204,7 @@
       "file_type": "code",
       "norm_label": "refused_song_waits_behind_everyone_then_fails()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L481"
+      "source_location": "L498"
     },
     {
       "id": "src_state_queue_round_robin_by_owner_fifo_within_owner",
@@ -4962,7 +5215,7 @@
       "file_type": "code",
       "norm_label": "round_robin_by_owner_fifo_within_owner()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L410"
+      "source_location": "L427"
     },
     {
       "id": "src_state_queue_rr_order",
@@ -5039,7 +5292,7 @@
       "file_type": "code",
       "norm_label": "song()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L358"
+      "source_location": "L359"
     },
     {
       "id": "src_state_queue_wait_for_ready_before_starting_queued_song",
@@ -5050,7 +5303,7 @@
       "file_type": "code",
       "norm_label": "wait_for_ready_before_starting_queued_song()",
       "source_file": "src/state/queue.rs",
-      "source_location": "L552"
+      "source_location": "L569"
     },
     {
       "id": "e",
@@ -7748,15 +8001,378 @@
       "source_location": ""
     },
     {
-      "id": "src_model_searchkind",
-      "label": "SearchKind",
+      "id": "acquireerror",
+      "label": "AcquireError",
       "_origin": "ast",
       "community": 36,
       "community_name": "youtube.rs",
       "file_type": "code",
-      "norm_label": "searchkind",
-      "source_file": "src/model.rs",
-      "source_location": "L290"
+      "norm_label": "acquireerror",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "asref",
+      "label": "AsRef",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "asref",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "p",
+      "label": "P",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "p",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_lyrics_rs_fnonce",
+      "label": "FnOnce",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "fnonce",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_lyrics_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_lyrics_rs_song",
+      "label": "Song",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "song",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_lyrics_shared",
+      "label": "Shared",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "shared",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L13"
+    },
+    {
+      "id": "src_state_lyrics_shared_change_song",
+      "label": ".change_song()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".change_song()",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L45"
+    },
+    {
+      "id": "src_state_lyrics_shared_load_lyrics",
+      "label": ".load_lyrics()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".load_lyrics()",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L16"
+    },
+    {
+      "id": "src_state_lyrics_shared_reload_song_lyrics",
+      "label": ".reload_song_lyrics()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".reload_song_lyrics()",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L74"
+    },
+    {
+      "id": "src_state_lyrics_shared_set_song_lyrics",
+      "label": ".set_song_lyrics()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".set_song_lyrics()",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L64"
+    },
+    {
+      "id": "src_state_lyrics_shared_song_lyrics_source",
+      "label": ".song_lyrics_source()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".song_lyrics_source()",
+      "source_file": "src/state/lyrics.rs",
+      "source_location": "L53"
+    },
+    {
+      "id": "src_state_pipeline",
+      "label": "pipeline.rs",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "pipeline.rs",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_state_pipeline_acquire",
+      "label": "acquire()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "acquire()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L57"
+    },
+    {
+      "id": "src_state_pipeline_check_cancelled",
+      "label": "check_cancelled()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "check_cancelled()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L49"
+    },
+    {
+      "id": "src_state_pipeline_fmt_dur",
+      "label": "fmt_dur()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "fmt_dur()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L34"
+    },
+    {
+      "id": "src_state_pipeline_fmt_size",
+      "label": "fmt_size()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "fmt_size()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L21"
+    },
+    {
+      "id": "src_state_pipeline_prepare_song",
+      "label": "prepare_song()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "prepare_song()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L123"
+    },
+    {
+      "id": "src_state_pipeline_rs_arc",
+      "label": "Arc",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "arc",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_cancellationtoken",
+      "label": "CancellationToken",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "cancellationtoken",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_duration",
+      "label": "Duration",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "duration",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_fnonce",
+      "label": "FnOnce",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "fnonce",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_future",
+      "label": "Future",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "future",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_rs_song",
+      "label": "Song",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "song",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_pipeline_run_pipeline",
+      "label": "run_pipeline()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "run_pipeline()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L231"
+    },
+    {
+      "id": "src_state_pipeline_shared",
+      "label": "Shared",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "shared",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L68"
+    },
+    {
+      "id": "src_state_pipeline_shared_make_ready",
+      "label": ".make_ready()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".make_ready()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L83"
+    },
+    {
+      "id": "src_state_pipeline_shared_play_while",
+      "label": ".play_while()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".play_while()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L93"
+    },
+    {
+      "id": "src_state_pipeline_shared_set_stage",
+      "label": ".set_stage()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".set_stage()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L76"
+    },
+    {
+      "id": "src_state_pipeline_shared_update_song",
+      "label": ".update_song()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": ".update_song()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L70"
+    },
+    {
+      "id": "src_state_pipeline_song_log",
+      "label": "song_log()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "song_log()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L44"
+    },
+    {
+      "id": "src_state_pipeline_spawn_lyrics",
+      "label": "spawn_lyrics()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "spawn_lyrics()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L283"
+    },
+    {
+      "id": "src_state_pipeline_wait_for_turn",
+      "label": "wait_for_turn()",
+      "_origin": "ast",
+      "community": 36,
+      "community_name": "youtube.rs",
+      "file_type": "code",
+      "norm_label": "wait_for_turn()",
+      "source_file": "src/state/pipeline.rs",
+      "source_location": "L289"
     },
     {
       "id": "src_state_youtube",
@@ -8197,171 +8813,6 @@
       "norm_label": "videos_are_swapped_only_for_the_same_song()",
       "source_file": "src/state/youtube.rs",
       "source_location": "L465"
-    },
-    {
-      "id": "src_ytm_mod_live_search_pages_corrects_and_opens_lists",
-      "label": "live_search_pages_corrects_and_opens_lists()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "live_search_pages_corrects_and_opens_lists()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L158"
-    },
-    {
-      "id": "src_ytm_mod_rs_playlist",
-      "label": "Playlist",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "playlist",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_mod_rs_searchpage",
-      "label": "SearchPage",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "searchpage",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_mod_rs_self",
-      "label": "Self",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "self",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_mod_rs_value",
-      "label": "Value",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "value",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_mod_searchpage",
-      "label": "SearchPage",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "searchpage",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L135"
-    },
-    {
-      "id": "src_ytm_mod_searchpage_is_empty",
-      "label": ".is_empty()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".is_empty()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L136"
-    },
-    {
-      "id": "src_ytm_mod_searchpage_only",
-      "label": ".only()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".only()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L141"
-    },
-    {
-      "id": "src_ytm_mod_ytm",
-      "label": "Ytm",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": "ytm",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L32"
-    },
-    {
-      "id": "src_ytm_mod_ytm_browse",
-      "label": ".browse()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".browse()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L78"
-    },
-    {
-      "id": "src_ytm_mod_ytm_open",
-      "label": ".open()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".open()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L83"
-    },
-    {
-      "id": "src_ytm_mod_ytm_playlist",
-      "label": ".playlist()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".playlist()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L110"
-    },
-    {
-      "id": "src_ytm_mod_ytm_search",
-      "label": ".search()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".search()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L39"
-    },
-    {
-      "id": "src_ytm_mod_ytm_search_filtered",
-      "label": ".search_filtered()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".search_filtered()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L33"
-    },
-    {
-      "id": "src_ytm_mod_ytm_search_more",
-      "label": ".search_more()",
-      "_origin": "ast",
-      "community": 36,
-      "community_name": "youtube.rs",
-      "file_type": "code",
-      "norm_label": ".search_more()",
-      "source_file": "src/ytm/mod.rs",
-      "source_location": "L69"
     },
     {
       "id": "src_installer_ffmpeg",
@@ -9552,17 +10003,6 @@
       "source_location": ""
     },
     {
-      "id": "src_gui_mod_rustokeapp_top_bar",
-      "label": ".top_bar()",
-      "_origin": "ast",
-      "community": 40,
-      "community_name": "widgets.rs",
-      "file_type": "code",
-      "norm_label": ".top_bar()",
-      "source_file": "src/gui/mod.rs",
-      "source_location": "L154"
-    },
-    {
       "id": "src_gui_widgets",
       "label": "widgets.rs",
       "_origin": "ast",
@@ -9572,17 +10012,6 @@
       "norm_label": "widgets.rs",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L1"
-    },
-    {
-      "id": "src_gui_widgets_badge",
-      "label": "badge()",
-      "_origin": "ast",
-      "community": 40,
-      "community_name": "widgets.rs",
-      "file_type": "code",
-      "norm_label": "badge()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L235"
     },
     {
       "id": "src_gui_widgets_centered_block",
@@ -9616,6 +10045,17 @@
       "norm_label": "centered_row()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L180"
+    },
+    {
+      "id": "src_gui_widgets_divider",
+      "label": "divider()",
+      "_origin": "ast",
+      "community": 40,
+      "community_name": "widgets.rs",
+      "file_type": "code",
+      "norm_label": "divider()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L288"
     },
     {
       "id": "src_gui_widgets_field",
@@ -9704,17 +10144,6 @@
       "norm_label": "modal()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L316"
-    },
-    {
-      "id": "src_gui_widgets_primary_btn",
-      "label": "primary_btn()",
-      "_origin": "ast",
-      "community": 40,
-      "community_name": "widgets.rs",
-      "file_type": "code",
-      "norm_label": "primary_btn()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L99"
     },
     {
       "id": "src_gui_widgets_result_row",
@@ -9979,17 +10408,6 @@
       "norm_label": "statuskind",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L56"
-    },
-    {
-      "id": "src_gui_widgets_tab_btn",
-      "label": "tab_btn()",
-      "_origin": "ast",
-      "community": 40,
-      "community_name": "widgets.rs",
-      "file_type": "code",
-      "norm_label": "tab_btn()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L159"
     },
     {
       "id": "src_gui_widgets_text_edit",
@@ -11728,215 +12146,6 @@
       "norm_label": "vec",
       "source_file": "",
       "source_location": ""
-    },
-    {
-      "id": "src_ytm_api",
-      "label": "ytm/api.rs",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "ytm/api.rs",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_ytm_api_between",
-      "label": "between()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "between()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L56"
-    },
-    {
-      "id": "src_ytm_api_between_finds_page_values",
-      "label": "between_finds_page_values()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "between_finds_page_values()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L232"
-    },
-    {
-      "id": "src_ytm_api_callerror",
-      "label": "CallError",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "callerror",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L37"
-    },
-    {
-      "id": "src_ytm_api_network_error",
-      "label": "network_error()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "network_error()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L52"
-    },
-    {
-      "id": "src_ytm_api_rs_error",
-      "label": "Error",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "error",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_rs_instant",
-      "label": "Instant",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "instant",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_rs_mutex",
-      "label": "Mutex",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "mutex",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_rs_self",
-      "label": "Self",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "self",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_rs_value",
-      "label": "Value",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "value",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_ytm_api_web",
-      "label": "Web",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "web",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L25"
-    },
-    {
-      "id": "src_ytm_api_ytm",
-      "label": "Ytm",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": "ytm",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L32"
-    },
-    {
-      "id": "src_ytm_api_ytm_call",
-      "label": ".call()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".call()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L145"
-    },
-    {
-      "id": "src_ytm_api_ytm_call_once",
-      "label": ".call_once()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".call_once()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L164"
-    },
-    {
-      "id": "src_ytm_api_ytm_new",
-      "label": ".new()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".new()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L62"
-    },
-    {
-      "id": "src_ytm_api_ytm_read_page",
-      "label": ".read_page()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".read_page()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L107"
-    },
-    {
-      "id": "src_ytm_api_ytm_visitor_data",
-      "label": ".visitor_data()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".visitor_data()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L129"
-    },
-    {
-      "id": "src_ytm_api_ytm_web",
-      "label": ".web()",
-      "_origin": "ast",
-      "community": 45,
-      "community_name": "player.rs",
-      "file_type": "code",
-      "norm_label": ".web()",
-      "source_file": "src/ytm/api.rs",
-      "source_location": "L71"
     },
     {
       "id": "src_ytm_player",
@@ -15918,6 +16127,17 @@
       "source_location": ""
     },
     {
+      "id": "src_youtube_download_decode_into",
+      "label": "decode_into()",
+      "_origin": "ast",
+      "community": 60,
+      "community_name": "Incoming",
+      "file_type": "code",
+      "norm_label": "decode_into()",
+      "source_file": "src/youtube/download.rs",
+      "source_location": "L453"
+    },
+    {
       "id": "src_youtube_incoming",
       "label": "incoming.rs",
       "_origin": "ast",
@@ -16193,6 +16413,28 @@
       "source_location": "L6"
     },
     {
+      "id": "web_wasm_src_text",
+      "label": "text.rs",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "text.rs",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "web_wasm_src_text_fmt_time",
+      "label": "fmt_time()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "fmt_time()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L3"
+    },
+    {
       "id": "web_wasm_src_text_key_text",
       "label": "key_text()",
       "_origin": "ast",
@@ -16202,6 +16444,61 @@
       "norm_label": "key_text()",
       "source_file": "web/wasm/src/text.rs",
       "source_location": "L20"
+    },
+    {
+      "id": "web_wasm_src_text_link_kind",
+      "label": "link_kind()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "link_kind()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L50"
+    },
+    {
+      "id": "web_wasm_src_text_linkkind",
+      "label": "LinkKind",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "linkkind",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L43"
+    },
+    {
+      "id": "web_wasm_src_text_mode_hint",
+      "label": "mode_hint()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "mode_hint()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L88"
+    },
+    {
+      "id": "web_wasm_src_text_mode_label",
+      "label": "mode_label()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "mode_label()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L71"
+    },
+    {
+      "id": "web_wasm_src_text_mode_text",
+      "label": "mode_text()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "mode_text()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L81"
     },
     {
       "id": "web_wasm_src_text_or_youtube",
@@ -16237,6 +16534,17 @@
       "source_location": "L122"
     },
     {
+      "id": "web_wasm_src_text_rs_t",
+      "label": "T",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "t",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "web_wasm_src_text_rs_vec",
       "label": "Vec",
       "_origin": "ast",
@@ -16246,6 +16554,17 @@
       "norm_label": "vec",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "web_wasm_src_text_signed",
+      "label": "signed()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "signed()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L11"
     },
     {
       "id": "web_wasm_src_view",
@@ -16336,6 +16655,17 @@
       "source_location": "L143"
     },
     {
+      "id": "web_wasm_src_view_now",
+      "label": "now()",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "now()",
+      "source_file": "web/wasm/src/view.rs",
+      "source_location": "L355"
+    },
+    {
       "id": "web_wasm_src_view_nowview",
       "label": "NowView",
       "_origin": "ast",
@@ -16409,6 +16739,17 @@
       "community_name": "String",
       "file_type": "code",
       "norm_label": "model",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "web_wasm_src_view_rs_nowplaying",
+      "label": "NowPlaying",
+      "_origin": "ast",
+      "community": 61,
+      "community_name": "String",
+      "file_type": "code",
+      "norm_label": "nowplaying",
       "source_file": "",
       "source_location": ""
     },
@@ -17506,7 +17847,7 @@
       "label": "Button",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "button",
       "source_file": "",
@@ -17517,7 +17858,7 @@
       "label": ".collection_row()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".collection_row()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17528,7 +17869,7 @@
       "label": ".contents()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".contents()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17539,7 +17880,7 @@
       "label": ".key_selector()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".key_selector()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17550,7 +17891,7 @@
       "label": ".kind_selector()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".kind_selector()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17561,7 +17902,7 @@
       "label": ".mode_selector()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".mode_selector()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17572,7 +17913,7 @@
       "label": ".next_page()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".next_page()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17583,7 +17924,7 @@
       "label": ".song_row()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".song_row()",
       "source_file": "src/gui/add_dialog.rs",
@@ -17594,29 +17935,18 @@
       "label": ".spelling_note()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".spelling_note()",
       "source_file": "src/gui/add_dialog.rs",
       "source_location": "L679"
     },
     {
-      "id": "src_gui_add_dialog_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 63,
-      "community_name": "text",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
       "id": "src_gui_add_dialog_rs_ui",
       "label": "Ui",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "ui",
       "source_file": "",
@@ -17627,7 +17957,7 @@
       "label": "candidate_row()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "candidate_row()",
       "source_file": "src/gui/lyrics_dialog.rs",
@@ -17638,7 +17968,7 @@
       "label": ".contents()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".contents()",
       "source_file": "src/gui/lyrics_dialog.rs",
@@ -17649,7 +17979,7 @@
       "label": ".filter_row()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": ".filter_row()",
       "source_file": "src/gui/lyrics_dialog.rs",
@@ -17660,7 +17990,7 @@
       "label": "Ui",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "ui",
       "source_file": "",
@@ -17671,29 +18001,29 @@
       "label": "choice_btn()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "choice_btn()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L146"
     },
     {
-      "id": "src_gui_widgets_divider",
-      "label": "divider()",
+      "id": "src_gui_widgets_primary_btn",
+      "label": "primary_btn()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
-      "norm_label": "divider()",
+      "norm_label": "primary_btn()",
       "source_file": "src/gui/widgets.rs",
-      "source_location": "L288"
+      "source_location": "L99"
     },
     {
       "id": "src_gui_widgets_rs_into",
       "label": "Into",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "into",
       "source_file": "",
@@ -17704,7 +18034,7 @@
       "label": "segmented()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "segmented()",
       "source_file": "src/gui/widgets.rs",
@@ -17715,7 +18045,7 @@
       "label": "small_btn()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "small_btn()",
       "source_file": "src/gui/widgets.rs",
@@ -17726,29 +18056,18 @@
       "label": "soft_btn()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "soft_btn()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L109"
     },
     {
-      "id": "src_gui_widgets_text",
-      "label": "text()",
-      "_origin": "ast",
-      "community": 63,
-      "community_name": "text",
-      "file_type": "code",
-      "norm_label": "text()",
-      "source_file": "src/gui/widgets.rs",
-      "source_location": "L16"
-    },
-    {
       "id": "src_gui_widgets_truncated",
       "label": "truncated()",
       "_origin": "ast",
       "community": 63,
-      "community_name": "text",
+      "community_name": ".contents",
       "file_type": "code",
       "norm_label": "truncated()",
       "source_file": "src/gui/widgets.rs",
@@ -17953,6 +18272,28 @@
       "source_location": "L1"
     },
     {
+      "id": "cell",
+      "label": "Cell",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "cell",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "function",
+      "label": "Function",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "function",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "rc",
       "label": "Rc",
       "_origin": "ast",
@@ -17973,6 +18314,28 @@
       "norm_label": "refcell",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "web_wasm_src_lib",
+      "label": "lib.rs",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "lib.rs",
+      "source_file": "web/wasm/src/lib.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "web_wasm_src_remote",
+      "label": "remote.rs",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "remote.rs",
+      "source_file": "web/wasm/src/remote.rs",
+      "source_location": "L1"
     },
     {
       "id": "web_wasm_src_remote_app",
@@ -18160,6 +18523,28 @@
       "norm_label": ".update()",
       "source_file": "web/wasm/src/remote.rs",
       "source_location": "L428"
+    },
+    {
+      "id": "web_wasm_src_remote_is_picked_video",
+      "label": "is_picked_video()",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "is_picked_video()",
+      "source_file": "web/wasm/src/remote.rs",
+      "source_location": "L413"
+    },
+    {
+      "id": "web_wasm_src_remote_refresh",
+      "label": "Refresh",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "refresh",
+      "source_file": "web/wasm/src/remote.rs",
+      "source_location": "L27"
     },
     {
       "id": "web_wasm_src_remote_remote",
@@ -18470,6 +18855,28 @@
       "source_location": ""
     },
     {
+      "id": "web_wasm_src_remote_rs_model",
+      "label": "Model",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "model",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "web_wasm_src_remote_rs_searchresult",
+      "label": "SearchResult",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "searchresult",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "web_wasm_src_remote_rs_self",
       "label": "Self",
       "_origin": "ast",
@@ -18503,22 +18910,55 @@
       "source_location": ""
     },
     {
+      "id": "web_wasm_src_text_added_message",
+      "label": "added_message()",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "added_message()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L100"
+    },
+    {
+      "id": "web_wasm_src_text_looks_like_url",
+      "label": "looks_like_url()",
+      "_origin": "ast",
+      "community": 65,
+      "community_name": ".update",
+      "file_type": "code",
+      "norm_label": "looks_like_url()",
+      "source_file": "web/wasm/src/text.rs",
+      "source_location": "L28"
+    },
+    {
       "id": "richtext",
       "label": "RichText",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "richtext",
       "source_file": "",
       "source_location": ""
     },
     {
+      "id": "src_gui_mod_rustokeapp_top_bar",
+      "label": ".top_bar()",
+      "_origin": "ast",
+      "community": 66,
+      "community_name": "text",
+      "file_type": "code",
+      "norm_label": ".top_bar()",
+      "source_file": "src/gui/mod.rs",
+      "source_location": "L154"
+    },
+    {
       "id": "src_gui_settings_panel",
       "label": "settings_panel.rs",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "settings_panel.rs",
       "source_file": "src/gui/settings_panel.rs",
@@ -18529,7 +18969,7 @@
       "label": "beat_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "beat_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18540,7 +18980,7 @@
       "label": "change_translation()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "change_translation()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18551,7 +18991,7 @@
       "label": "cheers_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "cheers_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18562,7 +19002,7 @@
       "label": "login_code_card()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "login_code_card()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18573,7 +19013,7 @@
       "label": "lyric_font_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "lyric_font_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18584,7 +19024,7 @@
       "label": "opening_the_login_page_also_copies_the_code()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "opening_the_login_page_also_copies_the_code()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18595,7 +19035,7 @@
       "label": "queue_limit_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "queue_limit_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18606,7 +19046,7 @@
       "label": "Option",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "option",
       "source_file": "",
@@ -18617,7 +19057,7 @@
       "label": "Ui",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "ui",
       "source_file": "",
@@ -18628,7 +19068,7 @@
       "label": "View",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "view",
       "source_file": "",
@@ -18639,7 +19079,7 @@
       "label": "SettingsPanel",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "settingspanel",
       "source_file": "src/gui/settings_panel.rs",
@@ -18650,7 +19090,7 @@
       "label": ".model_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": ".model_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18661,7 +19101,7 @@
       "label": ".show()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": ".show()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18672,7 +19112,7 @@
       "label": "translation_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "translation_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18683,7 +19123,7 @@
       "label": "video_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "video_section()",
       "source_file": "src/gui/settings_panel.rs",
@@ -18694,29 +19134,73 @@
       "label": "youtube_section()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "youtube_section()",
       "source_file": "src/gui/settings_panel.rs",
       "source_location": "L214"
     },
     {
+      "id": "src_gui_widgets_badge",
+      "label": "badge()",
+      "_origin": "ast",
+      "community": 66,
+      "community_name": "text",
+      "file_type": "code",
+      "norm_label": "badge()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L235"
+    },
+    {
       "id": "src_gui_widgets_heading",
       "label": "heading()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "heading()",
       "source_file": "src/gui/widgets.rs",
       "source_location": "L20"
     },
     {
+      "id": "src_gui_widgets_rs_color32",
+      "label": "Color32",
+      "_origin": "ast",
+      "community": 66,
+      "community_name": "text",
+      "file_type": "code",
+      "norm_label": "color32",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_gui_widgets_tab_btn",
+      "label": "tab_btn()",
+      "_origin": "ast",
+      "community": 66,
+      "community_name": "text",
+      "file_type": "code",
+      "norm_label": "tab_btn()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L159"
+    },
+    {
+      "id": "src_gui_widgets_text",
+      "label": "text()",
+      "_origin": "ast",
+      "community": 66,
+      "community_name": "text",
+      "file_type": "code",
+      "norm_label": "text()",
+      "source_file": "src/gui/widgets.rs",
+      "source_location": "L16"
+    },
+    {
       "id": "src_gui_widgets_warning",
       "label": "warning()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "warning()",
       "source_file": "src/gui/widgets.rs",
@@ -18727,7 +19211,7 @@
       "label": "wrapped()",
       "_origin": "ast",
       "community": 66,
-      "community_name": "heading",
+      "community_name": "text",
       "file_type": "code",
       "norm_label": "wrapped()",
       "source_file": "src/gui/widgets.rs",
@@ -19449,6 +19933,17 @@
       "source_location": ""
     },
     {
+      "id": "src_gui_add_dialog_rs_option",
+      "label": "Option",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "option",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_gui_add_dialog_rs_playlist",
       "label": "Playlist",
       "_origin": "ast",
@@ -19625,6 +20120,17 @@
       "source_location": "L870"
     },
     {
+      "id": "src_model_searchkind",
+      "label": "SearchKind",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "searchkind",
+      "source_file": "src/model.rs",
+      "source_location": "L290"
+    },
+    {
       "id": "src_util_truncate_chars",
       "label": "truncate_chars()",
       "_origin": "ast",
@@ -19634,6 +20140,171 @@
       "norm_label": "truncate_chars()",
       "source_file": "src/util.rs",
       "source_location": "L34"
+    },
+    {
+      "id": "src_ytm_mod_live_search_pages_corrects_and_opens_lists",
+      "label": "live_search_pages_corrects_and_opens_lists()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "live_search_pages_corrects_and_opens_lists()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L158"
+    },
+    {
+      "id": "src_ytm_mod_rs_playlist",
+      "label": "Playlist",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "playlist",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_ytm_mod_rs_searchpage",
+      "label": "SearchPage",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "searchpage",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_ytm_mod_rs_self",
+      "label": "Self",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "self",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_ytm_mod_rs_value",
+      "label": "Value",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "value",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_ytm_mod_searchpage",
+      "label": "SearchPage",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "searchpage",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L135"
+    },
+    {
+      "id": "src_ytm_mod_searchpage_is_empty",
+      "label": ".is_empty()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".is_empty()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L136"
+    },
+    {
+      "id": "src_ytm_mod_searchpage_only",
+      "label": ".only()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".only()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L141"
+    },
+    {
+      "id": "src_ytm_mod_ytm",
+      "label": "Ytm",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": "ytm",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L32"
+    },
+    {
+      "id": "src_ytm_mod_ytm_browse",
+      "label": ".browse()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".browse()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L78"
+    },
+    {
+      "id": "src_ytm_mod_ytm_open",
+      "label": ".open()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".open()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L83"
+    },
+    {
+      "id": "src_ytm_mod_ytm_playlist",
+      "label": ".playlist()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".playlist()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L110"
+    },
+    {
+      "id": "src_ytm_mod_ytm_search",
+      "label": ".search()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".search()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L39"
+    },
+    {
+      "id": "src_ytm_mod_ytm_search_filtered",
+      "label": ".search_filtered()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".search_filtered()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L33"
+    },
+    {
+      "id": "src_ytm_mod_ytm_search_more",
+      "label": ".search_more()",
+      "_origin": "ast",
+      "community": 68,
+      "community_name": "AddDialog",
+      "file_type": "code",
+      "norm_label": ".search_more()",
+      "source_file": "src/ytm/mod.rs",
+      "source_location": "L69"
     },
     {
       "id": "web_tsconfig",
@@ -21209,279 +21880,191 @@
       "source_location": "L8"
     },
     {
-      "id": "acquireerror",
-      "label": "AcquireError",
+      "id": "src_ytm_api",
+      "label": "ytm/api.rs",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "acquireerror",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "asref",
-      "label": "AsRef",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "asref",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "p",
-      "label": "P",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "p",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_pipeline",
-      "label": "pipeline.rs",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "pipeline.rs",
-      "source_file": "src/state/pipeline.rs",
+      "norm_label": "ytm/api.rs",
+      "source_file": "src/ytm/api.rs",
       "source_location": "L1"
     },
     {
-      "id": "src_state_pipeline_acquire",
-      "label": "acquire()",
+      "id": "src_ytm_api_between",
+      "label": "between()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "acquire()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L57"
+      "norm_label": "between()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L56"
     },
     {
-      "id": "src_state_pipeline_check_cancelled",
-      "label": "check_cancelled()",
+      "id": "src_ytm_api_between_finds_page_values",
+      "label": "between_finds_page_values()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "check_cancelled()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L49"
+      "norm_label": "between_finds_page_values()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L232"
     },
     {
-      "id": "src_state_pipeline_fmt_dur",
-      "label": "fmt_dur()",
+      "id": "src_ytm_api_callerror",
+      "label": "CallError",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "fmt_dur()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L34"
+      "norm_label": "callerror",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L37"
     },
     {
-      "id": "src_state_pipeline_fmt_size",
-      "label": "fmt_size()",
+      "id": "src_ytm_api_network_error",
+      "label": "network_error()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "fmt_size()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L21"
+      "norm_label": "network_error()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L52"
     },
     {
-      "id": "src_state_pipeline_prepare_song",
-      "label": "prepare_song()",
+      "id": "src_ytm_api_rs_error",
+      "label": "Error",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "prepare_song()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L123"
-    },
-    {
-      "id": "src_state_pipeline_rs_arc",
-      "label": "Arc",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "arc",
+      "norm_label": "error",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_state_pipeline_rs_cancellationtoken",
-      "label": "CancellationToken",
+      "id": "src_ytm_api_rs_instant",
+      "label": "Instant",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "cancellationtoken",
+      "norm_label": "instant",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_state_pipeline_rs_duration",
-      "label": "Duration",
+      "id": "src_ytm_api_rs_mutex",
+      "label": "Mutex",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "duration",
+      "norm_label": "mutex",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_state_pipeline_rs_fnonce",
-      "label": "FnOnce",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "fnonce",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_pipeline_rs_future",
-      "label": "Future",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "future",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_pipeline_rs_option",
+      "id": "src_ytm_api_rs_option",
       "label": "Option",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
       "norm_label": "option",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_state_pipeline_rs_song",
-      "label": "Song",
+      "id": "src_ytm_api_rs_value",
+      "label": "Value",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "song",
+      "norm_label": "value",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_state_pipeline_run_pipeline",
-      "label": "run_pipeline()",
+      "id": "src_ytm_api_web",
+      "label": "Web",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "run_pipeline()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L231"
+      "norm_label": "web",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L25"
     },
     {
-      "id": "src_state_pipeline_shared",
-      "label": "Shared",
+      "id": "src_ytm_api_ytm",
+      "label": "Ytm",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "shared",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L68"
+      "norm_label": "ytm",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L32"
     },
     {
-      "id": "src_state_pipeline_shared_make_ready",
-      "label": ".make_ready()",
+      "id": "src_ytm_api_ytm_call",
+      "label": ".call()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": ".make_ready()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L83"
+      "norm_label": ".call()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L145"
     },
     {
-      "id": "src_state_pipeline_shared_play_while",
-      "label": ".play_while()",
+      "id": "src_ytm_api_ytm_call_once",
+      "label": ".call_once()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": ".play_while()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L93"
+      "norm_label": ".call_once()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L164"
     },
     {
-      "id": "src_state_pipeline_shared_set_stage",
-      "label": ".set_stage()",
+      "id": "src_ytm_api_ytm_read_page",
+      "label": ".read_page()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": ".set_stage()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L76"
+      "norm_label": ".read_page()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L107"
     },
     {
-      "id": "src_state_pipeline_shared_update_song",
-      "label": ".update_song()",
+      "id": "src_ytm_api_ytm_visitor_data",
+      "label": ".visitor_data()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": ".update_song()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L70"
+      "norm_label": ".visitor_data()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L129"
     },
     {
-      "id": "src_state_pipeline_song_log",
-      "label": "song_log()",
+      "id": "src_ytm_api_ytm_web",
+      "label": ".web()",
       "_origin": "ast",
       "community": 74,
-      "community_name": "run_pipeline",
+      "community_name": "Ytm",
       "file_type": "code",
-      "norm_label": "song_log()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L44"
-    },
-    {
-      "id": "src_state_pipeline_spawn_lyrics",
-      "label": "spawn_lyrics()",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "spawn_lyrics()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L283"
-    },
-    {
-      "id": "src_state_pipeline_wait_for_turn",
-      "label": "wait_for_turn()",
-      "_origin": "ast",
-      "community": 74,
-      "community_name": "run_pipeline",
-      "file_type": "code",
-      "norm_label": "wait_for_turn()",
-      "source_file": "src/state/pipeline.rs",
-      "source_location": "L289"
+      "norm_label": ".web()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L71"
     },
     {
       "id": "build",
@@ -22441,17 +23024,6 @@
       "source_location": "L84"
     },
     {
-      "id": "src_youtube_download_decode_into",
-      "label": "decode_into()",
-      "_origin": "ast",
-      "community": 79,
-      "community_name": "download.rs",
-      "file_type": "code",
-      "norm_label": "decode_into()",
-      "source_file": "src/youtube/download.rs",
-      "source_location": "L453"
-    },
-    {
       "id": "src_youtube_download_detects_download_blocked_errors",
       "label": "detects_download_blocked_errors()",
       "_origin": "ast",
@@ -22507,17 +23079,6 @@
       "source_location": "L477"
     },
     {
-      "id": "src_youtube_download_fetch_segment",
-      "label": "fetch_segment()",
-      "_origin": "ast",
-      "community": 79,
-      "community_name": "download.rs",
-      "file_type": "code",
-      "norm_label": "fetch_segment()",
-      "source_file": "src/youtube/download.rs",
-      "source_location": "L551"
-    },
-    {
       "id": "src_youtube_download_fetch_segments",
       "label": "fetch_segments()",
       "_origin": "ast",
@@ -22540,26 +23101,26 @@
       "source_location": "L718"
     },
     {
-      "id": "src_youtube_download_payload",
-      "label": "payload()",
+      "id": "src_youtube_download_is_download_blocked_error",
+      "label": "is_download_blocked_error()",
       "_origin": "ast",
       "community": 79,
       "community_name": "download.rs",
       "file_type": "code",
-      "norm_label": "payload()",
+      "norm_label": "is_download_blocked_error()",
       "source_file": "src/youtube/download.rs",
-      "source_location": "L673"
+      "source_location": "L55"
     },
     {
-      "id": "src_youtube_download_plain",
-      "label": "plain()",
+      "id": "src_youtube_download_is_retryable_download_error",
+      "label": "is_retryable_download_error()",
       "_origin": "ast",
       "community": 79,
       "community_name": "download.rs",
       "file_type": "code",
-      "norm_label": "plain()",
+      "norm_label": "is_retryable_download_error()",
       "source_file": "src/youtube/download.rs",
-      "source_location": "L696"
+      "source_location": "L67"
     },
     {
       "id": "src_youtube_download_receive",
@@ -22580,17 +23141,6 @@
       "community_name": "download.rs",
       "file_type": "code",
       "norm_label": "arc",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_youtube_download_rs_cancellationtoken",
-      "label": "CancellationToken",
-      "_origin": "ast",
-      "community": 79,
-      "community_name": "download.rs",
-      "file_type": "code",
-      "norm_label": "cancellationtoken",
       "source_file": "",
       "source_location": ""
     },
@@ -22624,17 +23174,6 @@
       "community_name": "download.rs",
       "file_type": "code",
       "norm_label": "progresscallback",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_youtube_download_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 79,
-      "community_name": "download.rs",
-      "file_type": "code",
-      "norm_label": "vec",
       "source_file": "",
       "source_location": ""
     },
@@ -22838,6 +23377,17 @@
       "source_location": "L13"
     },
     {
+      "id": "src_lyrics_matching_rs_fn",
+      "label": "Fn",
+      "_origin": "ast",
+      "community": 82,
+      "community_name": "matching.rs",
+      "file_type": "code",
+      "norm_label": "fn",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
       "id": "src_lyrics_matching_rs_option",
       "label": "Option",
       "_origin": "ast",
@@ -22858,6 +23408,39 @@
       "norm_label": "self",
       "source_file": "",
       "source_location": ""
+    },
+    {
+      "id": "src_lyrics_matching_rs_t",
+      "label": "T",
+      "_origin": "ast",
+      "community": 82,
+      "community_name": "matching.rs",
+      "file_type": "code",
+      "norm_label": "t",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_matching_rs_vec",
+      "label": "Vec",
+      "_origin": "ast",
+      "community": 82,
+      "community_name": "matching.rs",
+      "file_type": "code",
+      "norm_label": "vec",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_lyrics_matching_shortlist",
+      "label": "shortlist()",
+      "_origin": "ast",
+      "community": 82,
+      "community_name": "matching.rs",
+      "file_type": "code",
+      "norm_label": "shortlist()",
+      "source_file": "src/lyrics/matching.rs",
+      "source_location": "L84"
     },
     {
       "id": "src_lyrics_matching_similar",
@@ -23102,50 +23685,6 @@
       "source_location": ""
     },
     {
-      "id": "src_lyrics_matching_rs_fn",
-      "label": "Fn",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "fn",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_matching_rs_t",
-      "label": "T",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "t",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_matching_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "vec",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_matching_shortlist",
-      "label": "shortlist()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "shortlist()",
-      "source_file": "src/lyrics/matching.rs",
-      "source_location": "L84"
-    },
-    {
       "id": "src_lyrics_providers_binilyrics",
       "label": "binilyrics.rs",
       "_origin": "ast",
@@ -23309,94 +23848,6 @@
       "norm_label": "text()",
       "source_file": "src/lyrics/providers/mod.rs",
       "source_location": "L84"
-    },
-    {
-      "id": "src_lyrics_providers_netease",
-      "label": "netease.rs",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "netease.rs",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_lyrics_providers_netease_attach_translations",
-      "label": "attach_translations()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "attach_translations()",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L48"
-    },
-    {
-      "id": "src_lyrics_providers_netease_get",
-      "label": "get()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "get()",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L14"
-    },
-    {
-      "id": "src_lyrics_providers_netease_rs_value",
-      "label": "Value",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "value",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_providers_netease_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "vec",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_providers_netease_search",
-      "label": "search()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "search()",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L64"
-    },
-    {
-      "id": "src_lyrics_providers_netease_synced_lines",
-      "label": "synced_lines()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "synced_lines()",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L23"
-    },
-    {
-      "id": "src_lyrics_providers_netease_translations_go_with_their_lines",
-      "label": "translations_go_with_their_lines()",
-      "_origin": "ast",
-      "community": 84,
-      "community_name": "super",
-      "file_type": "code",
-      "norm_label": "translations_go_with_their_lines()",
-      "source_file": "src/lyrics/providers/netease.rs",
-      "source_location": "L104"
     },
     {
       "id": "src_lyrics_providers_qqmusic",
@@ -23738,83 +24189,6 @@
       "norm_label": "vec",
       "source_file": "",
       "source_location": ""
-    },
-    {
-      "id": "src_lyrics_providers_alsong",
-      "label": "alsong.rs",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "alsong.rs",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_lyrics_providers_alsong_escape",
-      "label": "escape()",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "escape()",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L30"
-    },
-    {
-      "id": "src_lyrics_providers_alsong_parse",
-      "label": "parse()",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "parse()",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L43"
-    },
-    {
-      "id": "src_lyrics_providers_alsong_results_are_read",
-      "label": "results_are_read()",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "results_are_read()",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L66"
-    },
-    {
-      "id": "src_lyrics_providers_alsong_rs_vec",
-      "label": "Vec",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "vec",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_lyrics_providers_alsong_search",
-      "label": "search()",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "search()",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L11"
-    },
-    {
-      "id": "src_lyrics_providers_alsong_tag",
-      "label": "tag()",
-      "_origin": "ast",
-      "community": 86,
-      "community_name": "parse_lrc",
-      "file_type": "code",
-      "norm_label": "tag()",
-      "source_file": "src/lyrics/providers/alsong.rs",
-      "source_location": "L36"
     },
     {
       "id": "src_lyrics_mod_unescape",
@@ -26439,172 +26813,51 @@
       "label": "Spawn",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "spawn",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_sing_client",
-      "label": "client.rs",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "client.rs",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_sing_client_a_failing_cpu_worker_is_restarted_once_a_segment",
-      "label": "a_failing_cpu_worker_is_restarted_once_a_segment()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "a_failing_cpu_worker_is_restarted_once_a_segment()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L326"
-    },
-    {
-      "id": "src_sing_client_a_failing_gpu_is_replaced_by_the_cpu",
-      "label": "a_failing_gpu_is_replaced_by_the_cpu()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "a_failing_gpu_is_replaced_by_the_cpu()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L314"
-    },
-    {
-      "id": "src_sing_client_another_model_needs_another_worker",
-      "label": "another_model_needs_another_worker()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "another_model_needs_another_worker()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L334"
-    },
-    {
       "id": "src_sing_client_childconn_spawn",
       "label": ".spawn()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".spawn()",
       "source_file": "src/sing/client.rs",
       "source_location": "L163"
     },
     {
-      "id": "src_sing_client_client",
-      "label": "Client",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "client",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L68"
-    },
-    {
-      "id": "src_sing_client_client_fall_back",
-      "label": ".fall_back()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".fall_back()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L115"
-    },
-    {
       "id": "src_sing_client_client_new",
       "label": ".new()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".new()",
       "source_file": "src/sing/client.rs",
       "source_location": "L75"
     },
     {
-      "id": "src_sing_client_client_running",
-      "label": ".running()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".running()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L87"
-    },
-    {
-      "id": "src_sing_client_client_separate",
-      "label": ".separate()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".separate()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L122"
-    },
-    {
-      "id": "src_sing_client_client_start",
-      "label": ".start()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".start()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L97"
-    },
-    {
-      "id": "src_sing_client_client_stop",
-      "label": ".stop()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".stop()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L92"
-    },
-    {
       "id": "src_sing_client_client_with",
       "label": ".with()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".with()",
       "source_file": "src/sing/client.rs",
       "source_location": "L79"
     },
     {
-      "id": "src_sing_client_conn",
-      "label": "Conn",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "conn",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L62"
-    },
-    {
       "id": "src_sing_client_ep",
       "label": "Ep",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "ep",
       "source_file": "src/sing/client.rs",
@@ -26615,7 +26868,7 @@
       "label": ".arg()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".arg()",
       "source_file": "src/sing/client.rs",
@@ -26626,7 +26879,7 @@
       "label": ".code()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".code()",
       "source_file": "src/sing/client.rs",
@@ -26637,7 +26890,7 @@
       "label": ".from_arg()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".from_arg()",
       "source_file": "src/sing/client.rs",
@@ -26648,53 +26901,20 @@
       "label": ".preferred()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": ".preferred()",
       "source_file": "src/sing/client.rs",
       "source_location": "L32"
     },
     {
-      "id": "src_sing_client_fake",
-      "label": "Fake",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "fake",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L282"
-    },
-    {
-      "id": "src_sing_client_fake_separate",
-      "label": ".separate()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": ".separate()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L287"
-    },
-    {
       "id": "src_sing_client_rs_box",
       "label": "Box",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "box",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_sing_client_rs_model",
-      "label": "Model",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "model",
       "source_file": "",
       "source_location": ""
     },
@@ -26703,7 +26923,7 @@
       "label": "Option",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "option",
       "source_file": "",
@@ -26714,7 +26934,7 @@
       "label": "OsString",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "osstring",
       "source_file": "",
@@ -26725,40 +26945,18 @@
       "label": "Self",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "self",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_sing_client_rs_send",
-      "label": "Send",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "send",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_sing_client_run",
-      "label": "run()",
-      "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
-      "file_type": "code",
-      "norm_label": "run()",
-      "source_file": "src/sing/client.rs",
-      "source_location": "L309"
-    },
-    {
       "id": "src_sing_client_spawn_child",
       "label": "spawn_child()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "spawn_child()",
       "source_file": "src/sing/client.rs",
@@ -26769,326 +26967,128 @@
       "label": "threads()",
       "_origin": "ast",
       "community": 97,
-      "community_name": "Client",
+      "community_name": ".spawn",
       "file_type": "code",
       "norm_label": "threads()",
       "source_file": "src/sing/client.rs",
       "source_location": "L250"
     },
     {
-      "id": "src_youtube_streams_probe_open_range",
-      "label": "probe_open_range()",
+      "id": "src_sing_client",
+      "label": "client.rs",
       "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
+      "community": 98,
+      "community_name": "client.rs",
       "file_type": "code",
-      "norm_label": "probe_open_range()",
-      "source_file": "src/youtube/streams.rs",
-      "source_location": "L155"
+      "norm_label": "client.rs",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L1"
+    },
+    {
+      "id": "src_sing_client_a_failing_cpu_worker_is_restarted_once_a_segment",
+      "label": "a_failing_cpu_worker_is_restarted_once_a_segment()",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": "a_failing_cpu_worker_is_restarted_once_a_segment()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L326"
+    },
+    {
+      "id": "src_sing_client_a_failing_gpu_is_replaced_by_the_cpu",
+      "label": "a_failing_gpu_is_replaced_by_the_cpu()",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": "a_failing_gpu_is_replaced_by_the_cpu()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L314"
+    },
+    {
+      "id": "src_sing_client_another_model_needs_another_worker",
+      "label": "another_model_needs_another_worker()",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": "another_model_needs_another_worker()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L334"
+    },
+    {
+      "id": "src_sing_client_fake",
+      "label": "Fake",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": "fake",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L282"
+    },
+    {
+      "id": "src_sing_client_fake_separate",
+      "label": ".separate()",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": ".separate()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L287"
+    },
+    {
+      "id": "src_sing_client_run",
+      "label": "run()",
+      "_origin": "ast",
+      "community": 98,
+      "community_name": "client.rs",
+      "file_type": "code",
+      "norm_label": "run()",
+      "source_file": "src/sing/client.rs",
+      "source_location": "L309"
     },
     {
       "id": "src_ytm_api_client",
       "label": "client()",
       "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
+      "community": 98,
+      "community_name": "client.rs",
       "file_type": "code",
       "norm_label": "client()",
       "source_file": "src/ytm/api.rs",
       "source_location": "L44"
     },
     {
-      "id": "started",
-      "label": "Started",
+      "id": "src_ytm_api_rs_self",
+      "label": "Self",
       "_origin": "ast",
-      "community": 97,
-      "community_name": "Client",
+      "community": 98,
+      "community_name": "client.rs",
       "file_type": "code",
-      "norm_label": "started",
+      "norm_label": "self",
       "source_file": "",
       "source_location": ""
     },
     {
-      "id": "src_model_lyrics",
-      "label": "Lyrics",
+      "id": "src_ytm_api_ytm_new",
+      "label": ".new()",
       "_origin": "ast",
       "community": 98,
-      "community_name": "Lyrics",
+      "community_name": "client.rs",
       "file_type": "code",
-      "norm_label": "lyrics",
-      "source_file": "src/model.rs",
-      "source_location": "L93"
-    },
-    {
-      "id": "src_model_lyrics_is_empty",
-      "label": ".is_empty()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": ".is_empty()",
-      "source_file": "src/model.rs",
-      "source_location": "L101"
-    },
-    {
-      "id": "src_state_translation",
-      "label": "translation.rs",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "translation.rs",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L1"
-    },
-    {
-      "id": "src_state_translation_a_translation_of_replaced_lyrics_is_dropped",
-      "label": "a_translation_of_replaced_lyrics_is_dropped()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "a_translation_of_replaced_lyrics_is_dropped()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L162"
-    },
-    {
-      "id": "src_state_translation_cache_dir",
-      "label": "cache_dir()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "cache_dir()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L69"
-    },
-    {
-      "id": "src_state_translation_keep",
-      "label": "keep()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "keep()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L43"
-    },
-    {
-      "id": "src_state_translation_next_song",
-      "label": "next_song()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "next_song()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L30"
-    },
-    {
-      "id": "src_state_translation_rs_arc",
-      "label": "Arc",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "arc",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_translation_rs_duration",
-      "label": "Duration",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "duration",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_translation_rs_option",
-      "label": "Option",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "option",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_translation_rs_pathbuf",
-      "label": "PathBuf",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "pathbuf",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_translation_rs_song",
-      "label": "Song",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "song",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_translation_shared",
-      "label": "Shared",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "shared",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L49"
-    },
-    {
-      "id": "src_state_translation_shared_set_translation",
-      "label": ".set_translation()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": ".set_translation()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L55"
-    },
-    {
-      "id": "src_state_translation_shared_translation",
-      "label": ".translation()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": ".translation()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L50"
-    },
-    {
-      "id": "src_state_translation_shared_translation_error",
-      "label": ".translation_error()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": ".translation_error()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L64"
-    },
-    {
-      "id": "src_state_translation_step",
-      "label": "step()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "step()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L95"
-    },
-    {
-      "id": "src_state_translation_the_song_playing_goes_first_and_each_is_done_once_per_language",
-      "label": "the_song_playing_goes_first_and_each_is_done_once_per_language()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "the_song_playing_goes_first_and_each_is_done_once_per_language()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L142"
-    },
-    {
-      "id": "src_state_translation_translation_loop",
-      "label": "translation_loop()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "translation_loop()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L74"
-    },
-    {
-      "id": "src_state_translation_with_lyrics",
-      "label": "with_lyrics()",
-      "_origin": "ast",
-      "community": 98,
-      "community_name": "Lyrics",
-      "file_type": "code",
-      "norm_label": "with_lyrics()",
-      "source_file": "src/state/translation.rs",
-      "source_location": "L132"
-    },
-    {
-      "id": "src_model_playmode",
-      "label": "PlayMode",
-      "_origin": "ast",
-      "community": 99,
-      "community_name": "PlayMode",
-      "file_type": "code",
-      "norm_label": "playmode",
-      "source_file": "src/model.rs",
-      "source_location": "L168"
-    },
-    {
-      "id": "src_model_playmode_cuts_vocals",
-      "label": ".cuts_vocals()",
-      "_origin": "ast",
-      "community": 99,
-      "community_name": "PlayMode",
-      "file_type": "code",
-      "norm_label": ".cuts_vocals()",
-      "source_file": "src/model.rs",
-      "source_location": "L223"
-    },
-    {
-      "id": "src_model_playmode_is_video",
-      "label": ".is_video()",
-      "_origin": "ast",
-      "community": 99,
-      "community_name": "PlayMode",
-      "file_type": "code",
-      "norm_label": ".is_video()",
-      "source_file": "src/model.rs",
-      "source_location": "L219"
-    },
-    {
-      "id": "src_model_playmode_label",
-      "label": ".label()",
-      "_origin": "ast",
-      "community": 99,
-      "community_name": "PlayMode",
-      "file_type": "code",
-      "norm_label": ".label()",
-      "source_file": "src/model.rs",
-      "source_location": "L203"
-    },
-    {
-      "id": "src_model_playmode_short_label",
-      "label": ".short_label()",
-      "_origin": "ast",
-      "community": 99,
-      "community_name": "PlayMode",
-      "file_type": "code",
-      "norm_label": ".short_label()",
-      "source_file": "src/model.rs",
-      "source_location": "L211"
+      "norm_label": ".new()",
+      "source_file": "src/ytm/api.rs",
+      "source_location": "L62"
     },
     {
       "id": "src_state_queue_clip_or",
       "label": "clip_or()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": "clip_or()",
       "source_file": "src/state/queue.rs",
@@ -27099,7 +27099,7 @@
       "label": ".owner_pending()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".owner_pending()",
       "source_file": "src/state/queue.rs",
@@ -27110,7 +27110,7 @@
       "label": "Arc",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": "arc",
       "source_file": "",
@@ -27121,7 +27121,7 @@
       "label": "SearchResult",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": "searchresult",
       "source_file": "",
@@ -27132,7 +27132,7 @@
       "label": "Self",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": "self",
       "source_file": "",
@@ -27143,7 +27143,7 @@
       "label": "Shared",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": "shared",
       "source_file": "src/state/queue.rs",
@@ -27154,7 +27154,7 @@
       "label": ".enqueue()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".enqueue()",
       "source_file": "src/state/queue.rs",
@@ -27165,7 +27165,7 @@
       "label": ".enqueue_desktop()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".enqueue_desktop()",
       "source_file": "src/state/queue.rs",
@@ -27176,7 +27176,7 @@
       "label": ".enqueue_with_limit()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".enqueue_with_limit()",
       "source_file": "src/state/queue.rs",
@@ -27187,7 +27187,7 @@
       "label": ".remove_song()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".remove_song()",
       "source_file": "src/state/queue.rs",
@@ -27198,7 +27198,7 @@
       "label": ".retry_deferred()",
       "_origin": "ast",
       "community": 99,
-      "community_name": "PlayMode",
+      "community_name": ".enqueue_with_limit",
       "file_type": "code",
       "norm_label": ".retry_deferred()",
       "source_file": "src/state/queue.rs",
@@ -27532,8 +27532,8 @@
       "id": "thread",
       "label": "thread",
       "_origin": "semantic",
-      "community": 97,
-      "community_name": "Client",
+      "community": 98,
+      "community_name": "client.rs",
       "external": true,
       "file_type": "concept",
       "norm_label": "thread",
@@ -39875,7 +39875,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L530",
+      "source_location": "L547",
       "weight": 1.0
     },
     {
@@ -39887,7 +39887,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L534",
+      "source_location": "L551",
       "weight": 1.0
     },
     {
@@ -39899,7 +39899,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L537",
+      "source_location": "L554",
       "weight": 1.0
     },
     {
@@ -39911,7 +39911,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L437",
+      "source_location": "L454",
       "weight": 1.0
     },
     {
@@ -39923,7 +39923,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L443",
+      "source_location": "L460",
       "weight": 1.0
     },
     {
@@ -39935,7 +39935,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L445",
+      "source_location": "L462",
       "weight": 1.0
     },
     {
@@ -40007,7 +40007,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L328",
+      "source_location": "L330",
       "weight": 1.0
     },
     {
@@ -40019,7 +40019,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L510",
+      "source_location": "L527",
       "weight": 1.0
     },
     {
@@ -40031,7 +40031,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L515",
+      "source_location": "L532",
       "weight": 1.0
     },
     {
@@ -40043,7 +40043,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L516",
+      "source_location": "L533",
       "weight": 1.0
     },
     {
@@ -40055,7 +40055,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L519",
+      "source_location": "L536",
       "weight": 1.0
     },
     {
@@ -40067,7 +40067,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L347",
+      "source_location": "L348",
       "weight": 1.0
     },
     {
@@ -40079,7 +40079,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L451",
+      "source_location": "L468",
       "weight": 1.0
     },
     {
@@ -40091,7 +40091,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L460",
+      "source_location": "L477",
       "weight": 1.0
     },
     {
@@ -40103,7 +40103,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L466",
+      "source_location": "L483",
       "weight": 1.0
     },
     {
@@ -40115,7 +40115,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L472",
+      "source_location": "L489",
       "weight": 1.0
     },
     {
@@ -40127,7 +40127,19 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L398",
+      "source_location": "L399",
+      "weight": 1.0
+    },
+    {
+      "source": "src_state_queue_preparation_follows_playing_order",
+      "target": "src_state_queue_inner_mark_played",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "call",
+      "source_file": "src/state/queue.rs",
+      "source_location": "L415",
       "weight": 1.0
     },
     {
@@ -40139,7 +40151,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L482",
+      "source_location": "L499",
       "weight": 1.0
     },
     {
@@ -40151,7 +40163,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L493",
+      "source_location": "L510",
       "weight": 1.0
     },
     {
@@ -40163,7 +40175,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L411",
+      "source_location": "L428",
       "weight": 1.0
     },
     {
@@ -40175,7 +40187,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L420",
+      "source_location": "L437",
       "weight": 1.0
     },
     {
@@ -40247,7 +40259,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/queue.rs",
-      "source_location": "L553",
+      "source_location": "L570",
       "weight": 1.0
     },
     {
@@ -57287,7 +57299,7 @@
       "confidence_score": 1.0,
       "context": "generic_arg",
       "source_file": "src/state/queue.rs",
-      "source_location": "L387",
+      "source_location": "L388",
       "weight": 1.0
     },
     {
@@ -65819,7 +65831,7 @@
       "confidence_score": 1.0,
       "context": "import",
       "source_file": "src/state/queue.rs",
-      "source_location": "L356",
+      "source_location": "L357",
       "weight": 1.0
     },
     {
@@ -76403,7 +76415,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L387",
+      "source_location": "L388",
       "weight": 1.0
     },
     {
@@ -76415,7 +76427,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L327",
+      "source_location": "L329",
       "weight": 1.0
     },
     {
@@ -76439,7 +76451,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L337",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -76607,7 +76619,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L358",
+      "source_location": "L359",
       "weight": 1.0
     },
     {
@@ -83051,7 +83063,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L387",
+      "source_location": "L388",
       "weight": 1.0
     },
     {
@@ -83075,7 +83087,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "src/state/queue.rs",
-      "source_location": "L337",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -92321,7 +92333,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L327",
+      "source_location": "L329",
       "weight": 1.0
     },
     {
@@ -92332,7 +92344,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L337",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -92343,7 +92355,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L358",
+      "source_location": "L359",
       "weight": 1.0
     },
     {
@@ -92354,7 +92366,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L387",
+      "source_location": "L388",
       "weight": 1.0
     },
     {
@@ -92365,7 +92377,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L395",
+      "source_location": "L396",
       "weight": 1.0
     },
     {
@@ -92376,7 +92388,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L410",
+      "source_location": "L427",
       "weight": 1.0
     },
     {
@@ -92387,7 +92399,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L436",
+      "source_location": "L453",
       "weight": 1.0
     },
     {
@@ -92398,7 +92410,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L450",
+      "source_location": "L467",
       "weight": 1.0
     },
     {
@@ -92409,7 +92421,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L465",
+      "source_location": "L482",
       "weight": 1.0
     },
     {
@@ -92420,7 +92432,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L481",
+      "source_location": "L498",
       "weight": 1.0
     },
     {
@@ -92431,7 +92443,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L509",
+      "source_location": "L526",
       "weight": 1.0
     },
     {
@@ -92442,7 +92454,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L529",
+      "source_location": "L546",
       "weight": 1.0
     },
     {
@@ -92453,7 +92465,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/queue.rs",
-      "source_location": "L552",
+      "source_location": "L569",
       "weight": 1.0
     },
     {
@@ -107568,5 +107580,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "c3605a8d0bbe90d2075ccad106c762ec94eeddda"
+  "built_at_commit": "5bef651230486d4ddf6643072c19cd50d79c4a4d"
 }
