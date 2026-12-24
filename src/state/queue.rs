@@ -51,6 +51,16 @@ impl Inner {
         songs
     }
 
+    /// The song that would follow the one playing if that ended now: the ready
+    /// one the director would pick, otherwise the first one waiting.
+    pub fn up_next(&self) -> Option<&Song> {
+        self.current.as_ref()?;
+        match pick_candidate(self) {
+            Some(i) => Some(&self.pending[i]),
+            None => rr_order(self).into_iter().next(),
+        }
+    }
+
     /// Number of songs an owner has waiting (failed ones do not count).
     pub fn owner_pending(&self, owner_id: &str) -> usize {
         self.pending
@@ -513,6 +523,29 @@ pub(super) mod tests {
         // Nothing is ready: the stage is empty and both still wait.
         inner.pending[1].status = SongStatus::Queued;
         assert_eq!(ids(&inner), (None, both));
+    }
+
+    #[test]
+    fn announces_the_song_that_will_really_play() {
+        let mut inner = inner_with(vec![
+            song(2, "A", SongStatus::Downloading),
+            song(3, "B", SongStatus::Ready),
+        ]);
+        let next = |inner: &Inner| inner.up_next().map(|s| s.id.clone());
+        // Nothing is playing, so there is nothing to follow.
+        assert_eq!(next(&inner), None);
+        inner.current = Some(song(1, "C", SongStatus::Ready));
+        assert_eq!(next(&inner), Some("id-3".into()));
+        inner.pending[0].status = SongStatus::Ready;
+        assert_eq!(next(&inner), Some("id-2".into()));
+        for waiting in &mut inner.pending {
+            waiting.status = SongStatus::Queued;
+        }
+        assert_eq!(next(&inner), Some("id-2".into()));
+        for waiting in &mut inner.pending {
+            waiting.status = SongStatus::Failed("x".into());
+        }
+        assert_eq!(next(&inner), None);
     }
 
     #[test]

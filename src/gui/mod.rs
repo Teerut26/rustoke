@@ -16,6 +16,7 @@ mod settings_panel;
 mod stage;
 mod stage_window;
 mod theme;
+mod up_next;
 mod widgets;
 mod window;
 mod yuv;
@@ -329,6 +330,9 @@ fn repaint_delay(view: &View, current: Option<&Song>) -> Duration {
         return IDLE_REPAINT;
     }
     let beat = current.and_then(|song| beat_counter::until_next(view, song));
+    if up_next::is_fading(view) {
+        return ANIMATION_REPAINT;
+    }
     let still = beat.map_or(PLAYING_REPAINT, |delay| delay.min(PLAYING_REPAINT));
     let Some(song) = current.filter(|song| !song.mode.is_video()) else {
         return still;

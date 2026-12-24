@@ -117,6 +117,8 @@ pub struct QueueSnapshot {
     pub failed: Vec<GuiQueueItem>,
     /// The song playing or just about to.
     pub current: Option<Song>,
+    /// The song that follows the one playing.
+    pub next: Option<GuiQueueItem>,
     pub engine: EngineSnapshot,
 }
 
@@ -284,6 +286,7 @@ impl Shared {
                 .map(Into::into)
                 .collect(),
             current: inner.on_stage().cloned(),
+            next: inner.up_next().map(Into::into),
             // Read under the lock, so that a new song never gets the old position.
             engine: self.engine.snapshot(),
         }
