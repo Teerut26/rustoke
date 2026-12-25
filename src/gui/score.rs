@@ -41,7 +41,7 @@ pub fn is_animating(card: &ScoreCard) -> bool {
         Some(Outcome::Points(_)) => {
             card.since.elapsed().as_secs_f32() < COUNT_SECS + COMPLIMENT_FADE_SECS
         }
-        Some(Outcome::NotHeard | Outcome::TooLittle) => false,
+        Some(Outcome::NotHeard | Outcome::Drowned | Outcome::TooLittle) => false,
     }
 }
 
@@ -171,11 +171,17 @@ fn paint(
                     "ยังให้คะแนนไม่ได้",
                     "ได้ฟังช่วงที่มีเสียงร้องน้อยเกินไป ต้องมีอย่างน้อยราว 10 วินาที",
                 )
+            } else if outcome == Some(Outcome::Drowned) {
+                explain(
+                    icons::SPEAKER_HIGH,
+                    "เพลงดังกลบเสียงร้อง",
+                    "ลองลดเสียงลำโพง ร้องใกล้ไมค์ขึ้น หรือใช้หูฟัง",
+                )
             } else {
                 let mut message = explain(
                     icons::MICROPHONE_SLASH,
                     "ไม่ได้ยินเสียงร้อง",
-                    "ครั้งหน้าลองร้องให้ใกล้ไมค์อีกนิด",
+                    "ลองร้องให้ใกล้ไมค์ขึ้น หรือลดเสียงลำโพงลง",
                 );
                 if let Some(error) = error {
                     let error = format!("{} {error}", icons::WARNING);
@@ -255,6 +261,7 @@ mod tests {
                     (Some(Outcome::Points(0)), None),
                     (Some(Outcome::Points(100)), None),
                     (Some(Outcome::TooLittle), None),
+                    (Some(Outcome::Drowned), None),
                     (Some(Outcome::NotHeard), None),
                     (Some(Outcome::NotHeard), Some(error.as_str())),
                 ] {
@@ -296,6 +303,7 @@ mod tests {
                     icons::MICROPHONE_STAGE,
                     icons::MICROPHONE_SLASH,
                     icons::HOURGLASS_LOW,
+                    icons::SPEAKER_HIGH,
                     icons::WARNING,
                 ] {
                     assert!(fonts.has_glyphs(&font, icon), "no glyph for {icon:?}");

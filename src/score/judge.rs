@@ -3,7 +3,7 @@
 use super::echo::{self, Frames, Spectrum};
 use super::pitch::{PitchFinder, distance};
 use super::resample::Resampler;
-use super::{BINS, FRAME, HOP, Outcome, RATE};
+use super::{BINS, FRAME, HOP, Outcome, RATE, Singing};
 use crate::audio::TapeSample;
 
 /// The clocks of speakers and microphone stay together well enough for this long.
@@ -25,10 +25,17 @@ const ORIGINAL_CLARITY: f32 = 0.45;
 /// Quietest singing at the microphone.
 const MIC_QUIET: f32 = 1e-8;
 const SINGER_CLARITY: f32 = 0.35;
-/// What `cancel` leaves of the song: taken off each frequency, and how much
-/// louder than that the voice has to be.
-const LEFTOVER: f32 = 0.03;
-const ABOVE_ECHO: f32 = 0.06;
+/// What `cancel` leaves of the song is measured for each frequency, as a share of
+/// what it took out. A voice is only in some frequencies at a time, so this
+/// quantile of all moments is the song's alone; its peaks are `PEAKS` times that.
+const SONG_ALONE: f32 = 0.4;
+const PEAKS: f32 = 8.0;
+const LEFTOVER: [f32; 2] = [0.0003, 0.1];
+/// The voice has to be this loud compared to what is left of the song.
+const ABOVE_LEFTOVER: f32 = 0.5;
+/// Mean square of an ordinary voice at the microphone (-40 dBFS). Where the song
+/// leaves more than that, nobody could be heard.
+const USUAL_VOICE: f32 = 1e-4;
 
 /// Singing this many frames (0.13 s) early or late is fine.
 const LOOSE: usize = 6;
@@ -44,12 +51,20 @@ const KINDNESS: f32 = 0.8;
 const LEAST_SECS: usize = 10;
 /// Below this share of the song's singing, nobody really sang.
 const HARDLY_ANY: f32 = 0.08;
+/// The song is to blame if it covered this share of the singing that was missed.
+const MOSTLY: f32 = 0.5;
+/// What is said about the last seconds needs this many frames (1 s) of original
+/// singing, and this share of them sung.
+const LEAST_NEWS: usize = RATE / HOP;
+const SINGING: f32 = 0.2;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Tally {
     /// Frames in which the original sings.
     asked: usize,
     sung: usize,
+    /// Not heard, and the song was too loud to hear an ordinary voice.
+    covered: usize,
     /// Of the frames asked for, how many had the right note; close ones in part.
     right: f32,
 }
@@ -62,12 +77,49 @@ impl Tally {
         let share = |n: f32| n / self.asked as f32;
         let timing = share(self.sung as f32);
         if timing < HARDLY_ANY {
-            return Outcome::NotHeard;
+            return if self.is_covered() {
+                Outcome::Drowned
+            } else {
+                Outcome::NotHeard
+            };
         }
         let raw = TIMING_SHARE * timing + (1.0 - TIMING_SHARE) * share(self.right);
         let points = (100.0 * raw.powf(KINDNESS)).round().clamp(0.0, 100.0);
         Outcome::Points(points as u8)
     }
+
+    fn is_covered(&self) -> bool {
+        self.covered as f32 >= MOSTLY * (self.asked - self.sung) as f32
+    }
+
+    /// The same for a few seconds, while the song goes on.
+    fn singing(&self) -> Option<Singing> {
+        if self.asked < LEAST_NEWS {
+            return None;
+        }
+        Some(if self.sung as f32 >= SINGING * self.asked as f32 {
+            Singing::Heard
+        } else if self.is_covered() {
+            Singing::Drowned
+        } else {
+            Singing::Missing
+        })
+    }
+
+    fn add(&mut self, other: Self) {
+        self.asked += other.asked;
+        self.sung += other.sung;
+        self.covered += other.covered;
+        self.right += other.right;
+    }
+}
+
+/// What the microphone heard in one frame, apart from the song.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moment {
+    note: Option<f32>,
+    /// The song was too loud to hear an ordinary voice.
+    covered: bool,
 }
 
 pub struct Judge {
@@ -86,6 +138,7 @@ pub struct Judge {
     /// Power of the loudest original singing so far.
     loudest: f32,
     tally: Tally,
+    singing: Option<Singing>,
 }
 
 impl Judge {
@@ -104,6 +157,7 @@ impl Judge {
             delay: USUAL_DELAY,
             loudest: 0.0,
             tally: Tally::default(),
+            singing: None,
         };
         judge.lose_track();
         judge
@@ -145,7 +199,14 @@ impl Judge {
     /// Forget the points so far.
     pub fn start_over(&mut self) {
         self.tally = Tally::default();
+        self.singing = None;
         self.shifts.fill(f32::NAN);
+    }
+
+    /// Whether the singer was heard in the last seconds that were counted. None
+    /// before that, and where the original does not sing.
+    pub fn singing(&self) -> Option<Singing> {
+        self.singing
     }
 
     /// Go through what has come in, as far as it is enough.
@@ -173,9 +234,12 @@ impl Judge {
 
     /// Compare the next `length` samples, then drop them.
     fn count(&mut self, length: usize) {
+        let mut tally = Tally::default();
         if self.shifts[..length].iter().any(|s| s.is_finite()) {
-            self.compare(length);
+            tally = self.compare(length);
         }
+        self.singing = tally.singing();
+        self.tally.add(tally);
         self.played.1.drain(..length);
         self.vocal.1.drain(..length);
         self.shifts.drain(..length);
@@ -183,27 +247,31 @@ impl Judge {
         heard.drain(..length.min(heard.len()));
     }
 
-    fn compare(&mut self, length: usize) {
+    fn compare(&mut self, length: usize) -> Tally {
+        let mut tally = Tally::default();
         let count = length / HOP;
         let wanted = self.original_notes(length, count);
         if wanted.iter().all(Option::is_none) {
-            return;
+            return tally;
         }
         let sung = self.sung_notes(length, count);
         for (t, wanted) in wanted.iter().enumerate() {
             let Some(wanted) = wanted else { continue };
             let near = &sung[t.saturating_sub(LOOSE)..(t + LOOSE + 1).min(count)];
-            self.tally.asked += 1;
+            tally.asked += 1;
             let off = near
                 .iter()
-                .flatten()
-                .map(|note| distance(*note, *wanted))
+                .filter_map(|moment| moment.note)
+                .map(|note| distance(note, *wanted))
                 .min_by(f32::total_cmp);
             if let Some(off) = off {
-                self.tally.sung += 1;
-                self.tally.right += ((WRONG_NOTE - off) / (WRONG_NOTE - TRUE_NOTE)).clamp(0.0, 1.0);
+                tally.sung += 1;
+                tally.right += ((WRONG_NOTE - off) / (WRONG_NOTE - TRUE_NOTE)).clamp(0.0, 1.0);
+            } else if sung[t].covered {
+                tally.covered += 1;
             }
         }
+        tally
     }
 
     /// The notes the singer should sing.
@@ -227,7 +295,7 @@ impl Judge {
     }
 
     /// The notes heard at the same moments, without the song itself.
-    fn sung_notes(&mut self, length: usize, count: usize) -> Vec<Option<f32>> {
+    fn sung_notes(&mut self, length: usize, count: usize) -> Vec<Moment> {
         let heard = &self.heard.1;
         let end = (length + LATEST).min(heard.len());
         let played = &self.played.1[..(length + FRAME).min(self.played.1.len())];
@@ -239,20 +307,47 @@ impl Judge {
         let played = self.frames.of(played, count);
         let heard = self.frames.of(heard, count);
         let (voice, echo) = echo::cancel(&played, &heard);
-        let notes = voice.iter().zip(&echo).map(|(voice, echo)| {
-            let mut power = power(voice);
-            for (p, e) in power.iter_mut().zip(echo) {
-                *p = (*p - LEFTOVER * e).max(0.0);
-            }
-            let loudness = level(&power);
-            if loudness < MIC_QUIET || loudness < ABOVE_ECHO * level(echo) {
-                return None;
-            }
-            let note = self.pitch.find(&power)?;
-            (note.clarity >= SINGER_CLARITY).then_some(note.semitones)
-        });
-        steady(notes.collect())
+        let voice: Vec<Vec<f32>> = voice.iter().map(power).collect();
+        let shares = leftover(&voice, &echo);
+        let (notes, covered): (Vec<_>, Vec<_>) = voice
+            .into_iter()
+            .zip(echo)
+            .map(|(mut power, mut left)| {
+                for ((p, l), share) in power.iter_mut().zip(&mut left).zip(&shares) {
+                    *l *= share;
+                    *p = (*p - *l).max(0.0);
+                }
+                let least = ABOVE_LEFTOVER * level(&left);
+                let note = Some(level(&power))
+                    .filter(|loudness| *loudness >= least.max(MIC_QUIET))
+                    .and_then(|_| self.pitch.find(&power))
+                    .filter(|note| note.clarity >= SINGER_CLARITY);
+                (note.map(|note| note.semitones), least > USUAL_VOICE)
+            })
+            .unzip();
+        let moments = steady(notes).into_iter().zip(covered);
+        moments
+            .map(|(note, covered)| Moment { note, covered })
+            .collect()
     }
+}
+
+/// For each frequency, how much of the song that `echo::cancel` took out may still
+/// be in `voice`.
+fn leftover(voice: &[Vec<f32>], echo: &[Vec<f32>]) -> Vec<f32> {
+    let [least, most] = LEFTOVER;
+    (0..BINS)
+        .map(|k| {
+            let moments = voice.iter().zip(echo).filter(|(_, echo)| echo[k] > 0.0);
+            let mut shares: Vec<f32> = moments.map(|(voice, echo)| voice[k] / echo[k]).collect();
+            if shares.is_empty() {
+                return most;
+            }
+            let at = (shares.len() as f32 * SONG_ALONE) as usize;
+            let (_, share, _) = shares.select_nth_unstable_by(at, f32::total_cmp);
+            (*share * PEAKS).clamp(least, most)
+        })
+        .collect()
 }
 
 fn power(spectrum: &Spectrum) -> Vec<f32> {
@@ -472,9 +567,50 @@ mod tests {
                     guide,
                     shift: 0.0,
                 });
-                assert_eq!(outcome, Outcome::NotHeard, "{guide} {speakers}");
+                // Which of the two depends on how loud it is.
+                let nobody = matches!(outcome, Outcome::NotHeard | Outcome::Drowned);
+                assert!(nobody, "{guide} {speakers}: {outcome:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_loud_song_hides_the_singer_only_when_it_is_far_too_loud() {
+        let scene = |speakers, guide| Scene {
+            speakers,
+            voice: voice(good_singer),
+            guide,
+            shift: 0.0,
+        };
+        // Some 15 dB louder than the singer, as with a laptop's own speakers.
+        let loud = points(scene(6.0, false));
+        assert!(loud >= 70, "{loud}");
+        assert_eq!(judge(scene(40.0, true)), Outcome::Drowned);
+        // Nobody sings, and the song does not get in the way.
+        let silent = Scene {
+            voice: None,
+            ..scene(0.0, false)
+        };
+        assert_eq!(judge(silent), Outcome::NotHeard);
+    }
+
+    #[test]
+    fn tells_about_the_last_seconds_while_the_song_goes_on() {
+        let tally = |asked, sung, covered| Tally {
+            asked,
+            sung,
+            covered,
+            right: 0.0,
+        };
+        assert_eq!(tally(LEAST_NEWS - 1, 0, 0).singing(), None);
+        assert_eq!(tally(100, 60, 40).singing(), Some(Singing::Heard));
+        assert_eq!(tally(100, 5, 80).singing(), Some(Singing::Drowned));
+        assert_eq!(tally(100, 5, 10).singing(), Some(Singing::Missing));
+        let mut judge = Judge::new(48_000, 48_000);
+        assert_eq!(judge.singing(), None);
+        judge.singing = Some(Singing::Heard);
+        judge.start_over();
+        assert_eq!(judge.singing(), None);
     }
 
     #[test]

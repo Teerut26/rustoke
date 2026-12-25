@@ -14,6 +14,7 @@ mod qr_panel;
 mod queue_panel;
 mod score;
 mod settings_panel;
+mod singing;
 mod sound_controls;
 mod stage;
 mod stage_window;

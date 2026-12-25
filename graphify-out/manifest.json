@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798189054.1600096,
-    "seen": 1798189148.319478,
-    "ast_hash": "5c65072461f523a07446224b365b342c",
+    "mtime": 1798189776.7969677,
+    "seen": 1798189834.9635782,
+    "ast_hash": "cb9e0d9f2924aff6652e2200ae08b2dd",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/gui/mod.rs": {
-    "mtime": 1798174260.446227,
-    "seen": 1798175255.803995,
-    "ast_hash": "4be5ee45cef80ed089500e7f83ac93f7",
+    "mtime": 1798189776.7964132,
+    "seen": 1798189834.963486,
+    "ast_hash": "8986147c14904a03e0900d3e5a036d82",
     "semantic_hash": ""
   },
   "src/gui/qr_panel.rs": {
@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
-    "mtime": 1798172150.355463,
-    "seen": 1798172581.217835,
-    "ast_hash": "ef18231bea9a8c3337cba11ba51966c8",
+    "mtime": 1798189777.0180988,
+    "seen": 1798189834.963493,
+    "ast_hash": "f9c62991075929272a13b0c2ae7da65a",
     "semantic_hash": ""
   },
   "src/gui/theme.rs": {
@@ -798,9 +798,9 @@
     "semantic_hash": ""
   },
   "src/gui/score.rs": {
-    "mtime": 1798189054.1586468,
-    "seen": 1798189148.3190799,
-    "ast_hash": "730c7b57f8a0f08b3b27c82301e8575d",
+    "mtime": 1798189776.7955315,
+    "seen": 1798189834.963489,
+    "ast_hash": "ee1e64c763d577e8456da3e6c211e2ea",
     "semantic_hash": ""
   },
   "src/score/echo.rs": {
@@ -810,15 +810,15 @@
     "semantic_hash": ""
   },
   "src/score/judge.rs": {
-    "mtime": 1798189066.884667,
-    "seen": 1798189148.319295,
-    "ast_hash": "215144522e2e0d487abb12af3e0d41d6",
+    "mtime": 1798189776.7942095,
+    "seen": 1798189834.963522,
+    "ast_hash": "01f41ce0cd672a2be3094257435dd9c4",
     "semantic_hash": ""
   },
   "src/score/mod.rs": {
-    "mtime": 1798189054.154685,
-    "seen": 1798189148.319298,
-    "ast_hash": "45171e59f15c581aca55f49075ff2d89",
+    "mtime": 1798189776.7944643,
+    "seen": 1798189834.9635231,
+    "ast_hash": "70650ed08a0e39158541133e9a0bfbcb",
     "semantic_hash": ""
   },
   "src/score/pitch.rs": {
@@ -834,9 +834,9 @@
     "semantic_hash": ""
   },
   "src/state/scoring.rs": {
-    "mtime": 1798189054.9210644,
-    "seen": 1798189148.319357,
-    "ast_hash": "7dfb225bca1c61e9391a12f966fce5e8",
+    "mtime": 1798189776.794987,
+    "seen": 1798189834.963542,
+    "ast_hash": "f1664e25d62da322bc5fed9afc4bbc91",
     "semantic_hash": ""
   },
   "src/audio/equalizer.rs": {
@@ -861,6 +861,12 @@
     "mtime": 1798188534.546921,
     "seen": 1798188587.797368,
     "ast_hash": "7c540d25cebadac03849fff7d76d1bf4",
+    "semantic_hash": ""
+  },
+  "src/gui/singing.rs": {
+    "mtime": 1798189776.7970848,
+    "seen": 1798189834.963491,
+    "ast_hash": "e406db1731bbfa90fe056c967860eebc",
     "semantic_hash": ""
   }
 }

@@ -9,7 +9,7 @@ use super::Shared;
 use crate::audio::{EngineHandle, EngineSnapshot, Mic, TapeReader, TapeSample};
 use crate::config;
 use crate::model::Song;
-use crate::score::{Judge, Outcome, ScoreCard};
+use crate::score::{Judge, Outcome, ScoreCard, Singing};
 use crate::sing::Stems;
 
 const POLL: Duration = Duration::from_millis(50);
@@ -33,6 +33,8 @@ pub(super) struct Scoring {
 struct Board {
     /// The song being listened to.
     listening: Option<String>,
+    /// Whether its singer is heard, once that is known.
+    singing: Option<Singing>,
     card: Option<ScoreCard>,
     mic_error: Option<String>,
 }
@@ -100,6 +102,12 @@ impl Shared {
     pub fn score_card(&self) -> Option<ScoreCard> {
         let board = self.scoring.board.lock().unwrap();
         board.card(self.score_secs()).cloned()
+    }
+
+    /// Whether the singer of the song playing now is heard. None while nobody
+    /// listens, and where there is nothing to sing.
+    pub fn singing(&self) -> Option<Singing> {
+        self.scoring.board.lock().unwrap().singing
     }
 
     /// Go on to the next song without waiting for the score to leave.
@@ -236,6 +244,7 @@ pub fn score_loop(shared: &Arc<Shared>) {
         let wanted = scorable(shared);
         if let Some(open) = &mut session {
             open.listen(&shared.engine);
+            shared.scoring.board.lock().unwrap().singing = open.judge.singing();
             let playing = wanted.as_ref().is_some_and(|(id, _)| *id == open.song_id);
             if let Some(error) = open.mic.error() {
                 report(shared, Some(error));
@@ -304,6 +313,7 @@ fn finish(shared: &Shared, session: &mut Session) {
 fn stop_listening(shared: &Shared) {
     let mut board = shared.scoring.board.lock().unwrap();
     board.listening = None;
+    board.singing = None;
     // Nobody is going to count these points any more.
     board.card.take_if(|card| card.outcome.is_none());
 }

@@ -9,6 +9,7 @@ use egui_phosphor::regular as icons;
 use super::beat_counter;
 use super::karaoke::{self, Timeline};
 use super::lyrics_dialog::LyricsTarget;
+use super::singing;
 use super::theme::*;
 use super::up_next;
 use super::widgets::*;
@@ -54,6 +55,7 @@ pub fn show(
     }
     beat_counter::show(ui, area, view, song, true);
     up_next::show(ui, area, view);
+    singing::show(ui, area, view);
 }
 
 /// The stage without controls, for the separate karaoke window.
@@ -82,6 +84,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
     }
     beat_counter::show(ui, area, view, song, false);
     up_next::show(ui, area, view);
+    singing::show(ui, area, view);
 }
 
 fn song_meta(song: &Song) -> String {

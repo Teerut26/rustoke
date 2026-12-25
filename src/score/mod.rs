@@ -33,9 +33,22 @@ pub enum Outcome {
     Points(u8),
     /// The microphone worked, but hardly any singing was heard.
     NotHeard,
+    /// Hardly any singing was heard, and the song itself reached the microphone so
+    /// loud that a voice could not have been told from it.
+    Drowned,
     /// Too little of the original singing was listened to, for example because the
     /// song was moved close to its end.
     TooLittle,
+}
+
+/// What the microphone made of the last seconds of a song.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Singing {
+    Heard,
+    /// The song is so loud that a voice cannot be told from it.
+    Drowned,
+    /// It could be heard, but there is none.
+    Missing,
 }
 
 /// The page shown on the stage once a song has ended.
