@@ -1,4 +1,5 @@
-//! The computer's own microphone.
+//! The microphone that hears the singer: the one picked in the settings, or the
+//! computer's own.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,17 +24,59 @@ const BUILT_IN_NAMES: [&str; 6] = [
     "microphone array",
 ];
 
+/// A microphone that can be picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MicDevice {
+    /// The same every time the program runs.
+    pub id: String,
+    pub name: String,
+}
+
+/// The microphones connected now.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MicList {
+    pub devices: Vec<MicDevice>,
+    /// Name of the one used when none is picked.
+    pub automatic: Option<String>,
+}
+
+impl MicList {
+    /// Ask the system. Can take a while. `None` when it cannot tell right now.
+    pub fn look() -> Option<Self> {
+        let host = cpal::default_host();
+        let devices = host.input_devices().ok()?;
+        Some(Self {
+            devices: devices
+                .filter_map(|device| {
+                    Some(MicDevice {
+                        id: device.id().ok()?.to_string(),
+                        name: device_name(&device),
+                    })
+                })
+                .collect(),
+            automatic: automatic_device(&host).map(|device| device_name(&device)),
+        })
+    }
+}
+
 /// An open microphone; closed when dropped. Stays on the thread that opened it.
 pub struct Mic {
     pub rate: u32,
+    pub name: String,
     tape: Arc<Tape>,
     error: Arc<Mutex<Option<String>>>,
     _stream: cpal::Stream,
 }
 
 impl Mic {
-    pub fn open() -> Result<Self, String> {
-        let device = find_device().ok_or_else(|| "ไม่พบไมโครโฟน".to_string())?;
+    /// Open the picked microphone, or the automatic one if none is picked or the
+    /// picked one is not connected.
+    pub fn open(picked: Option<&MicDevice>) -> Result<Self, String> {
+        let host = cpal::default_host();
+        let device = picked
+            .and_then(|picked| host.device_by_id(&picked.id.parse().ok()?))
+            .or_else(|| automatic_device(&host))
+            .ok_or_else(|| "ไม่พบไมโครโฟน".to_string())?;
         let supported = device
             .default_input_config()
             .map_err(|e| format!("อ่านค่าไมโครโฟนไม่สำเร็จ: {e}"))?;
@@ -61,6 +104,7 @@ impl Mic {
             })?;
         Ok(Self {
             rate: config.sample_rate,
+            name: device_name(&device),
             tape,
             error,
             _stream: stream,
@@ -80,8 +124,7 @@ impl Mic {
 
 /// The microphone that looks most like the computer's own. A Bluetooth headset
 /// is often the default one, and opening it would spoil the music it plays.
-fn find_device() -> Option<cpal::Device> {
-    let host = cpal::default_host();
+fn automatic_device(host: &cpal::Host) -> Option<cpal::Device> {
     let built_in = host.input_devices().ok().and_then(|devices| {
         devices
             .filter_map(|device| {
@@ -97,6 +140,13 @@ fn find_device() -> Option<cpal::Device> {
     built_in
         .map(|(_, device)| device)
         .or_else(|| host.default_input_device())
+}
+
+fn device_name(device: &cpal::Device) -> String {
+    device.description().map_or_else(
+        |_| "ไมโครโฟน".to_string(),
+        |description| description.name().to_string(),
+    )
 }
 
 /// How surely this is the computer's own microphone; 0 when it does not look so.

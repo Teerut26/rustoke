@@ -74,6 +74,12 @@ impl Shared {
         self.scoring.board.lock().unwrap().mic_error.clone()
     }
 
+    /// Forget what was wrong with the microphone: it works now, or another one
+    /// was picked.
+    pub(super) fn clear_mic_error(&self) {
+        self.scoring.board.lock().unwrap().mic_error = None;
+    }
+
     /// The score on the stage right now.
     pub fn score_card(&self) -> Option<ScoreCard> {
         self.scoring.board.lock().unwrap().card().cloned()
@@ -121,8 +127,9 @@ struct Session {
 }
 
 impl Session {
-    fn start(song_id: String, stems: Arc<Stems>, engine: &EngineHandle) -> Result<Self, String> {
-        let mic = Mic::open()?;
+    fn start(song_id: String, stems: Arc<Stems>, shared: &Shared) -> Result<Self, String> {
+        let engine = &shared.engine;
+        let mic = Mic::open(shared.microphone().as_ref())?;
         Ok(Self {
             song_id,
             heard: mic.tape().reader(),
@@ -230,7 +237,7 @@ pub fn score_loop(shared: &Arc<Shared>) {
         let Some((song_id, stems)) = wanted.filter(|_| Instant::now() >= retry_at) else {
             continue;
         };
-        match Session::start(song_id.clone(), stems, &shared.engine) {
+        match Session::start(song_id.clone(), stems, shared) {
             Ok(started) => {
                 session = Some(started);
                 let mut board = shared.scoring.board.lock().unwrap();

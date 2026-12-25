@@ -8,6 +8,7 @@ mod director;
 mod dto;
 mod history;
 mod lyrics;
+mod microphone;
 mod pipeline;
 mod queue;
 mod reactions;
@@ -42,6 +43,7 @@ pub use director::director_loop;
 pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
 use history::History;
 pub use history::HistoryEntry;
+pub use microphone::{Hearing, MicTest};
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
@@ -111,6 +113,7 @@ pub struct Shared {
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
     scoring: scoring::Scoring,
+    microphone: microphone::Microphone,
     equalizer: Mutex<EqSetting>,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
@@ -179,6 +182,7 @@ impl Shared {
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             equalizer: Mutex::new(EqSetting::default()),
             scoring: scoring::Scoring::new(!config::load_saved_scoring_off()),
+            microphone: microphone::Microphone::new(config::load_saved_microphone()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),

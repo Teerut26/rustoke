@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, OutputDevice};
+use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, OutputDevice};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::sing::{self, MODELS, Model};
@@ -70,7 +70,8 @@ struct SavedSettings {
     #[serde(default)]
     scoring_off: bool,
     equalizer: Option<SavedEqualizer>,
-    output_device: Option<SavedOutputDevice>,
+    output_device: Option<SavedDevice>,
+    microphone: Option<SavedDevice>,
 }
 
 #[derive(Default, Debug, Serialize, Deserialize)]
@@ -84,7 +85,7 @@ struct SavedEqualizer {
 
 #[derive(Default, Debug, Serialize, Deserialize)]
 #[serde(default)]
-struct SavedOutputDevice {
+struct SavedDevice {
     id: String,
     name: String,
 }
@@ -268,11 +269,37 @@ pub fn save_output_device(device: Option<&OutputDevice>) -> Result<(), String> {
 }
 
 fn save_output_device_to(path: &Path, device: Option<&OutputDevice>) -> std::io::Result<()> {
-    let saved = device.map(|device| SavedOutputDevice {
+    let saved = device.map(|device| SavedDevice {
         id: device.id.clone(),
         name: device.name.clone(),
     });
     write_setting(path, "output_device", serde_json::to_value(saved)?)
+}
+
+/// The microphone picked in the desktop GUI; `None` leaves it to the program.
+pub fn load_saved_microphone() -> Option<MicDevice> {
+    load_microphone_from(&saved_settings_path())
+}
+
+fn load_microphone_from(path: &Path) -> Option<MicDevice> {
+    let saved = read_settings(path)?.microphone?;
+    (!saved.id.is_empty()).then_some(MicDevice {
+        id: saved.id,
+        name: saved.name,
+    })
+}
+
+pub fn save_microphone(device: Option<&MicDevice>) -> Result<(), String> {
+    save_microphone_to(&saved_settings_path(), device)
+        .map_err(|e| format!("บันทึกการตั้งค่าไมค์ไม่สำเร็จ: {e}"))
+}
+
+fn save_microphone_to(path: &Path, device: Option<&MicDevice>) -> std::io::Result<()> {
+    let saved = device.map(|device| SavedDevice {
+        id: device.id.clone(),
+        name: device.name.clone(),
+    });
+    write_setting(path, "microphone", serde_json::to_value(saved)?)
 }
 
 /// Whether lyrics are translated, and to what.
@@ -537,6 +564,16 @@ mod tests {
         assert_eq!(load_output_device_from(&path), Some(device));
         save_output_device_to(&path, None).unwrap();
         assert_eq!(load_output_device_from(&path), None);
+
+        assert_eq!(load_microphone_from(&path), None);
+        let mic = MicDevice {
+            id: "coreaudio:mic".to_string(),
+            name: "ไมค์".to_string(),
+        };
+        save_microphone_to(&path, Some(&mic)).unwrap();
+        assert_eq!(load_microphone_from(&path), Some(mic));
+        save_microphone_to(&path, None).unwrap();
+        assert_eq!(load_microphone_from(&path), None);
 
         // Unknown presets, missing bands and wild gains do not break the rest.
         let odd = serde_json::json!({"on": true, "preset": "?", "custom": [99.0]});

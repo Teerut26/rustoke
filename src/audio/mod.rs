@@ -17,7 +17,7 @@ mod tape;
 pub use decode::{decode_stream, parse_pcm_f32le_stereo};
 pub use engine::EngineHandle;
 pub use equalizer::{EQ_BANDS_HZ, EQ_RANGE_DB, EqPreset, EqSetting};
-pub use mic::Mic;
+pub use mic::{Mic, MicDevice, MicList};
 #[cfg(test)]
 pub(crate) use output::init_null_audio;
 pub use output::{AudioHost, OutputDevice, OutputStatus, init_audio};

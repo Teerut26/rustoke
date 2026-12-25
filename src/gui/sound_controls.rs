@@ -1,16 +1,22 @@
 //! Equalizer and choice of speakers, shown both in the settings panel and in the
-//! popups of the player bar.
+//! popups of the player bar, and the microphone of the settings panel.
+
+use std::time::Duration;
 
 use eframe::egui::{
     Align, Context, Id, Label, Layout, PointerButton, RadioButton, Rect, Sense, Slider, Stroke,
     TextWrapMode, Ui, Vec2,
 };
+use egui_phosphor::regular as icons;
 
 use super::View;
 use super::theme::*;
 use super::widgets::*;
-use crate::audio::{EQ_BANDS_HZ, EQ_RANGE_DB, EqPreset, EqSetting, OutputDevice, OutputStatus};
+use crate::audio::{
+    EQ_BANDS_HZ, EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, MicList, OutputDevice, OutputStatus,
+};
 use crate::config;
+use crate::state::{Hearing, MicTest};
 
 /// Width both places have for the controls.
 pub const WIDTH: f32 = 320.0;
@@ -244,6 +250,129 @@ fn device_row(ui: &mut Ui, name: &str, selected: bool, connected: bool) -> bool 
     .inner
 }
 
+// ---------------------------------------------------------------------
+// Microphone
+// ---------------------------------------------------------------------
+
+const METER_HEIGHT: f32 = 8.0;
+const METER_REPAINT: Duration = Duration::from_millis(33);
+
+/// Choice of microphone, and a button that shows whether it hears anything.
+pub fn microphone(ui: &mut Ui, view: &View) {
+    view.shared.watch_microphones();
+    let chosen = view.shared.microphone();
+    if let Some(device) = mic_list(ui, &view.shared.mic_list(), chosen.as_ref())
+        && let Err(error) = view.shared.set_microphone(device)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(6.0);
+    let test = view.shared.mic_test();
+    if mic_test(ui, &test, view.engine.playing) {
+        if test.running {
+            view.shared.stop_mic_test();
+        } else {
+            view.shared.start_mic_test();
+        }
+    }
+    if test.running {
+        ui.ctx().request_repaint_after(METER_REPAINT);
+    }
+}
+
+/// Returns the newly picked microphone, where `Some(None)` is the automatic one.
+fn mic_list(ui: &mut Ui, list: &MicList, chosen: Option<&MicDevice>) -> Option<Option<MicDevice>> {
+    let mut picked = None;
+    let is_chosen = |device: &MicDevice| chosen.is_some_and(|c| c.id == device.id);
+    ui.push_id("microphone", |ui| {
+        let automatic = match &list.automatic {
+            Some(name) => format!("อัตโนมัติ ({name})"),
+            None => "อัตโนมัติ".to_string(),
+        };
+        if device_row(ui, &automatic, chosen.is_none(), true) {
+            picked = Some(None);
+        }
+        for device in &list.devices {
+            if device_row(ui, &device.name, is_chosen(device), true) {
+                picked = Some(Some(device.clone()));
+            }
+        }
+        if let Some(device) = chosen.filter(|_| !list.devices.iter().any(is_chosen)) {
+            // Nothing is known before the first look.
+            let looked = list.automatic.is_some() || !list.devices.is_empty();
+            device_row(ui, &device.name, true, !looked);
+            if let Some(name) = &list.automatic {
+                let message = format!("ตอนนี้ใช้ “{name}” แทนชั่วคราว จนกว่าไมค์ที่เลือกจะกลับมา");
+                wrapped(ui, warning(&message, 12.0));
+            }
+        }
+    });
+    picked
+}
+
+/// Returns true when the button was clicked.
+fn mic_test(ui: &mut Ui, test: &MicTest, music: bool) -> bool {
+    let label = if test.running {
+        format!("{}  หยุดทดสอบ", icons::STOP)
+    } else {
+        format!("{}  ทดสอบไมค์", icons::MICROPHONE)
+    };
+    let clicked = ui.add(soft_btn(label, [120.0, 30.0])).clicked();
+    if test.running {
+        ui.add_space(6.0);
+        meter(ui, test.level);
+    }
+    if let Some((message, good)) = test_result(test) {
+        ui.add_space(4.0);
+        if good {
+            wrapped(ui, text(message, 12.5, pal().accent));
+        } else {
+            wrapped(ui, warning(&message, 12.0));
+        }
+    } else if test.running {
+        ui.add_space(4.0);
+        wrapped(ui, text("ลองพูดหรือร้องใส่ไมค์…", 12.5, pal().text));
+    }
+    if test.running && music {
+        let hint = "มีเพลงเล่นอยู่ — ไมค์อาจได้ยินเสียงจากลำโพงด้วย หยุดเพลงก่อนจะเช็กได้แน่กว่า";
+        wrapped(ui, text(hint, 12.0, pal().dim));
+    }
+    clicked
+}
+
+fn meter(ui: &mut Ui, level: f32) {
+    let size = Vec2::new(ui.available_width(), METER_HEIGHT);
+    let (rail, _) = ui.allocate_exact_size(size, Sense::hover());
+    let radius = METER_HEIGHT / 2.0;
+    ui.painter().rect_filled(rail, radius, pal().well);
+    let mut filled = rail;
+    filled.set_width(rail.width() * level.clamp(0.0, 1.0));
+    ui.painter().rect_filled(filled, radius, pal().accent);
+}
+
+/// What the test found so far, and whether that is good. `None` while it is too
+/// early to tell, and before the first test.
+fn test_result(test: &MicTest) -> Option<(String, bool)> {
+    if let Some(error) = &test.error {
+        return Some((error.clone(), false));
+    }
+    let name = test.mic.as_ref()?;
+    match test.hearing {
+        Hearing::Voice => Some((format!("ได้ยินเสียงแล้ว — “{name}” ใช้งานได้"), true)),
+        _ if test.running => None,
+        Hearing::Quiet => Some((
+            format!(
+                "“{name}” ทำงานอยู่ แต่เสียงเบามาก — ลองพูดใกล้ไมค์ขึ้น หรือเพิ่มระดับเสียงไมค์ในตั้งค่าของเครื่อง"
+            ),
+            false,
+        )),
+        Hearing::Nothing => Some((
+            format!("“{name}” ไม่มีเสียงเข้าเลย — ตรวจว่าอนุญาตให้แอปใช้ไมค์แล้ว และไมค์ไม่ได้ปิดเสียงอยู่"),
+            false,
+        )),
+    }
+}
+
 fn device_problem(status: &OutputStatus) -> Option<String> {
     let chosen = status.chosen.as_ref().filter(|_| status.fallback);
     match (chosen, &status.active) {
@@ -436,6 +565,60 @@ mod tests {
         }
         picks.dedup();
         assert_eq!(picks, [None, Some(device("TV"))]);
+    }
+
+    #[test]
+    fn the_microphone_test_tells_what_it_found_and_fits() {
+        let mut test = MicTest::default();
+        assert_eq!(test_result(&test), None, "nothing was tested");
+        test.mic = Some("ไมค์ห้องนั่งเล่น Bluetooth ".repeat(5));
+        test.running = true;
+        assert_eq!(test_result(&test), None, "too early to tell");
+        test.hearing = Hearing::Voice;
+        assert!(test_result(&test).unwrap().1);
+
+        let mut screen = Screen::new();
+        for hearing in [Hearing::Nothing, Hearing::Quiet, Hearing::Voice] {
+            for running in [true, false] {
+                test = MicTest {
+                    hearing,
+                    running,
+                    level: 2.0,
+                    ..test
+                };
+                let used = screen.frame(vec![], |ui| {
+                    mic_test(ui, &test, true);
+                });
+                assert!(used.right() <= WIDTH + 0.5, "{used}");
+            }
+            assert_eq!(test_result(&test).unwrap().1, hearing == Hearing::Voice);
+        }
+        test.error = Some("ไม่พบไมโครโฟน".to_string());
+        assert_eq!(
+            test_result(&test),
+            Some(("ไม่พบไมโครโฟน".to_string(), false))
+        );
+    }
+
+    #[test]
+    fn only_another_microphone_is_picked() {
+        let mic = |name: &str| MicDevice {
+            id: name.to_string(),
+            name: name.to_string(),
+        };
+        let list = MicList {
+            devices: vec![mic("Built-in"), mic("USB")],
+            automatic: Some("Built-in".to_string()),
+        };
+        let mut screen = Screen::new();
+        let mut picks = Vec::new();
+        for y in (4..120).step_by(8) {
+            screen.click(Pos2::new(10.0, y as f32), |ui| {
+                picks.extend(mic_list(ui, &list, Some(&mic("USB"))));
+            });
+        }
+        picks.dedup();
+        assert_eq!(picks, [None, Some(mic("Built-in"))]);
     }
 
     #[test]
