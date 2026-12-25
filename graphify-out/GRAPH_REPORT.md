@@ -1,16 +1,16 @@
 # Graph Report - rustoke  (2026-12-25)
 
 ## Corpus Check
-- 137 files · ~120,485 words
+- 137 files · ~120,654 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2947 nodes · 8154 edges · 130 communities (111 shown, 19 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 555 edges (avg confidence: 0.85)
+- 2948 nodes · 8162 edges · 134 communities (114 shown, 20 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 557 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7d71040a`
+- Built from commit: `5e1715ef`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -29,7 +29,7 @@
 - rustoke
 - theme.rs
 - asyncbufreadext
-- sing/worker.rs
+- beat/worker.rs
 - devicetrait
 - fromsample
 - translate.rs
@@ -70,14 +70,14 @@
 - version.sh
 - Tape
 - equalizer.rs
-- gui/mod.rs
+- super
 - sing.rs
 - proto.rs
 - LyricsDialog
 - Incoming
 - String
 - karaoke.rs
-- text
+- .contents
 - App.tsx
 - .update
 - pal
@@ -97,55 +97,59 @@
 - rustoke-remote
 - matching.rs
 - ChildConn
-- json
-- Reactions
+- shortlist
+- egui
 - parse_lrc
 - genie.rs
 - musixmatch.rs
-- judge.rs
+- Judge
 - decode_stream
 - beats.rs
 - files.rs
 - search
 - window.rs
-- super
+- QrPanel
 - output.rs
-- translation.rs
-- Language
+- scoring.rs
+- run_pipeline
 - queue_row
 - row
 - Client
 - score.rs
-- media.rs
-- History
-- Judge
+- dto.rs
+- separation.rs
+- sing/worker.rs
 - PlayMode
-- .load_lyrics
+- YuvPicture
 - util.rs
-- state/mod.rs
+- VideoPlayer
 - Retry
 - control.rs
 - Analysis
 - BlockResampler
-- tunnel.rs
-- echo.rs
-- Option
-- translation_cache.rs
-- pitch.rs
+- media.rs
+- streams.rs
+- Config
+- .spawn
+- read_settings
 - Switcher
 - beat_counter.rs
-- Resampler
-- ranged
-- .new
+- EngineSnapshot
+- Session
+- EngineSource
+- .load
+- LyricFont
 - search
-- deps.rs
-- search
-- .new
+- ThemeChoice
 - NullOutput
-- .spawn_bg
+- search
+- VideoQuality
+- TranslationSetting
+- YuvFrame
+- .set_frame_waker
 
 ## God Nodes (most connected - your core abstractions)
-1. `pal()` - 86 edges
+1. `pal()` - 87 edges
 2. `text()` - 64 edges
 3. `Shared` - 62 edges
 4. `Stems` - 61 edges
@@ -178,27 +182,27 @@
 - 2-file cycle: `src/audio/engine.rs -> src/audio/snapshot.rs -> src/audio/engine.rs`
 - 3-file cycle: `src/audio/consumer.rs -> src/audio/snapshot.rs -> src/audio/engine.rs -> src/audio/consumer.rs`
 
-## Communities (130 total, 19 thin omitted)
+## Communities (134 total, 20 thin omitted)
 
 ### Community 0 - "AudioHost"
-Cohesion: 0.19
-Nodes (10): MutexGuard, a_silent_host_remembers_the_choice(), AudioHost, init_audio(), init_device_audio(), init_null_audio(), live_switching_between_devices(), locked() (+2 more)
+Cohesion: 0.21
+Nodes (9): MutexGuard, a_silent_host_remembers_the_choice(), AudioHost, init_audio(), init_null_audio(), live_switching_between_devices(), locked(), Mutex (+1 more)
 
 ### Community 1 - "Shared"
-Cohesion: 0.08
-Nodes (11): AsyncMutex, Notify, Semaphore, ThemeChoice, AtomicBool, AtomicUsize, Handle, Mutex (+3 more)
+Cohesion: 0.06
+Nodes (26): AsyncMutex, Notify, Semaphore, detect_local_ip(), Arc, AtomicBool, AtomicUsize, CancellationToken (+18 more)
 
 ### Community 2 - "player_bar.rs"
-Cohesion: 0.14
-Nodes (32): Slider, Bar, column(), control_row(), cuts_vocals(), gain_slider(), popup_above(), popup_btn() (+24 more)
+Cohesion: 0.15
+Nodes (29): Bar, column(), control_row(), cuts_vocals(), gain_slider(), popup_above(), popup_btn(), popup_stays_in_the_window_and_closes_on_a_click_outside() (+21 more)
 
 ### Community 3 - "config.rs"
-Cohesion: 0.08
-Nodes (64): I, Config, defaults_are_sane(), env_value(), help_text(), load_equalizer_from(), load_lyric_font_from(), load_output_device_from() (+56 more)
+Cohesion: 0.16
+Nodes (28): load_saved_beat_counter_off(), load_saved_equalizer(), load_saved_reactions_off(), load_saved_scoring_off(), load_saved_use_lan_link(), load_saved_video_quality(), Value, save_beat_counter_off() (+20 more)
 
 ### Community 4 - "media_session.rs"
-Cohesion: 0.06
-Nodes (57): MediaControlEvent, MediaControls, SeekDirection, EngineSnapshot, Link<'a>, Self, appears_for_the_last_seconds(), engine() (+49 more)
+Cohesion: 0.12
+Nodes (26): MediaControlEvent, MediaControls, SeekDirection, Clock, handle(), Arc, CreationContext, Drop (+18 more)
 
 ### Community 5 - "server.rs"
 Cohesion: 0.16
@@ -221,28 +225,28 @@ Cohesion: 0.20
 Nodes (26): Part, a_bar_cut_short_starts_a_new_one(), around(), beats_of(), best_bar(), centre(), count(), even() (+18 more)
 
 ### Community 12 - "theme.rs"
-Cohesion: 0.11
-Nodes (25): FontDefinitions, FontFamily, begin_frame(), bold(), bold_family(), choice_sets_the_colours_and_the_stage_stays_dark(), configure_fonts(), dark() (+17 more)
+Cohesion: 0.09
+Nodes (35): FontDefinitions, FontFamily, Frame, Ui, icons_have_glyphs(), handle_fullscreen(), idle(), Context (+27 more)
 
-### Community 14 - "sing/worker.rs"
-Cohesion: 0.07
-Nodes (43): Complex32, Environment, SessionBuilder, a_tone_lands_in_its_band(), LogMel, main(), mel_step(), Model (+35 more)
+### Community 14 - "beat/worker.rs"
+Cohesion: 0.16
+Nodes (17): a_tone_lands_in_its_band(), LogMel, main(), mel_step(), Model, Arc, OsString, Path (+9 more)
 
 ### Community 17 - "translate.rs"
-Cohesion: 0.17
-Nodes (23): Answer, answers_are_matched_line_by_line(), ask_google(), ask_unison(), batches(), batches_keep_scripts_apart_and_stay_small(), by_source(), is_han() (+15 more)
+Cohesion: 0.06
+Nodes (61): Lines, Answer, answers_are_matched_line_by_line(), ask(), ask_blocking(), ask_google(), ask_unison(), batches() (+53 more)
 
 ### Community 22 - "consumer.rs"
 Cohesion: 0.15
 Nodes (24): assert_nowhere(), assert_plays_from(), AudioChunk, AudioConsumer, chunk(), fed_by_hand(), fill(), frames_are_written_for_any_channel_count() (+16 more)
 
 ### Community 25 - "download.rs"
-Cohesion: 0.13
-Nodes (32): get, router, an_interrupted_range_goes_on_where_it_stopped(), backoff(), check_cancelled(), download_audio(), download_from_any(), DownloadProgress (+24 more)
+Cohesion: 0.11
+Nodes (41): get, HeaderMap, router, an_interrupted_range_goes_on_where_it_stopped(), backoff(), check_cancelled(), download_audio(), download_from_any() (+33 more)
 
 ### Community 26 - "queue.rs"
-Cohesion: 0.08
-Nodes (42): ordering, announces_the_song_that_will_really_play(), clip_or(), failed_songs_are_not_in_round_robin_or_picked(), Inner, inner_with(), is_prep_turn(), next_ready_song_is_on_stage_as_soon_as_the_last_one_ends() (+34 more)
+Cohesion: 0.20
+Nodes (21): announces_the_song_that_will_really_play(), failed_songs_are_not_in_round_robin_or_picked(), Inner, inner_with(), is_prep_turn(), next_ready_song_is_on_stage_as_soon_as_the_last_one_ends(), owner_order(), pick_candidate() (+13 more)
 
 ### Community 27 - "process.rs"
 Cohesion: 0.11
@@ -257,16 +261,16 @@ Cohesion: 0.06
 Nodes (54): AxumState, IntoResponse, OAuth2ClientID, OAuth2Tokens, post, SessionOptions, device_poll_and_refresh_against_mock(), live_request_device_code() (+46 more)
 
 ### Community 34 - "video.rs"
-Cohesion: 0.05
-Nodes (54): FrameWaker, ActiveDecoder, broken_video_is_reported_after_one_retry(), Decoder, FrameFormat, live_video_opens_and_follows_seeks(), OpeningVideo, Picture (+46 more)
+Cohesion: 0.14
+Nodes (16): broken_video_is_reported_after_one_retry(), Decoder, FrameFormat, OpeningVideo, Picture, Child, ColorImage, Drop (+8 more)
 
 ### Community 35 - "tests.rs"
 Cohesion: 0.24
 Nodes (12): a_full_quota_disables_results(), a_playable_song_shows_how_much_of_its_vocal_is_removed(), added_songs_can_be_added_again(), an_opened_album_hides_the_results_behind_it(), download_status_shows_progress_and_time(), further_pages_skip_songs_already_listed(), missing_tools_are_reported(), model() (+4 more)
 
 ### Community 36 - "youtube.rs"
-Cohesion: 0.07
-Nodes (48): AcquireError, AsRef, P, SearchKind, acquire(), check_cancelled(), fmt_dur(), fmt_size() (+40 more)
+Cohesion: 0.10
+Nodes (28): SearchKind, karaoke_query(), live_karaoke_lists_songs_that_load(), live_refused_sessions_are_replaced(), pick_song(), result(), Arc, CancellationToken (+20 more)
 
 ### Community 37 - "install"
 Cohesion: 0.42
@@ -277,20 +281,20 @@ Cohesion: 0.23
 Nodes (17): cloudflared_asset(), cloudflared_asset_is_known(), install(), CancellationToken, Shared, app_data_dir(), env_dir(), exe() (+9 more)
 
 ### Community 39 - ".open_video_streams"
-Cohesion: 0.11
-Nodes (31): exit, mpsc, SongVideo, bind_port(), main(), print_headless_info(), Arc, Shared (+23 more)
+Cohesion: 0.07
+Nodes (39): exit, mpsc, SongVideo, bind_port(), main(), print_headless_info(), Arc, Shared (+31 more)
 
 ### Community 40 - "widgets.rs"
-Cohesion: 0.12
-Nodes (37): PointerButton, centered_block(), centered_label(), centered_row(), divider(), Field, fmt_time(), modal() (+29 more)
+Cohesion: 0.09
+Nodes (46): PointerButton, Slider, candidate_row(), Ui, badge(), centered_block(), centered_label(), centered_row() (+38 more)
 
 ### Community 41 - "youtube/mod.rs"
 Cohesion: 0.13
 Nodes (28): InnertubeError, extracts_playlist_ids_from_urls(), fetch_player_response(), fetch_video(), is_login_error(), is_valid_video_id(), is_youtube_url(), live_playlist_lists_songs() (+20 more)
 
 ### Community 42 - "src/model.rs"
-Cohesion: 0.12
-Nodes (14): Collection, LyricWord, Playlist, Arc, Instant, PathBuf, Track, Vec (+6 more)
+Cohesion: 0.09
+Nodes (17): Collection, LyricWord, Playlist, Arc, Instant, Into, Option, PathBuf (+9 more)
 
 ### Community 43 - "Track"
 Cohesion: 0.13
@@ -321,20 +325,20 @@ Cohesion: 0.50
 Nodes (3): APPIMAGE_EXTRACT_AND_RUN, LDAI_OUTPUT, build-linux.sh script
 
 ### Community 50 - "stage.rs"
-Cohesion: 0.24
-Nodes (18): header(), lyrics_view(), Context, Option, RenderState, Self, Shared, Song (+10 more)
+Cohesion: 0.20
+Nodes (19): header(), lyrics_view(), Context, Option, RenderState, Self, Shared, Song (+11 more)
 
 ### Community 54 - "Tape"
-Cohesion: 0.05
-Nodes (59): DeviceDescription, built_in_likeness(), find_device(), Mic, mono(), open_stream(), Arc, Device (+51 more)
+Cohesion: 0.08
+Nodes (37): DeviceDescription, built_in_likeness(), find_device(), Mic, mono(), open_stream(), Arc, Device (+29 more)
 
 ### Community 55 - "equalizer.rs"
 Cohesion: 0.11
 Nodes (24): Recent, a_band_is_heard_at_its_gain_below_the_headroom(), a_broken_sample_is_forgotten(), a_change_is_complete_in_a_moment(), a_full_scale_tone_never_clips(), a_low_sample_rate_leaves_the_high_bands_out(), assert_gain(), Band (+16 more)
 
-### Community 56 - "gui/mod.rs"
-Cohesion: 0.13
-Nodes (19): Fade, fades_in_once_per_page(), Option, Page, repaint_delay(), Arc, Context, CreationContext (+11 more)
+### Community 56 - "super"
+Cohesion: 0.14
+Nodes (18): Fade, fades_in_once_per_page(), Option, Page, repaint_delay(), Arc, Context, CreationContext (+10 more)
 
 ### Community 57 - "sing.rs"
 Cohesion: 0.21
@@ -345,36 +349,36 @@ Cohesion: 0.24
 Nodes (22): Request, a_request_and_its_vocal_round_trip(), bad(), errors_and_cut_off_pipes_are_errors(), read_error(), read_ready(), read_request(), read_samples() (+14 more)
 
 ### Community 59 - "LyricsDialog"
-Cohesion: 0.09
-Nodes (31): arc, BindGroup, RenderPipeline, Sampler, Busy, LyricsDialog, LyricsTarget, Msg (+23 more)
+Cohesion: 0.19
+Nodes (16): Action, Busy, LyricsDialog, LyricsTarget, Msg, Arc, Context, Future (+8 more)
 
 ### Community 60 - "Incoming"
 Cohesion: 0.13
 Nodes (17): AsyncFnOnce, Condvar, an_unreadable_file_ends_the_download(), decode_into(), receive(), a_failed_download_is_an_error_after_what_arrived(), a_reader_waits_for_parts_in_any_order(), End (+9 more)
 
 ### Community 61 - "String"
-Cohesion: 0.14
-Nodes (39): From, String, fmt_time(), key_text(), link_kind(), LinkKind, looks_like_url(), mode_hint() (+31 more)
+Cohesion: 0.12
+Nodes (44): Install, From, String, clean_line(), tail_text(), strip_ansi(), Deps, Server (+36 more)
 
 ### Community 62 - "karaoke.rs"
 Cohesion: 0.06
-Nodes (71): Glyph, Mesh, Painter, blurred(), Entry, full_uv(), gaussian(), gaussian_spreads_evenly_and_keeps_the_total() (+63 more)
+Nodes (72): Glyph, Mesh, Painter, blurred(), Entry, full_uv(), gaussian(), gaussian_spreads_evenly_and_keeps_the_total() (+64 more)
 
-### Community 63 - "text"
-Cohesion: 0.19
-Nodes (18): Option, Ui, Action, candidate_row(), Ui, equalizer_controls(), alpha(), badge() (+10 more)
+### Community 63 - ".contents"
+Cohesion: 0.36
+Nodes (6): Option, Ui, Into, small_btn(), soft_btn(), truncated()
 
 ### Community 64 - "App.tsx"
 Cohesion: 0.07
 Nodes (34): App(), Tab, TABS, Banners(), Meta(), NameDialog(), NowBar(), Props (+26 more)
 
 ### Community 65 - ".update"
-Cohesion: 0.10
-Nodes (16): Cell, Function, Rc, RefCell, App, is_picked_video(), Refresh, Remote (+8 more)
+Cohesion: 0.09
+Nodes (17): Cell, Function, Rc, RefCell, App, is_picked_video(), Refresh, Remote (+9 more)
 
 ### Community 66 - "pal"
-Cohesion: 0.33
-Nodes (23): RichText, beat_section(), change_translation(), cheers_section(), equalizer_section(), login_code_card(), lyric_font_section(), opening_the_login_page_also_copies_the_code() (+15 more)
+Cohesion: 0.32
+Nodes (26): RichText, scan_hint(), beat_section(), change_translation(), cheers_section(), equalizer_section(), login_code_card(), lyric_font_section() (+18 more)
 
 ### Community 67 - "devDependencies"
 Cohesion: 0.07
@@ -393,8 +397,8 @@ Cohesion: 0.25
 Nodes (10): ChunkSender, produce_chunk(), Produced, Producer, producer_loop(), AtomicBool, Drop, JoinHandle (+2 more)
 
 ### Community 71 - "src/api.rs"
-Cohesion: 0.17
-Nodes (20): Install, Collection, Deps, FailedItem, HistoryEntry, Install, Me, NowPlaying (+12 more)
+Cohesion: 0.21
+Nodes (17): Collection, Deps, FailedItem, HistoryEntry, Install, Me, NowPlaying, Playlist (+9 more)
 
 ### Community 72 - "parse.rs"
 Cohesion: 0.18
@@ -425,24 +429,24 @@ Cohesion: 0.20
 Nodes (18): RequestInit, after(), confirm(), every(), get(), is_visible(), load(), new_client_id() (+10 more)
 
 ### Community 79 - "sound_controls.rs"
-Cohesion: 0.12
-Nodes (34): Id, the_list_has_every_device_once_and_tells_them_apart(), a_change_is_saved_once_when_the_mouse_is_released(), a_missing_device_is_explained(), band_slider(), bands(), button(), device() (+26 more)
+Cohesion: 0.13
+Nodes (34): Id, a_change_is_saved_once_when_the_mouse_is_released(), a_missing_device_is_explained(), band_slider(), bands(), button(), device(), device_list() (+26 more)
 
 ### Community 82 - "matching.rs"
-Cohesion: 0.20
-Nodes (16): clean_artist(), clean_titles(), clean_youtube_title(), contains_either(), Fit, normalize(), other_songs_are_not_taken_for_the_wanted_one(), Fn (+8 more)
+Cohesion: 0.27
+Nodes (12): clean_artist(), clean_titles(), clean_youtube_title(), contains_either(), Fit, normalize(), other_songs_are_not_taken_for_the_wanted_one(), Option (+4 more)
 
 ### Community 83 - "ChildConn"
-Cohesion: 0.12
-Nodes (15): BufReader, BufWriter, ChildStdin, ChildStdout, ChildConn, Arc, Child, Drop (+7 more)
-
-### Community 84 - "json"
 Cohesion: 0.13
-Nodes (22): Vec, search(), Option, Vec, search(), unpack(), found(), line() (+14 more)
+Nodes (14): BufReader, BufWriter, ChildStdin, ChildStdout, ChildConn, Arc, Child, Drop (+6 more)
 
-### Community 85 - "Reactions"
-Cohesion: 0.17
-Nodes (10): clean_name(), cheers_are_rate_limited_and_expire(), Reaction, Reactions, HashMap, Instant, Self, Vec (+2 more)
+### Community 84 - "shortlist"
+Cohesion: 0.12
+Nodes (27): Fn, T, Vec, shortlist(), Vec, search(), Option, Vec (+19 more)
+
+### Community 85 - "egui"
+Cohesion: 0.12
+Nodes (14): egui, paint(), Context, Rect, clean_name(), cheers_are_rate_limited_and_expire(), Reaction, Reactions (+6 more)
 
 ### Community 86 - "parse_lrc"
 Cohesion: 0.39
@@ -456,9 +460,9 @@ Nodes (11): unescape(), link_text(), page(), parse_duration(), parse_lyrics(), p
 Cohesion: 0.32
 Nodes (11): call(), found(), Instant, Option, PathBuf, Value, Vec, search() (+3 more)
 
-### Community 89 - "judge.rs"
-Cohesion: 0.21
-Nodes (18): band(), follows_the_key_and_ignores_the_guide(), good_singer(), good_singing_scores_high_and_wrong_notes_low(), level(), melody(), Noise, points() (+10 more)
+### Community 89 - "Judge"
+Cohesion: 0.06
+Nodes (49): C, cancel(), find_delay(), Frames, Arc, Option, RealToComplex, Self (+41 more)
 
 ### Community 90 - "decode_stream"
 Cohesion: 0.15
@@ -480,68 +484,68 @@ Nodes (6): deserialize, Item, request(), Option, Vec, search()
 Cohesion: 0.27
 Nodes (11): Adapter, DeviceType, Renderer, open(), pick_adapter(), rank(), Arc, Option (+3 more)
 
-### Community 95 - "super"
-Cohesion: 0.13
-Nodes (21): egui, paint(), Context, Rect, Link, qr_image_has_quiet_zone_and_finder_pattern(), qr_pixels(), QrPanel (+13 more)
+### Community 95 - "QrPanel"
+Cohesion: 0.22
+Nodes (11): Link, Link<'a>, qr_image_has_quiet_zone_and_finder_pattern(), qr_pixels(), QrPanel, ColorImage, Option, Self (+3 more)
 
 ### Community 96 - "output.rs"
-Cohesion: 0.19
-Nodes (12): BufferSize, Host, MixerDeviceSink, Candidate, device_name(), find_device(), next_route(), null_info() (+4 more)
+Cohesion: 0.24
+Nodes (10): BufferSize, MixerDeviceSink, Candidate, device_name(), next_route(), Output, Playing, Route (+2 more)
 
-### Community 97 - "translation.rs"
-Cohesion: 0.23
-Nodes (14): a_translation_of_replaced_lyrics_is_dropped(), cache_dir(), keep(), next_song(), Arc, Duration, Option, PathBuf (+6 more)
+### Community 97 - "scoring.rs"
+Cohesion: 0.15
+Nodes (20): sample(), at(), finish(), only_songs_sung_to_the_end_get_a_card(), original_vocal(), report(), Arc, AtomicBool (+12 more)
 
-### Community 98 - "Language"
-Cohesion: 0.21
-Nodes (11): ask(), ask_blocking(), Language, plain_form(), read_answer(), HashMap, Option, Self (+3 more)
+### Community 98 - "run_pipeline"
+Cohesion: 0.20
+Nodes (20): AcquireError, AsRef, P, acquire(), check_cancelled(), fmt_dur(), fmt_size(), prepare_song() (+12 more)
 
 ### Community 99 - "queue_row"
 Cohesion: 0.38
 Nodes (10): Requests, empty_queue(), queue_row(), Color32, Option, Ui, View, show() (+2 more)
 
 ### Community 100 - "row"
-Cohesion: 0.42
-Nodes (6): HistoryPanel, row(), HistoryEntry, Option, Ui, View
+Cohesion: 0.36
+Nodes (7): HistoryPanel, row(), HistoryEntry, Option, Ui, View, artist_or_default()
 
 ### Community 101 - "Client"
-Cohesion: 0.14
-Nodes (18): Spawn, a_failing_cpu_worker_is_restarted_once_a_segment(), a_failing_gpu_is_replaced_by_the_cpu(), another_model_needs_another_worker(), Client, Conn, Ep, Fake (+10 more)
+Cohesion: 0.22
+Nodes (11): a_failing_cpu_worker_is_restarted_once_a_segment(), a_failing_gpu_is_replaced_by_the_cpu(), another_model_needs_another_worker(), Client, Conn, Fake, Model, Send (+3 more)
 
 ### Community 102 - "score.rs"
 Cohesion: 0.16
-Nodes (19): card(), compliment(), counted(), counts_up_to_the_points(), everything_fits_and_nothing_overlaps_or_jumps(), icons_have_glyphs(), is_animating(), paint() (+11 more)
+Nodes (18): card(), compliment(), counted(), counts_up_to_the_points(), everything_fits_and_nothing_overlaps_or_jumps(), is_animating(), paint(), Option (+10 more)
 
-### Community 103 - "media.rs"
-Cohesion: 0.24
-Nodes (10): serialize, clean_line(), check_dependencies(), CmdError, Deps, CancellationToken, Duration, run_command() (+2 more)
+### Community 103 - "dto.rs"
+Cohesion: 0.18
+Nodes (18): FailedItemDto, GuiQueueItem, MeDto, movable(), NowPlayingDto, progress_view(), QueueItemDto, QueueSnapshot (+10 more)
 
-### Community 104 - "History"
-Cohesion: 0.19
-Nodes (8): History, HistoryEntry, Option, PathBuf, SearchResult, Self, Song, Vec
+### Community 104 - "separation.rs"
+Cohesion: 0.20
+Nodes (16): ordering, failed(), Job, next_job(), Arc, Handle, Model, Option (+8 more)
 
-### Community 105 - "Judge"
-Cohesion: 0.21
-Nodes (5): Judge, Iterator, Self, Tally, too_little_singing_gives_no_score()
+### Community 105 - "sing/worker.rs"
+Cohesion: 0.18
+Nodes (18): Complex32, end_with_app(), lower_priority(), main(), Mdx, resample(), resampling_keeps_the_timing(), Arc (+10 more)
 
 ### Community 106 - "PlayMode"
-Cohesion: 0.19
-Nodes (4): PlayMode, Into, Option, Self
+Cohesion: 0.23
+Nodes (6): PlayMode, clip_or(), Arc, SearchResult, Self, Shared
 
-### Community 107 - ".load_lyrics"
-Cohesion: 0.42
-Nodes (4): FnOnce, Option, Song, Shared
+### Community 107 - "YuvPicture"
+Cohesion: 0.19
+Nodes (15): BindGroup, RenderPipeline, Sampler, converts_bt709_colours(), first_pixel(), render_state(), Drop, Option (+7 more)
 
 ### Community 108 - "util.rs"
 Cohesion: 0.29
 Nodes (4): find_file(), Option, Path, PathBuf
 
-### Community 109 - "state/mod.rs"
-Cohesion: 0.15
-Nodes (11): detect_local_ip(), CancellationToken, Default, Deps, HashMap, HistoryEntry, Innertube, Option (+3 more)
+### Community 109 - "VideoPlayer"
+Cohesion: 0.17
+Nodes (13): FrameWaker, live_video_opens_and_follows_seeks(), PlayerCtl, Arc, AtomicBool, JoinHandle, Mutex, OnceLock (+5 more)
 
 ### Community 110 - "Retry"
-Cohesion: 0.26
+Cohesion: 0.29
 Nodes (6): a_broken_device_is_tried_less_and_less_often(), plays_on_the_best_device_there_is(), Retry, retry_wait(), Duration, Instant
 
 ### Community 111 - "control.rs"
@@ -549,92 +553,104 @@ Cohesion: 0.24
 Nodes (5): Control, Self, Song, Shared, shift()
 
 ### Community 112 - "Analysis"
-Cohesion: 0.36
+Cohesion: 0.33
 Nodes (6): Analysis, Arrived, Option, Range, the_part_being_sung_is_analysed_as_soon_as_it_is_there(), Window
 
 ### Community 113 - "BlockResampler"
 Cohesion: 0.27
 Nodes (9): Async, BlockResampler, converted(), drops_what_the_device_cannot_play(), keeps_pitch_and_level_without_clicks_between_blocks(), FnOnce, Self, Vec (+1 more)
 
-### Community 114 - "tunnel.rs"
-Cohesion: 0.32
-Nodes (10): extract_cloudflare_url(), is_error_line(), publish(), Arc, Option, Shared, run_tunnel(), supervise() (+2 more)
+### Community 114 - "media.rs"
+Cohesion: 0.12
+Nodes (24): serialize, check_dependencies(), CmdError, Deps, CancellationToken, Duration, run_command(), check_and_publish() (+16 more)
 
-### Community 115 - "echo.rs"
-Cohesion: 0.21
-Nodes (12): C, cancel(), find_delay(), Frames, Arc, Option, RealToComplex, Self (+4 more)
-
-### Community 116 - "Option"
+### Community 115 - "streams.rs"
 Cohesion: 0.26
-Nodes (6): ChannelCount, SampleRate, EngineSource, Iterator, Option, session_rate()
+Nodes (15): live_video_stream_follows_quality(), is_decodable(), probe_open_range(), resolve_audio_stream(), resolve_song_stream(), resolve_video_streams_from_response(), resolve_video_streams_skipping(), Innertube (+7 more)
 
-### Community 117 - "translation_cache.rs"
-Cohesion: 0.42
-Nodes (10): Lines, file(), keeps_what_is_used_and_fits(), load(), Option, Path, PathBuf, store() (+2 more)
+### Community 116 - "Config"
+Cohesion: 0.16
+Nodes (12): I, Config, defaults_are_sane(), env_value(), help_text(), parse_headless_no_tunnel(), parse_port(), parse_port_flag() (+4 more)
 
-### Community 118 - "pitch.rs"
+### Community 117 - ".spawn"
+Cohesion: 0.23
+Nodes (8): Spawn, Ep, Box, Option, OsString, Self, spawn_child(), threads()
+
+### Community 118 - "read_settings"
 Cohesion: 0.26
-Nodes (8): distance(), finds_notes_of_low_and_high_voices(), Note, PitchFinder, Arc, ComplexToReal, Option, Self
+Nodes (14): load_equalizer_from(), load_output_device_from(), load_queue_limit_from(), load_saved_output_device(), load_separation_model_from(), load_use_lan_link_from(), load_video_quality_from(), read_settings() (+6 more)
 
 ### Community 119 - "Switcher"
-Cohesion: 0.36
-Nodes (10): device_list(), Message, OutputDevice, OutputStatus, Published, Arc, Mutex, Sender (+2 more)
+Cohesion: 0.21
+Nodes (16): Host, device_list(), find_device(), init_device_audio(), Message, null_info(), OutputDevice, OutputStatus (+8 more)
 
 ### Community 120 - "beat_counter.rs"
 Cohesion: 0.40
 Nodes (9): paint(), Duration, Option, Rect, Song, Ui, View, show() (+1 more)
 
-### Community 121 - "Resampler"
-Cohesion: 0.36
-Nodes (5): keeps_time_and_pitch_and_drops_what_is_too_high(), Resampler, Iterator, Self, Vec
+### Community 121 - "EngineSnapshot"
+Cohesion: 0.35
+Nodes (11): EngineSnapshot, appears_for_the_last_seconds(), engine(), is_fading(), long_names_stay_inside_the_corner(), opacity(), paint(), Rect (+3 more)
 
-### Community 122 - "ranged"
-Cohesion: 0.36
-Nodes (9): HeaderMap, gated(), parse_total_from_content_range(), payload(), plain(), probe_only(), ranged(), Response (+1 more)
+### Community 122 - "Session"
+Cohesion: 0.35
+Nodes (3): ActiveDecoder, Instant, Session
 
-### Community 123 - ".new"
-Cohesion: 0.30
-Nodes (8): a_busy_consumer_is_silence_instead_of_a_wait(), Feed, Error, Self, source(), the_song_goes_on_where_it_was_on_the_next_output(), the_source_never_ends_and_plays_what_is_loaded(), with_cause()
+### Community 123 - "EngineSource"
+Cohesion: 0.16
+Nodes (12): ChannelCount, SampleRate, a_busy_consumer_is_silence_instead_of_a_wait(), EngineSource, Feed, Error, Iterator, Self (+4 more)
 
-### Community 124 - "search"
-Cohesion: 0.50
-Nodes (7): attach_translations(), get(), Value, Vec, search(), synced_lines(), translations_go_with_their_lines()
+### Community 124 - ".load"
+Cohesion: 0.31
+Nodes (8): Environment, SessionBuilder, cpu_session(), on_cpu(), open_runtime(), Model, Path, Self
 
-### Community 125 - "deps.rs"
-Cohesion: 0.43
-Nodes (7): check_and_publish(), dependency_check_task(), refresh_dependencies(), Arc, Deps, Option, Shared
+### Community 125 - "LyricFont"
+Cohesion: 0.33
+Nodes (3): load_lyric_font_from(), load_saved_lyric_font(), LyricFont
 
 ### Community 126 - "search"
-Cohesion: 0.48
-Nodes (6): escape(), parse(), results_are_read(), Vec, search(), tag()
+Cohesion: 0.33
+Nodes (7): arc, escape(), parse(), results_are_read(), Vec, search(), tag()
 
-### Community 127 - ".new"
-Cohesion: 0.38
-Nodes (3): Arc, Self, UnboundedSender
+### Community 127 - "ThemeChoice"
+Cohesion: 0.33
+Nodes (3): load_saved_theme(), load_theme_from(), ThemeChoice
 
 ### Community 128 - "NullOutput"
 Cohesion: 0.50
 Nodes (5): Backend, NullOutput, AtomicBool, Drop, JoinHandle
 
+### Community 129 - "search"
+Cohesion: 0.48
+Nodes (6): found(), line(), Option, Value, Vec, search()
+
+### Community 131 - "TranslationSetting"
+Cohesion: 0.53
+Nodes (6): load_saved_translation(), load_translation_from(), save_translation(), save_translation_to(), translation_is_off_until_chosen_and_remembers_the_language(), TranslationSetting
+
+### Community 133 - ".set_frame_waker"
+Cohesion: 0.50
+Nodes (3): Fn, Send, Sync
+
 ## Knowledge Gaps
 - **67 isolated node(s):** `rustoke`, `build-linux.sh script`, `APPIMAGE_EXTRACT_AND_RUN`, `LDAI_OUTPUT`, `build-macos.sh script` (+62 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `String` connect `String` to `AudioHost`, `Shared`, `player_bar.rs`, `config.rs`, `media_session.rs`, `server.rs`, `installer/mod.rs`, `theme.rs`, `sing/worker.rs`, `translate.rs`, `download.rs`, `queue.rs`, `process.rs`, `SnapshotShared`, `youtube_auth/mod.rs`, `video.rs`, `youtube.rs`, `install`, `paths.rs`, `.open_video_streams`, `widgets.rs`, `youtube/mod.rs`, `src/model.rs`, `Track`, `Query`, `player.rs`, `EngineHandle`, `install_card`, `Stems`, `stage.rs`, `Tape`, `gui/mod.rs`, `sing.rs`, `LyricsDialog`, `Incoming`, `text`, `.update`, `pal`, `AddDialog`, `src/api.rs`, `parse.rs`, `Model`, `Ytm`, `build.rs`, `LyricLine`, `engine.rs`, `browser.rs`, `sound_controls.rs`, `matching.rs`, `ChildConn`, `json`, `Reactions`, `parse_lrc`, `genie.rs`, `musixmatch.rs`, `decode_stream`, `beats.rs`, `search`, `window.rs`, `super`, `output.rs`, `translation.rs`, `Language`, `queue_row`, `Client`, `score.rs`, `media.rs`, `History`, `PlayMode`, `.load_lyrics`, `state/mod.rs`, `Retry`, `control.rs`, `BlockResampler`, `tunnel.rs`, `Switcher`, `.new`, `search`, `search`, `.new`?**
-  _High betweenness centrality (0.469) - this node is a cross-community bridge._
-- **Why does `text()` connect `text` to `player_bar.rs`, `queue_row`, `row`, `pal`, `widgets.rs`, `install_card`, `sound_controls.rs`, `stage.rs`, `gui/mod.rs`, `String`, `super`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
-- **Why does `Shared` connect `Shared` to `.spawn_bg`, `video.rs`, `config.rs`, `youtube.rs`, `Client`, `installer/mod.rs`, `History`, `.open_video_streams`, `theme.rs`, `state/mod.rs`, `EngineHandle`, `Reactions`, `Tape`, `equalizer.rs`, `queue.rs`, `String`, `.new`?**
+- **Why does `String` connect `String` to `AudioHost`, `Shared`, `player_bar.rs`, `config.rs`, `media_session.rs`, `server.rs`, `installer/mod.rs`, `theme.rs`, `beat/worker.rs`, `translate.rs`, `download.rs`, `queue.rs`, `process.rs`, `SnapshotShared`, `youtube_auth/mod.rs`, `video.rs`, `youtube.rs`, `install`, `paths.rs`, `.open_video_streams`, `widgets.rs`, `youtube/mod.rs`, `src/model.rs`, `Track`, `Query`, `player.rs`, `EngineHandle`, `install_card`, `Stems`, `stage.rs`, `Tape`, `super`, `sing.rs`, `LyricsDialog`, `Incoming`, `.contents`, `.update`, `pal`, `AddDialog`, `src/api.rs`, `parse.rs`, `Model`, `Ytm`, `build.rs`, `LyricLine`, `engine.rs`, `browser.rs`, `sound_controls.rs`, `matching.rs`, `ChildConn`, `shortlist`, `egui`, `parse_lrc`, `genie.rs`, `musixmatch.rs`, `decode_stream`, `beats.rs`, `search`, `window.rs`, `QrPanel`, `output.rs`, `scoring.rs`, `run_pipeline`, `queue_row`, `Client`, `score.rs`, `dto.rs`, `separation.rs`, `sing/worker.rs`, `PlayMode`, `VideoPlayer`, `Retry`, `control.rs`, `BlockResampler`, `media.rs`, `streams.rs`, `Config`, `.spawn`, `read_settings`, `Switcher`, `EngineSnapshot`, `Session`, `EngineSource`, `LyricFont`, `search`, `ThemeChoice`, `search`, `VideoQuality`, `TranslationSetting`?**
+  _High betweenness centrality (0.464) - this node is a cross-community bridge._
+- **Why does `Shared` connect `Shared` to `scoring.rs`, `VideoQuality`, `TranslationSetting`, `youtube.rs`, `Client`, `installer/mod.rs`, `.open_video_streams`, `VideoPlayer`, `EngineHandle`, `Config`, `LyricFont`, `egui`, `equalizer.rs`, `queue.rs`, `String`, `ThemeChoice`?**
   _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Are the 83 inferred relationships involving `pal()` (e.g. with `.collection_row()` and `.contents()`) actually correct?**
-  _`pal()` has 83 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `SnapshotShared` connect `SnapshotShared` to `output.rs`, `produce_chunk`, `EngineHandle`, `consumer.rs`, `Tape`, `EngineSource`, `String`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Are the 84 inferred relationships involving `pal()` (e.g. with `.collection_row()` and `.contents()`) actually correct?**
+  _`pal()` has 84 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 49 inferred relationships involving `text()` (e.g. with `.collection_row()` and `.contents()`) actually correct?**
   _`text()` has 49 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `rustoke`, `build-linux.sh script`, `APPIMAGE_EXTRACT_AND_RUN` to the rest of the system?**
   _67 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Shared` be split into smaller, more focused modules?**
-  _Cohesion score 0.07586206896551724 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05697278911564626 - nodes in this community are weakly interconnected._

@@ -502,6 +502,21 @@ fn letters(galley: &Galley, atlas: Vec2) -> Vec<Letter> {
             letter.pictures.extend(picture(glyph, origin, atlas));
         }
     }
+    // Some texts give fewer glyphs than counted, such as invisible characters or
+    // SARA AM after a Latin letter. Those left over take no room at the end: an
+    // empty cell is infinite, and working with it would make every place NaN.
+    let mut end = (0, Rect::ZERO);
+    for letter in &mut letters {
+        if letter.cell.is_finite() {
+            let cell = letter.cell;
+            end = (
+                letter.row,
+                Rect::from_x_y_ranges(cell.right()..=cell.right(), cell.y_range()),
+            );
+        } else {
+            (letter.row, letter.cell) = end;
+        }
+    }
     letters
 }
 
@@ -1326,6 +1341,39 @@ mod tests {
             let below = both.meaning_place(place).rect(meaning.rect);
             assert!(below.top() >= line.bottom());
             assert!((line.top() + below.bottom() - 600.0).abs() < 1.0);
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn singing_survives_letters_without_a_glyph() {
+        let ctx = eframe::egui::Context::default();
+        setup(&ctx);
+        let mut out = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+            for (text, look) in [
+                ("e\u{200B}i", LyricFont::Sarabun),
+                ("fำน", LyricFont::Sarabun),
+                ("fำน", LyricFont::Standard),
+                ("one\ntwo", LyricFont::Standard),
+            ] {
+                let item = layout(ui.painter(), Some(text), None, 800.0, 40.0, look);
+                let line = LineLook {
+                    letters: letters(&item.galley, vec2(1.0, 1.0)),
+                    place: Place {
+                        center: pos2(400.0, 300.0),
+                        pivot: Vec2::ZERO,
+                        scale: 1.0,
+                    },
+                    item: &item,
+                    dim: pal().text,
+                    lit: 1.0,
+                };
+                let words = sung_words(&LyricLine::new(0, text), 2.0);
+                for step in 0..50 {
+                    line.paint_sung(ui.painter(), &words, f64::from(step) * 0.05);
+                }
+                assert!(line.letters.iter().all(|letter| letter.cell.is_finite()));
+            }
         });
         out.textures_delta.clear();
     }

@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "src/gui/karaoke.rs": {
-    "mtime": 1798172149.807293,
-    "seen": 1798172581.2178292,
-    "ast_hash": "663c21439780128a4a354fc47f063714",
+    "mtime": 1798188018.266181,
+    "seen": 1798188040.41013,
+    "ast_hash": "5c25f1e5b98b722078d200d8e857d180",
     "semantic_hash": ""
   },
   "src/lyrics/translate.rs": {
