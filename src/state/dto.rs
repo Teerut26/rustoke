@@ -8,6 +8,7 @@ use crate::audio::EngineSnapshot;
 use crate::installer::InstallDto;
 use crate::media::Deps;
 use crate::model::{PlayMode, Song, SongStatus};
+use crate::score::ScoreCard;
 
 /// Sung songs listed on the phone.
 const WEB_HISTORY: usize = 30;
@@ -120,6 +121,8 @@ pub struct QueueSnapshot {
     /// The song that follows the one playing.
     pub next: Option<GuiQueueItem>,
     pub engine: EngineSnapshot,
+    /// The score of the song that just ended. The next song waits for it.
+    pub score: Option<ScoreCard>,
 }
 
 /// Progress + elapsed time shown while a song is downloaded, then while its
@@ -297,6 +300,7 @@ impl Shared {
             next: inner.up_next().map(Into::into),
             // Read under the lock, so that a new song never gets the old position.
             engine: self.engine.snapshot(),
+            score: self.score_card(),
         }
     }
 }

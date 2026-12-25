@@ -15,6 +15,7 @@ impl Fade {
     /// How visible `page` is at `now`, in seconds.
     pub fn opacity(&mut self, page: &Page, now: f64) -> f32 {
         let (kind, id) = match page {
+            Page::Score(card) => ("score ", card.song_id.as_str()),
             Page::Song(song) => ("song ", song.id.as_str()),
             Page::Next(song) => ("next ", song.id.as_str()),
             Page::Idle => ("", ""),

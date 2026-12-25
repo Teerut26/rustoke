@@ -12,6 +12,7 @@ mod lyrics;
 mod media;
 mod media_session;
 mod model;
+mod score;
 mod server;
 mod sing;
 mod state;
@@ -88,6 +89,12 @@ fn run(cfg: Config) -> Result<(), String> {
             .name("rustoke-beats".to_string())
             .spawn(move || state::beat_loop(&beats.0, &beats.1))
             .expect("spawn beat thread");
+        // Neither is there a stage to show a score on.
+        let scoring = shared.clone();
+        std::thread::Builder::new()
+            .name("rustoke-score".to_string())
+            .spawn(move || state::score_loop(&scoring))
+            .expect("spawn score thread");
     }
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let services = run_services(shared.clone(), listener, cmd_rx);

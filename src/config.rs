@@ -66,6 +66,8 @@ struct SavedSettings {
     theme: Option<String>,
     #[serde(default)]
     beat_counter_off: bool,
+    #[serde(default)]
+    scoring_off: bool,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -182,6 +184,16 @@ pub fn load_saved_beat_counter_off() -> bool {
 pub fn save_beat_counter_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "beat_counter_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าตัวนับจังหวะไม่สำเร็จ: {e}"))
+}
+
+/// Whether the host turned the singing score off.
+pub fn load_saved_scoring_off() -> bool {
+    read_settings(&saved_settings_path()).is_some_and(|s| s.scoring_off)
+}
+
+pub fn save_scoring_off(off: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "scoring_off", off.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าคะแนนร้องเพลงไม่สำเร็จ: {e}"))
 }
 
 /// Whether lyrics are translated, and to what.

@@ -5,6 +5,7 @@ use std::sync::mpsc::Receiver;
 
 use super::StereoFrame;
 use super::snapshot::{SnapshotShared, monotonic_secs};
+use super::tape::{NOWHERE, TapeSample};
 
 /// A block of already-stretched stereo frames sent from the producer thread to
 /// the real-time consumer (device callback or null-audio thread).
@@ -83,6 +84,18 @@ impl AudioConsumer {
         if channels == 0 || out.len() < channels {
             return;
         }
+        let silent = out.len() / channels - self.play(out, channels, shared);
+        // The tape goes on without a song too: its readers count samples to keep
+        // time.
+        shared.played.write((0..silent).map(|_| TapeSample {
+            sound: 0.0,
+            position: NOWHERE,
+        }));
+    }
+
+    /// Fill the start of `out` with the song, and put that on the tape. Returns
+    /// the number of frames written.
+    fn play(&mut self, out: &mut [f32], channels: usize, shared: &SnapshotShared) -> usize {
         let latest_epoch = shared.current_epoch();
         if latest_epoch != self.epoch {
             self.adopt(shared, latest_epoch);
@@ -90,10 +103,10 @@ impl AudioConsumer {
         let duration = shared.duration_secs().max(0.0);
         if shared.paused.load(Ordering::Relaxed) {
             shared.anchor_position((self.pos_frames / self.rate).clamp(0.0, duration));
-            return;
+            return 0;
         }
         if shared.is_ended() && self.finished && self.current.is_none() {
-            return;
+            return 0;
         }
         let volume = shared.volume().clamp(0.0, 2.0);
         let speed = shared.speed() as f64;
@@ -101,6 +114,7 @@ impl AudioConsumer {
         let start_time = monotonic_secs();
         let total_frames = duration * self.rate;
 
+        let mut played = 0;
         let mut rest = out;
         while rest.len() >= channels && self.ensure_chunk(shared) {
             let Some(chunk) = &self.current else { break };
@@ -108,7 +122,19 @@ impl AudioConsumer {
             let n = frames.len().min(rest.len() / channels);
             let (block, tail) = rest.split_at_mut(n * channels);
             write_frames(block, channels, &frames[..n], volume);
+            // Read here: taking a chunk may have moved it to after a seek.
+            let first = self.pos_frames;
+            shared
+                .played
+                .write(block.chunks_exact(channels).enumerate().map(|(i, frame)| {
+                    let position = (first + i as f64 * speed).min(total_frames);
+                    TapeSample {
+                        sound: mono(frame),
+                        position: (position / self.rate) as f32,
+                    }
+                }));
             rest = tail;
+            played += n;
             self.cur_idx += n;
             self.pos_frames = (self.pos_frames + n as f64 * speed).min(total_frames);
         }
@@ -130,6 +156,7 @@ impl AudioConsumer {
         if ended {
             shared.mark_ended();
         }
+        played
     }
 }
 
@@ -146,11 +173,21 @@ fn write_frames(out: &mut [f32], channels: usize, frames: &[StereoFrame], volume
     }
 }
 
+/// One frame as written by `write_frames`; further channels are silent.
+fn mono(frame: &[f32]) -> f32 {
+    match frame {
+        [l, r, ..] => (l + r) * 0.5,
+        [one] => *one,
+        [] => 0.0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::engine::EngineHandle;
     use super::super::test_support::sine;
     use super::*;
+    use std::sync::mpsc::{SyncSender, sync_channel};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -190,5 +227,85 @@ mod tests {
         let mut surround = [0.0; 8];
         write_frames(&mut surround, 4, &frames, 2.0);
         assert_eq!(surround, [1.0, -0.5, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]);
+    }
+
+    const RATE: u32 = 8000;
+
+    /// A consumer fed by hand, with a one second song loaded.
+    fn fed_by_hand() -> (EngineHandle, SyncSender<AudioChunk>, AudioConsumer) {
+        let engine = EngineHandle::new(RATE, true);
+        engine.load_pcm(sine(RATE, 1.0)).unwrap();
+        let (tx, rx) = sync_channel(8);
+        (engine, tx, AudioConsumer::new(rx, f64::from(RATE)))
+    }
+
+    fn chunk(engine: &EngineHandle, frames: usize, last: bool) -> AudioChunk {
+        AudioChunk {
+            epoch: engine.snap.current_epoch(),
+            frames: vec![[0.5, 0.25]; frames],
+            last,
+        }
+    }
+
+    /// Fill one buffer and return what it put on the tape.
+    fn fill(engine: &EngineHandle, consumer: &mut AudioConsumer, frames: usize) -> Vec<TapeSample> {
+        let mut reader = engine.played().reader();
+        let mut out = vec![0.0; frames * 2];
+        consumer.fill_f32(&mut out, 2, &engine.snap);
+        let mut taped = Vec::new();
+        assert!(engine.played().read(&mut reader, &mut taped));
+        assert_eq!(taped.len(), frames);
+        for (sample, frame) in taped.iter().zip(out.as_chunks::<2>().0) {
+            assert_eq!(sample.sound, (frame[0] + frame[1]) / 2.0);
+        }
+        taped
+    }
+
+    fn assert_plays_from(taped: &[TapeSample], start: usize) {
+        for (i, sample) in taped.iter().enumerate() {
+            assert!((sample.position - (start + i) as f32 / RATE as f32).abs() < 1e-5);
+            assert_eq!(sample.sound, 0.375);
+        }
+    }
+
+    fn assert_nowhere(taped: &[TapeSample]) {
+        assert!(taped.iter().all(|s| s.position.is_nan() && s.sound == 0.0));
+    }
+
+    #[test]
+    fn the_tape_has_every_frame_with_its_position() {
+        let (engine, tx, mut consumer) = fed_by_hand();
+        assert_nowhere(&fill(&engine, &mut consumer, 64));
+        tx.send(chunk(&engine, 60, false)).unwrap();
+        tx.send(chunk(&engine, 60, false)).unwrap();
+        assert_plays_from(&fill(&engine, &mut consumer, 100), 0);
+
+        engine.pause();
+        assert_nowhere(&fill(&engine, &mut consumer, 100));
+        engine.play();
+
+        // The song runs dry in the middle of the buffer.
+        let taped = fill(&engine, &mut consumer, 50);
+        assert_plays_from(&taped[..20], 100);
+        assert_nowhere(&taped[20..]);
+
+        // What was rendered before a seek is not played.
+        tx.send(chunk(&engine, 60, false)).unwrap();
+        engine.seek(0.5);
+        tx.send(chunk(&engine, 40, true)).unwrap();
+        let taped = fill(&engine, &mut consumer, 50);
+        assert_plays_from(&taped[..40], 4000);
+        assert_nowhere(&taped[40..]);
+        assert!(engine.snap.is_ended());
+        assert_nowhere(&fill(&engine, &mut consumer, 50));
+    }
+
+    #[test]
+    fn positions_on_the_tape_follow_the_speed() {
+        let (engine, tx, mut consumer) = fed_by_hand();
+        engine.set_speed(1.5);
+        tx.send(chunk(&engine, 10, false)).unwrap();
+        let taped = fill(&engine, &mut consumer, 10);
+        assert!((taped[9].position - 13.5 / RATE as f32).abs() < 1e-5);
     }
 }

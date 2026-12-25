@@ -9,6 +9,7 @@ use eframe::egui::{
 use super::cheers;
 use super::idle::next_song;
 use super::qr_panel::QrPanel;
+use super::score;
 use super::stage::{self, VideoPicture};
 use super::theme::*;
 use super::widgets::*;
@@ -45,6 +46,7 @@ pub fn show(
                 // Keeps layout memory apart from the same widgets in the main window.
                 ui.push_id("stage_window", |ui| {
                     dark(ui, |ui| match view.page() {
+                        Page::Score(card) => score::show(ui, view, card, false),
                         Page::Song(song) => stage::show_display(ui, view, song, picture),
                         Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
                             next_song(ui, song, 1.7);

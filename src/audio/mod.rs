@@ -7,15 +7,19 @@
 mod consumer;
 mod decode;
 mod engine;
+mod mic;
 mod output;
 mod snapshot;
+mod tape;
 
 pub use decode::{decode_stream, parse_pcm_f32le_stereo};
 pub use engine::EngineHandle;
+pub use mic::Mic;
 #[cfg(test)]
 pub(crate) use output::init_null_audio;
 pub use output::{AudioHost, init_audio};
 pub use snapshot::EngineSnapshot;
+pub use tape::{Tape, TapeReader, TapeSample};
 
 pub type StereoFrame = [f32; 2];
 

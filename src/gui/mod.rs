@@ -12,6 +12,7 @@ mod lyrics_dialog;
 mod player_bar;
 mod qr_panel;
 mod queue_panel;
+mod score;
 mod settings_panel;
 mod stage;
 mod stage_window;
@@ -31,6 +32,7 @@ use crate::audio::{AudioHost, EngineSnapshot};
 use crate::config;
 use crate::media_session;
 use crate::model::Song;
+use crate::score::ScoreCard;
 use crate::state::{GuiQueueItem, QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
 use fade::Fade;
@@ -71,6 +73,8 @@ struct View<'a> {
 
 /// What the stage shows.
 enum Page<'a> {
+    /// The last song has ended. The next one, if any, waits.
+    Score(&'a ScoreCard),
     Song(&'a Song),
     /// Songs are queued, but none is ready yet.
     Next(&'a GuiQueueItem),
@@ -79,6 +83,9 @@ enum Page<'a> {
 
 impl View<'_> {
     fn page(&self) -> Page<'_> {
+        if let Some(card) = &self.songs.score {
+            return Page::Score(card);
+        }
         match (&self.songs.current, self.songs.queue.first()) {
             (Some(song), _) => Page::Song(song),
             (None, Some(next)) => Page::Next(next),
@@ -274,7 +281,7 @@ impl eframe::App for RustokeApp {
         }
         // Songs are always sung on a dark stage; the start screen follows the theme.
         let stage_palette = match view.page() {
-            Page::Song(_) | Page::Next(_) => &DARK,
+            Page::Score(_) | Page::Song(_) | Page::Next(_) => &DARK,
             Page::Idle => pal(),
         };
         let stage = egui::CentralPanel::default()
@@ -286,6 +293,7 @@ impl eframe::App for RustokeApp {
             .show(ui, |ui| {
                 ui.set_opacity(opacity);
                 match view.page() {
+                    Page::Score(card) => dark(ui, |ui| score::show(ui, &view, card, true)),
                     Page::Song(song) => {
                         dark(ui, |ui| {
                             stage::show(ui, &view, song, &self.picture, &mut requests);
@@ -339,6 +347,10 @@ impl eframe::App for RustokeApp {
 /// Time until the picture changes by itself: the playback clock, or exactly
 /// when the lyrics start to move if that is sooner.
 fn repaint_delay(view: &View, current: Option<&Song>) -> Duration {
+    // First, because nothing plays while a score is shown.
+    if view.songs.score.as_ref().is_some_and(score::is_animating) {
+        return ANIMATION_REPAINT;
+    }
     let engine = &view.engine;
     if !engine.playing {
         return IDLE_REPAINT;

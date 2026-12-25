@@ -11,6 +11,7 @@ mod lyrics;
 mod pipeline;
 mod queue;
 mod reactions;
+mod scoring;
 mod separation;
 mod translation;
 mod youtube;
@@ -44,6 +45,7 @@ pub use history::HistoryEntry;
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
+pub use scoring::score_loop;
 pub use separation::separation_loop;
 pub use translation::{TranslationSetting, translation_loop};
 use youtube::SearchCacheEntry;
@@ -108,6 +110,7 @@ pub struct Shared {
     lyric_font: Mutex<LyricFont>,
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
+    scoring: scoring::Scoring,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
     /// Wakes the translation task when the setting changes.
@@ -173,6 +176,7 @@ impl Shared {
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
+            scoring: scoring::Scoring::new(!config::load_saved_scoring_off()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),

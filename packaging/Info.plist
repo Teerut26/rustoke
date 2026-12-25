@@ -13,5 +13,6 @@
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>ให้มือถือในวง Wi-Fi เดียวกันเพิ่มเพลงเข้าคิวได้</string>
+  <key>NSMicrophoneUsageDescription</key><string>ใช้ฟังเสียงร้องเพื่อให้คะแนนเมื่อจบเพลง เสียงประมวลผลในเครื่องนี้และไม่ถูกเก็บไว้</string>
 </dict>
 </plist>

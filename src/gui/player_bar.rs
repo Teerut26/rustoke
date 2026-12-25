@@ -98,10 +98,11 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
         if ui.add_enabled(enabled, play).on_hover_text(hint).clicked() {
             player.toggle_play();
         }
-        // Also available before the track is loaded, to skip a stuck song.
-        let has_song = view.songs.current.is_some();
+        // Also available before the track is loaded, to skip a stuck song, and
+        // while a score is shown, to go on without waiting.
+        let can_skip = view.songs.current.is_some() || view.songs.score.is_some();
         if ui
-            .add_enabled(has_song, icon(icons::SKIP_FORWARD))
+            .add_enabled(can_skip, icon(icons::SKIP_FORWARD))
             .on_hover_text("ข้ามไปเพลงถัดไปในคิว")
             .clicked()
         {

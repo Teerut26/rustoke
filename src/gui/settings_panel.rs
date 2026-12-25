@@ -1,4 +1,5 @@
-//! Side panel: theme, separation, video quality, lyric font, translation, beat counter, cheers and YouTube login.
+//! Side panel: theme, separation, video quality, lyric font, translation, beat counter,
+//! singing score, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -133,6 +134,25 @@ fn beat_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
+fn score_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("คะแนนร้องเพลง", 14.0));
+    let mut on = view.shared.scoring();
+    let label = text("ให้คะแนนเมื่อร้องจบเพลง", 12.5, pal().text);
+    if ui.checkbox(&mut on, label).changed()
+        && let Err(error) = view.shared.set_scoring(on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(4.0);
+    let hint = "ฟังจากไมค์ของเครื่องนี้ เทียบทำนองและจังหวะกับนักร้องต้นฉบับ · เสียงประมวลผลในเครื่องและไม่ถูกเก็บไว้ · ใช้ได้เฉพาะโหมดที่ตัดเสียงร้อง (ไม่รวม “วิดีโอ (ไม่ตัดเสียง)”) · ยิ่งร้องใกล้ไมค์และเปิดลำโพงเบา คะแนนยิ่งแม่น";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+    if view.shared.scoring()
+        && let Some(error) = view.shared.mic_error()
+    {
+        wrapped(ui, warning(&error, 12.0));
+    }
+}
+
 fn translation_section(ui: &mut Ui, view: &View) {
     ui.label(heading("แปลเนื้อเพลง", 14.0));
     let current = view.shared.translation();
@@ -199,6 +219,8 @@ impl SettingsPanel {
                 translation_section(ui, view);
                 divider(ui, 16.0);
                 beat_section(ui, view);
+                divider(ui, 16.0);
+                score_section(ui, view);
                 divider(ui, 16.0);
                 cheers_section(ui, view);
                 divider(ui, 16.0);

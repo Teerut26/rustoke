@@ -43,7 +43,13 @@ pub async fn director_loop(shared: Arc<Shared>, mut rx: mpsc::UnboundedReceiver<
     while !shared.shutdown.is_cancelled() {
         tokio::select! {
             _ = shared.shutdown.cancelled() => break,
-            Some(Cmd::Skip(only)) = rx.recv() => shared.finish_current(only.as_deref()),
+            Some(Cmd::Skip(only)) = rx.recv() => {
+                if only.is_none() && shared.score_card().is_some() {
+                    shared.dismiss_score();
+                } else {
+                    shared.finish_current(only.as_deref());
+                }
+            }
             _ = shared.notify.notified() => {}
             _ = tokio::time::sleep(TICK) => {}
         }
@@ -70,6 +76,8 @@ impl Shared {
                 return;
             };
             let last = self.engine.snapshot();
+            // Before the lock is released, so that the next song cannot get ahead of it.
+            self.expect_score(&song, &last);
             self.stop_playback();
             if let Some(download) = inner.jobs.remove(&song.id) {
                 download.cancel();
@@ -125,7 +133,7 @@ impl Shared {
         }
         let song = {
             let mut inner = self.inner.lock().unwrap();
-            if inner.current.is_some() {
+            if inner.current.is_some() || self.score_card().is_some() {
                 return;
             }
             let Some(idx) = pick_candidate(&inner) else {

@@ -12,7 +12,7 @@ use rubberband::{Options, Stretcher};
 
 use super::consumer::AudioChunk;
 use super::snapshot::{EngineSnapshot, SnapshotShared};
-use super::{MAX_SPEED, MIN_SPEED, StereoFrame};
+use super::{MAX_SPEED, MIN_SPEED, StereoFrame, Tape};
 use crate::sing::{Length, Stems};
 
 const STEREO: u32 = 2;
@@ -580,6 +580,11 @@ impl EngineHandle {
 
     pub fn snapshot(&self) -> EngineSnapshot {
         self.snap.to_snapshot()
+    }
+
+    /// What is sent to the speakers, in mono, at `output_rate`.
+    pub fn played(&self) -> &Tape {
+        &self.snap.played
     }
 
     pub fn output_rate(&self) -> u32 {

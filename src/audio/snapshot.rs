@@ -5,6 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use super::engine::EngineState;
+use super::tape::Tape;
 use super::{MAX_SPEED, MIN_SPEED};
 
 /// Longest time readers may extrapolate past the last audio callback.
@@ -56,6 +57,8 @@ pub(super) struct SnapshotShared {
     volume_bits: AtomicU32,
     null_output: bool,
     device_error: Mutex<Option<String>>,
+    /// What the audio callback sends to the device.
+    pub(super) played: Tape,
 }
 
 fn load_f32(bits: &AtomicU32) -> f32 {
