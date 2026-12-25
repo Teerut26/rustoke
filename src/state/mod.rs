@@ -181,7 +181,10 @@ impl Shared {
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             equalizer: Mutex::new(EqSetting::default()),
-            scoring: scoring::Scoring::new(!config::load_saved_scoring_off()),
+            scoring: scoring::Scoring::new(
+                !config::load_saved_scoring_off(),
+                config::load_saved_score_secs(),
+            ),
             microphone: microphone::Microphone::new(config::load_saved_microphone()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),

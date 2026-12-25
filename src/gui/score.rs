@@ -41,7 +41,7 @@ pub fn is_animating(card: &ScoreCard) -> bool {
         Some(Outcome::Points(_)) => {
             card.since.elapsed().as_secs_f32() < COUNT_SECS + COMPLIMENT_FADE_SECS
         }
-        Some(Outcome::NotHeard) => false,
+        Some(Outcome::NotHeard | Outcome::TooLittle) => false,
     }
 }
 
@@ -152,20 +152,31 @@ fn paint(
             put(below, praise, opacity);
         }
         outcome => {
+            let explain = |icon: &str, what: &str, hint: &str| {
+                vec![
+                    line(icon, FontId::proportional(size * 3.0), pal().dim),
+                    line(what, bold(size * 1.9), pal().text),
+                    line(hint, FontId::proportional(size * 1.2), pal().muted),
+                ]
+            };
             let message = if outcome.is_none() {
                 vec![line(
                     "กำลังรวมคะแนน…",
                     FontId::proportional(size * 1.6),
                     pal().muted,
                 )]
+            } else if outcome == Some(Outcome::TooLittle) {
+                explain(
+                    icons::HOURGLASS_LOW,
+                    "ยังให้คะแนนไม่ได้",
+                    "ได้ฟังช่วงที่มีเสียงร้องน้อยเกินไป ต้องมีอย่างน้อยราว 10 วินาที",
+                )
             } else {
-                let icon = FontId::proportional(size * 3.0);
-                let hint = "ครั้งหน้าลองร้องให้ใกล้ไมค์ของเครื่องอีกนิด";
-                let mut message = vec![
-                    line(icons::MICROPHONE_SLASH, icon, pal().dim),
-                    line("ไม่ได้ยินเสียงร้อง", bold(size * 1.9), pal().text),
-                    line(hint, FontId::proportional(size * 1.2), pal().muted),
-                ];
+                let mut message = explain(
+                    icons::MICROPHONE_SLASH,
+                    "ไม่ได้ยินเสียงร้อง",
+                    "ครั้งหน้าลองร้องให้ใกล้ไมค์อีกนิด",
+                );
                 if let Some(error) = error {
                     let error = format!("{} {error}", icons::WARNING);
                     message.push(lines(&error, FontId::proportional(size), pal().red, 2));
@@ -243,6 +254,7 @@ mod tests {
                     (None, None),
                     (Some(Outcome::Points(0)), None),
                     (Some(Outcome::Points(100)), None),
+                    (Some(Outcome::TooLittle), None),
                     (Some(Outcome::NotHeard), None),
                     (Some(Outcome::NotHeard), Some(error.as_str())),
                 ] {
@@ -283,6 +295,7 @@ mod tests {
                 for icon in [
                     icons::MICROPHONE_STAGE,
                     icons::MICROPHONE_SLASH,
+                    icons::HOURGLASS_LOW,
                     icons::WARNING,
                 ] {
                     assert!(fonts.has_glyphs(&font, icon), "no glyph for {icon:?}");

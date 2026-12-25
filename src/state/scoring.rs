@@ -1,6 +1,6 @@
 //! Listens to the singer while a song plays and shows the score when it ends.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -9,7 +9,7 @@ use super::Shared;
 use crate::audio::{EngineHandle, EngineSnapshot, Mic, TapeReader, TapeSample};
 use crate::config;
 use crate::model::Song;
-use crate::score::{Judge, SHOW_FOR, ScoreCard};
+use crate::score::{Judge, Outcome, ScoreCard};
 use crate::sing::Stems;
 
 const POLL: Duration = Duration::from_millis(50);
@@ -24,6 +24,8 @@ const NEARLY_ALL: f64 = 0.8;
 
 pub(super) struct Scoring {
     on: AtomicBool,
+    /// Seconds a finished score stays; 0 waits for someone to go on.
+    show_secs: AtomicU32,
     board: Mutex<Board>,
 }
 
@@ -37,10 +39,11 @@ struct Board {
 
 impl Board {
     /// The card, until its time is up.
-    fn card(&self) -> Option<&ScoreCard> {
+    fn card(&self, show_secs: u32) -> Option<&ScoreCard> {
         self.card.as_ref().filter(|card| {
             let limit = match card.outcome {
-                Some(_) => SHOW_FOR,
+                Some(_) if show_secs == 0 => return true,
+                Some(_) => Duration::from_secs(show_secs.into()),
                 None => COUNTING_LIMIT,
             };
             card.since.elapsed() < limit
@@ -49,9 +52,10 @@ impl Board {
 }
 
 impl Scoring {
-    pub(super) fn new(on: bool) -> Self {
+    pub(super) fn new(on: bool, show_secs: u32) -> Self {
         Self {
             on: AtomicBool::new(on),
+            show_secs: AtomicU32::new(show_secs),
             board: Mutex::default(),
         }
     }
@@ -69,6 +73,18 @@ impl Shared {
         Ok(())
     }
 
+    /// Seconds a finished score stays on the stage; 0 waits for someone to go on.
+    pub fn score_secs(&self) -> u32 {
+        self.scoring.show_secs.load(Ordering::Relaxed)
+    }
+
+    /// Persist and apply it, also to a score that is on the stage now.
+    pub fn set_score_secs(&self, secs: u32) -> Result<(), String> {
+        config::save_score_secs(secs)?;
+        self.scoring.show_secs.store(secs, Ordering::Relaxed);
+        Ok(())
+    }
+
     /// Why nobody can be heard, if the microphone does not work.
     pub fn mic_error(&self) -> Option<String> {
         self.scoring.board.lock().unwrap().mic_error.clone()
@@ -82,7 +98,8 @@ impl Shared {
 
     /// The score on the stage right now.
     pub fn score_card(&self) -> Option<ScoreCard> {
-        self.scoring.board.lock().unwrap().card().cloned()
+        let board = self.scoring.board.lock().unwrap();
+        board.card(self.score_secs()).cloned()
     }
 
     /// Go on to the next song without waiting for the score to leave.
@@ -267,8 +284,10 @@ fn scorable(shared: &Shared) -> Option<(String, Arc<Stems>)> {
 }
 
 fn finish(shared: &Shared, session: &mut Session) {
-    let outcome = session.judge.finish();
+    let mut outcome = session.judge.finish();
     if !session.alive {
+        // However much of the song there was: this is what has to be fixed.
+        outcome = Outcome::NotHeard;
         report(
             shared,
             Some("ไมค์ไม่มีเสียงเข้าเลย — ตรวจว่าอนุญาตให้แอปใช้ไมค์แล้ว และไมค์ไม่ได้ปิดเสียงอยู่".to_string()),
@@ -276,15 +295,9 @@ fn finish(shared: &Shared, session: &mut Session) {
     }
     let mut board = shared.scoring.board.lock().unwrap();
     if let Some(card) = board.card.as_mut().filter(|c| c.song_id == session.song_id) {
-        match outcome {
-            Some(outcome) => {
-                eprintln!("[score] \"{}\" — {}: {outcome:?}", card.title, card.singer);
-                card.outcome = Some(outcome);
-                card.since = Instant::now();
-            }
-            // Too little of the song could be compared.
-            None => board.card = None,
-        }
+        eprintln!("[score] \"{}\" — {}: {outcome:?}", card.title, card.singer);
+        card.outcome = Some(outcome);
+        card.since = Instant::now();
     }
 }
 
@@ -306,7 +319,6 @@ fn report(shared: &Shared, error: Option<String>) {
 mod tests {
     use super::*;
     use crate::model::SongStatus;
-    use crate::score::Outcome;
     use crate::state::queue::tests::song;
     use tokio::sync::mpsc;
 
@@ -356,8 +368,15 @@ mod tests {
         assert!(shared.score_card().is_some(), "stays for its time");
         let mut board = shared.scoring.board.lock().unwrap();
         let card = board.card.as_mut().unwrap();
-        card.since = Instant::now().checked_sub(SHOW_FOR).unwrap();
-        assert!(board.card().is_none(), "then leaves by itself");
+        card.since = Instant::now().checked_sub(Duration::from_secs(10)).unwrap();
+        assert!(board.card(15).is_some());
+        assert!(board.card(10).is_none(), "then leaves by itself");
+        assert!(board.card(0).is_some(), "or waits for someone");
+        board.card.as_mut().unwrap().outcome = None;
+        assert!(
+            board.card(0).is_none(),
+            "but not for points that never come"
+        );
     }
 
     #[test]

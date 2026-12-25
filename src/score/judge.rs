@@ -55,18 +55,18 @@ struct Tally {
 }
 
 impl Tally {
-    fn outcome(&self) -> Option<Outcome> {
+    fn outcome(&self) -> Outcome {
         if self.asked * HOP < LEAST_SECS * RATE {
-            return None;
+            return Outcome::TooLittle;
         }
         let share = |n: f32| n / self.asked as f32;
         let timing = share(self.sung as f32);
         if timing < HARDLY_ANY {
-            return Some(Outcome::NotHeard);
+            return Outcome::NotHeard;
         }
         let raw = TIMING_SHARE * timing + (1.0 - TIMING_SHARE) * share(self.right);
         let points = (100.0 * raw.powf(KINDNESS)).round().clamp(0.0, 100.0);
-        Some(Outcome::Points(points as u8))
+        Outcome::Points(points as u8)
     }
 }
 
@@ -155,9 +155,8 @@ impl Judge {
         }
     }
 
-    /// The song is over: count the rest too. None if there was not enough
-    /// singing in it to compare with.
-    pub fn finish(&mut self) -> Option<Outcome> {
+    /// The song is over: count the rest too.
+    pub fn finish(&mut self) -> Outcome {
         self.count_full_blocks();
         let rest = self.known().min(self.heard.1.len());
         if rest >= SHORTEST {
@@ -389,7 +388,7 @@ mod tests {
         shift: f32,
     }
 
-    fn judge(scene: Scene) -> Option<Outcome> {
+    fn judge(scene: Scene) -> Outcome {
         let original = sing(SONG_RATE, 1.0, |t| melody(t).map(|n| n - scene.shift));
         let mut song = band();
         if scene.guide {
@@ -426,7 +425,7 @@ mod tests {
 
     fn points(scene: Scene) -> u8 {
         match judge(scene) {
-            Some(Outcome::Points(points)) => points,
+            Outcome::Points(points) => points,
             other => panic!("{other:?}"),
         }
     }
@@ -473,7 +472,7 @@ mod tests {
                     guide,
                     shift: 0.0,
                 });
-                assert_eq!(outcome, Some(Outcome::NotHeard), "{guide} {speakers}");
+                assert_eq!(outcome, Outcome::NotHeard, "{guide} {speakers}");
             }
         }
     }
@@ -499,13 +498,13 @@ mod tests {
     #[test]
     fn too_little_singing_gives_no_score() {
         let mut judge = Judge::new(48_000, 48_000);
-        assert_eq!(judge.finish(), None);
+        assert_eq!(judge.finish(), Outcome::TooLittle);
         judge.hear((0..48_000 * 5).map(|_| 0.0));
         let silence = TapeSample {
             sound: 0.0,
             position: f32::NAN,
         };
         judge.play(&vec![silence; 48_000 * 5], &vec![None; 48_000 * 5], 0.0);
-        assert_eq!(judge.finish(), None);
+        assert_eq!(judge.finish(), Outcome::TooLittle);
     }
 }

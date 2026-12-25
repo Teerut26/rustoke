@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, OutputDevice};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
+use crate::score::SHOW_CHOICES;
 use crate::sing::{self, MODELS, Model};
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
@@ -69,6 +70,8 @@ struct SavedSettings {
     beat_counter_off: bool,
     #[serde(default)]
     scoring_off: bool,
+    /// Seconds; 0 waits for someone to go on.
+    score_secs: Option<u32>,
     equalizer: Option<SavedEqualizer>,
     output_device: Option<SavedDevice>,
     microphone: Option<SavedDevice>,
@@ -214,6 +217,23 @@ pub fn load_saved_scoring_off() -> bool {
 pub fn save_scoring_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "scoring_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าคะแนนร้องเพลงไม่สำเร็จ: {e}"))
+}
+
+/// Seconds a finished score stays on the stage; 0 waits for someone to go on.
+pub fn load_saved_score_secs() -> u32 {
+    load_score_secs_from(&saved_settings_path())
+}
+
+fn load_score_secs_from(path: &Path) -> u32 {
+    read_settings(path)
+        .and_then(|s| s.score_secs)
+        .filter(|secs| SHOW_CHOICES.contains(secs))
+        .unwrap_or(SHOW_CHOICES[0])
+}
+
+pub fn save_score_secs(secs: u32) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "score_secs", secs.into())
+        .map_err(|e| format!("บันทึกเวลาแสดงคะแนนไม่สำเร็จ: {e}"))
 }
 
 /// Tone of the music, as chosen in the desktop GUI.
@@ -541,6 +561,22 @@ mod tests {
         }
         write_setting(&path, "theme", "unknown".into()).unwrap();
         assert_eq!(load_theme_from(&path), ThemeChoice::Dark);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_score_time_is_one_of_the_choices() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_score_secs_from(&path), 7);
+        for secs in SHOW_CHOICES {
+            write_setting(&path, "score_secs", secs.into()).unwrap();
+            assert_eq!(load_score_secs_from(&path), secs);
+        }
+        write_setting(&path, "score_secs", 1.into()).unwrap();
+        assert_eq!(load_score_secs_from(&path), 7);
         let _ = std::fs::remove_file(&path);
     }
 

@@ -10,7 +10,7 @@ mod judge;
 mod pitch;
 mod resample;
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub use judge::Judge;
 
@@ -22,8 +22,9 @@ const HOP: usize = 256;
 /// Frequency bins used, up to 4 kHz.
 const BINS: usize = 4000 * FRAME / RATE;
 
-/// How long the finished score stays on the stage before the next song.
-pub const SHOW_FOR: Duration = Duration::from_secs(7);
+/// How long the finished score can stay on the stage before the next song, in
+/// seconds; 0 waits for someone to go on.
+pub const SHOW_CHOICES: [u32; 5] = [7, 10, 15, 30, 0];
 
 /// What came of listening to one song.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +33,9 @@ pub enum Outcome {
     Points(u8),
     /// The microphone worked, but hardly any singing was heard.
     NotHeard,
+    /// Too little of the original singing was listened to, for example because the
+    /// song was moved close to its end.
+    TooLittle,
 }
 
 /// The page shown on the stage once a song has ended.

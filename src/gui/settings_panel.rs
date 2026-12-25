@@ -8,6 +8,7 @@ use super::widgets::*;
 use super::{View, sound_controls};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
+use crate::score::SHOW_CHOICES;
 use crate::sing::MODELS;
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
@@ -162,6 +163,25 @@ fn score_section(ui: &mut Ui, view: &View) {
         eprintln!("[settings] {error}");
     }
     ui.add_space(4.0);
+    ui.label(text("แสดงหน้าคะแนนนาน", 12.5, pal().muted));
+    let current = view.shared.score_secs();
+    ui.horizontal_wrapped(|ui| {
+        for secs in SHOW_CHOICES {
+            let label = match secs {
+                0 => "จนกว่าจะกดไปต่อ".to_string(),
+                n => format!("{n} วินาที"),
+            };
+            if ui.selectable_label(current == secs, label).clicked()
+                && current != secs
+                && let Err(error) = view.shared.set_score_secs(secs)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    let hint = "คลิกจอหลักหรือกดข้ามเพื่อไปต่อได้เลยเสมอ";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+    ui.add_space(6.0);
     ui.label(text("ไมค์ที่ใช้ฟังคนร้อง", 12.5, pal().muted));
     sound_controls::microphone(ui, view);
     ui.add_space(6.0);
