@@ -519,7 +519,7 @@ impl AddDialog {
         ui.label(text(
             format!("เพิ่มในชื่อ {DESKTOP_OWNER_NAME} · เครื่องหลักเพิ่มได้ไม่จำกัด"),
             12.5,
-            MUTED,
+            pal().muted,
         ));
         ui.add_space(10.0);
         let playlist_only =
@@ -558,7 +558,11 @@ impl AddDialog {
             action = Some(Action::SearchFor(query));
         }
         if self.link_choice.is_some() {
-            ui.label(text("ลิงก์นี้เป็นเพลงที่อยู่ใน playlist จะเพิ่มแบบไหน?", 12.5, TEXT));
+            ui.label(text(
+                "ลิงก์นี้เป็นเพลงที่อยู่ใน playlist จะเพิ่มแบบไหน?",
+                12.5,
+                pal().text,
+            ));
             ui.horizontal(|ui| {
                 if ui.add(soft_btn("เพิ่มเฉพาะเพลงนี้", [150.0, 32.0])).clicked()
                 {
@@ -596,7 +600,7 @@ impl AddDialog {
                 }
                 let more = if *truncated_list { "+" } else { "" };
                 let summary = format!("{title} · {}{more} เพลง", self.results.len());
-                truncated(ui, text(summary, 13.0, TEXT));
+                truncated(ui, text(summary, 13.0, pal().text));
             });
             ui.add_space(6.0);
         }
@@ -652,7 +656,7 @@ impl AddDialog {
         } else {
             "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ"
         };
-        truncated(ui, text(hint, 12.0, MUTED));
+        truncated(ui, text(hint, 12.0, pal().muted));
     }
 
     fn kind_selector(&self, ui: &mut Ui) -> Option<SearchKind> {
@@ -680,7 +684,7 @@ impl AddDialog {
         let spelling = self.spelling.as_ref().filter(|_| self.playlist.is_none())?;
         if spelling.applied {
             let note = format!("แสดงผลการค้นหาของ “{}”", spelling.query);
-            truncated(ui, text(note, 12.5, ACCENT));
+            truncated(ui, text(note, 12.5, pal().accent));
             return None;
         }
         let label = format!(
@@ -702,7 +706,7 @@ impl AddDialog {
                 .clicked();
         }
         let end = ui
-            .vertical_centered(|ui| ui.label(text("กำลังโหลดเพิ่ม...", 12.5, MUTED)))
+            .vertical_centered(|ui| ui.label(text("กำลังโหลดเพิ่ม...", 12.5, pal().muted)))
             .inner;
         !self.loading_more && !self.busy && ui.is_rect_visible(end.rect)
     }
@@ -715,8 +719,8 @@ impl AddDialog {
             108.0,
             42.0,
             |ui| {
-                truncated(ui, text(&found.title, 13.5, TEXT));
-                truncated(ui, text(&found.subtitle, 12.0, MUTED));
+                truncated(ui, text(&found.title, 13.5, pal().text));
+                truncated(ui, text(&found.subtitle, 12.0, pal().muted));
             },
             |ui| {
                 let button = soft_btn("ดูเพลง", [92.0, 32.0]);
@@ -728,11 +732,15 @@ impl AddDialog {
 
     fn key_selector(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(text("คีย์ของเพลงที่จะเพิ่ม", 12.5, MUTED));
+            ui.label(text("คีย์ของเพลงที่จะเพิ่ม", 12.5, pal().muted));
             if ui.add(small_btn(icons::MINUS)).clicked() {
                 self.key = (self.key - 1).max(-MAX_KEY);
             }
-            let color = if self.key == 0 { TEXT } else { ACCENT };
+            let color = if self.key == 0 {
+                pal().text
+            } else {
+                pal().accent
+            };
             centered_label(
                 ui,
                 32.0,
@@ -753,11 +761,11 @@ impl AddDialog {
             108.0,
             42.0,
             |ui| {
-                truncated(ui, text(&song.title, 13.5, TEXT));
+                truncated(ui, text(&song.title, 13.5, pal().text));
                 let artist = artist_or_default(&song.artist).to_string();
                 truncated(
                     ui,
-                    text(with_duration(artist, song.duration_secs), 12.0, MUTED),
+                    text(with_duration(artist, song.duration_secs), 12.0, pal().muted),
                 );
             },
             |ui| {

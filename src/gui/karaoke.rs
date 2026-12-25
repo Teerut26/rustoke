@@ -705,7 +705,7 @@ pub fn show(
                 && let Some((texture, area)) =
                     blurred(ui.ctx(), item.key, &item.galley, blur * font_size)
             {
-                let tint = TEXT.gamma_multiply(alpha);
+                let tint = pal().text.gamma_multiply(alpha);
                 painter.image(texture, place.rect(area), full_uv(), tint);
             }
             if alpha > 0.004
@@ -713,7 +713,7 @@ pub fn show(
                 && let Some((texture, area)) =
                     blurred(ui.ctx(), *key, meaning, blur * font_size * MEANING_SIZE)
             {
-                let tint = TEXT.gamma_multiply(alpha);
+                let tint = pal().text.gamma_multiply(alpha);
                 let area = item.meaning_place(place).rect(area);
                 painter.image(texture, area, full_uv(), tint);
             }
@@ -721,7 +721,7 @@ pub fn show(
 
         if let Some((meaning, _)) = &item.meaning {
             let alpha = levels[0] * edge * lerp(DIM_ALPHA, MEANING_ALPHA, grown);
-            let color = TEXT.gamma_multiply(alpha);
+            let color = pal().text.gamma_multiply(alpha);
             paint_text(&painter, meaning, item.meaning_place(place), atlas, color);
         }
 
@@ -729,7 +729,7 @@ pub fn show(
             item,
             place,
             letters: letters(&item.galley, atlas),
-            dim: TEXT.gamma_multiply(levels[0] * edge * DIM_ALPHA),
+            dim: pal().text.gamma_multiply(levels[0] * edge * DIM_ALPHA),
             lit: (1.0 - left) * edge,
         };
         let singing = now >= block.start && left < 1.0;
@@ -771,9 +771,9 @@ fn paint_count(
     for (dot, lit) in count_levels(left).into_iter().enumerate() {
         let x = (dot as f32 - (COUNT_DOTS - 1) as f32 / 2.0) * COUNT_STEP * font_size;
         let center = middle + vec2(x, 0.0);
-        let dim = TEXT.gamma_multiply(shown * DIM_ALPHA * 0.5);
+        let dim = pal().text.gamma_multiply(shown * DIM_ALPHA * 0.5);
         painter.circle_filled(center, radius * 0.6, dim);
-        let color = ACCENT.gamma_multiply(shown * lit);
+        let color = pal().accent.gamma_multiply(shown * lit);
         painter.circle_filled(center, radius * lerp(0.6, 1.0, lit), color);
     }
 }
@@ -835,14 +835,14 @@ fn layout(
     // Measured small: every size used fills the font texture with new letters,
     // which is also why lines only shrink in steps.
     let sample = FontId::new(MEASURE_SIZE, font.family.clone());
-    let sample = painter.layout_no_wrap(text.to_owned(), sample, TEXT);
+    let sample = painter.layout_no_wrap(text.to_owned(), sample, pal().text);
     let full_width = sample.size().x * size / MEASURE_SIZE;
     let scale = (max_width / full_width * SHRINK_STEPS).floor() / SHRINK_STEPS;
     let font_size = (size * scale.clamp(MIN_LINE_SCALE, 1.0)).floor();
     let font = FontId::new(font_size, font.family);
     let centered = |text: &str, font: FontId| {
         let look = font.clone();
-        let mut job = LayoutJob::simple(text.to_owned(), font, TEXT, max_width);
+        let mut job = LayoutJob::simple(text.to_owned(), font, pal().text, max_width);
         job.halign = Align::Center;
         let galley = painter.layout_job(job);
         let key = galley_key(&galley, &look, max_width);
@@ -894,7 +894,7 @@ impl LineLook<'_> {
         let mut dim = Mesh::default();
         let mut lit = Mesh::default();
         let mut glow = vec![0.0_f32; self.letters.len()];
-        let color = ACCENT.gamma_multiply(self.lit);
+        let color = pal().accent.gamma_multiply(self.lit);
 
         for (word, pop) in words.iter().zip(&pops) {
             let elapsed = now - word.start;
@@ -1016,7 +1016,7 @@ impl LineLook<'_> {
                 }
                 let strip = Rect::from_min_max(pos2(x0, top), pos2(x1, bottom));
                 let uv = |p: Pos2| ((p - area.min) / area.size()).to_pos2();
-                let color = |alpha: f32| ACCENT.gamma_multiply(alpha * GLOW_ALPHA * self.lit);
+                let color = |alpha: f32| pal().accent.gamma_multiply(alpha * GLOW_ALPHA * self.lit);
                 push_quad(
                     &mut mesh,
                     self.place.rect(strip),
@@ -1053,7 +1053,7 @@ impl LineLook<'_> {
         if let Some((texture, area)) =
             blurred(painter.ctx(), self.item.key, &self.item.galley, sigma)
         {
-            let color = ACCENT.gamma_multiply(lit * GLOW_ALPHA);
+            let color = pal().accent.gamma_multiply(lit * GLOW_ALPHA);
             let soft = sigma / picture.height();
             let surface = |x: f32| {
                 let x = (area.left() + x * area.width() - picture.left()) / picture.width();
@@ -1070,7 +1070,7 @@ impl LineLook<'_> {
             );
             painter.add(Shape::mesh(mesh));
         }
-        let color = ACCENT.gamma_multiply(lit);
+        let color = pal().accent.gamma_multiply(lit);
         let rect = self.place.rect(picture);
         let soft = 1.0 / (rect.height() * painter.ctx().pixels_per_point());
         let mesh = filled_mesh(TextureId::default(), rect, uv, color, soft, surface);
@@ -1261,7 +1261,7 @@ mod tests {
         let text = "น้ำตาที่ไหล เพราะรรก นำทาง office";
         let mut out = ctx.run_ui(Default::default(), |ui| {
             for width in [f32::INFINITY, 200.0] {
-                let job = LayoutJob::simple(text.to_owned(), bold(40.0), TEXT, width);
+                let job = LayoutJob::simple(text.to_owned(), bold(40.0), pal().text, width);
                 let galley = ui.painter().layout_job(job);
                 let letters = letters(&galley, vec2(1.0, 1.0));
                 let expected = text.chars().filter(|c| !is_mark(*c)).count();

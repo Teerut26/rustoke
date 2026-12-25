@@ -104,50 +104,50 @@ impl QrPanel {
             Link::Tunnel(url) => {
                 self.qr_image(ui, url, PANEL_QR_SIZE);
                 ui.add_space(10.0);
-                ui.label(text("Cloudflare Quick Tunnel", 12.0, ACCENT));
+                ui.label(text("Cloudflare Quick Tunnel", 12.0, pal().accent));
                 scan_hint(ui, url);
             }
             Link::Lan(url) => {
                 self.qr_image(ui, url, PANEL_QR_SIZE);
                 ui.add_space(10.0);
-                ui.label(text("Wi-Fi / LAN", 12.0, ACCENT));
+                ui.label(text("Wi-Fi / LAN", 12.0, pal().accent));
                 scan_hint(ui, url);
             }
             Link::Fallback(url) => {
                 self.qr_image(ui, url, PANEL_QR_SIZE);
                 ui.add_space(10.0);
-                ui.label(text("Wi-Fi / LAN (สำรอง)", 12.0, MUTED));
+                ui.label(text("Wi-Fi / LAN (สำรอง)", 12.0, pal().muted));
                 let reason = server.tunnel_error.as_ref();
                 let reason = reason.unwrap_or(&server.tunnel_status);
-                wrapped(ui, text(truncate_chars(reason, 110), 12.0, DIM));
+                wrapped(ui, text(truncate_chars(reason, 110), 12.0, pal().dim));
                 scan_hint(ui, url);
             }
             Link::Connecting => {
                 ui.add_space(24.0);
                 ui.add(egui::Spinner::new().size(26.0));
                 ui.add_space(8.0);
-                ui.label(text(&server.tunnel_status, 12.0, MUTED));
-                ui.label(text("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์", 12.0, DIM));
+                ui.label(text(&server.tunnel_status, 12.0, pal().muted));
+                ui.label(text("QR Code จะแสดงอัตโนมัติเมื่อได้ลิงก์", 12.0, pal().dim));
                 ui.add_space(24.0);
             }
         });
 
         divider(ui, 16.0);
         let (status, color) = match link {
-            Link::Tunnel(_) => ("Cloudflare Tunnel ออนไลน์", ACCENT),
-            Link::Lan(_) | Link::Fallback(_) => ("LAN / localhost", MUTED),
-            Link::Connecting => (server.tunnel_status.as_str(), MUTED),
+            Link::Tunnel(_) => ("Cloudflare Tunnel ออนไลน์", pal().accent),
+            Link::Lan(_) | Link::Fallback(_) => ("LAN / localhost", pal().muted),
+            Link::Connecting => (server.tunnel_status.as_str(), pal().muted),
         };
         ui.horizontal(|ui| {
             ui.label(text(icons::CIRCLE, 8.0, color));
-            ui.label(text(status, 12.5, MUTED));
+            ui.label(text(status, 12.5, pal().muted));
         });
         ui.add_space(4.0);
         let limit = match server.queue_limit {
             0 => "เพิ่มเพลงได้ไม่จำกัด".to_string(),
             n => format!("เพิ่มได้คนละ {n} เพลง"),
         };
-        ui.label(text(limit, 12.5, DIM));
+        ui.label(text(limit, 12.5, pal().dim));
     }
 
     fn qr_image(&mut self, ui: &mut Ui, data: &str, size: f32) {
@@ -157,7 +157,7 @@ impl QrPanel {
             self.cached = Some((data.to_string(), texture));
         }
         let Some((_, Some(texture))) = &self.cached else {
-            ui.label(text("สร้าง QR Code ไม่สำเร็จ", 12.0, RED));
+            ui.label(text("สร้าง QR Code ไม่สำเร็จ", 12.0, pal().red));
             return;
         };
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
@@ -169,9 +169,9 @@ impl QrPanel {
 
 fn scan_hint(ui: &mut Ui, url: &str) {
     ui.add_space(4.0);
-    ui.label(text("สแกนเพื่อเพิ่มเพลงเข้าคิว", 12.5, MUTED));
+    ui.label(text("สแกนเพื่อเพิ่มเพลงเข้าคิว", 12.5, pal().muted));
     ui.add_space(2.0);
-    wrapped(ui, text(url, 12.0, DIM));
+    wrapped(ui, text(url, 12.0, pal().dim));
 }
 
 fn qr_pixels(data: &str) -> Option<ColorImage> {
@@ -184,7 +184,7 @@ fn qr_pixels(data: &str) -> Option<ColorImage> {
         let x = (i % side / MODULE_PIXELS).wrapping_sub(QUIET_ZONE);
         let y = (i / side / MODULE_PIXELS).wrapping_sub(QUIET_ZONE);
         if x < modules && y < modules && colors[y * modules + x] == qrcode::Color::Dark {
-            *pixel = BG;
+            *pixel = DARK.bg;
         }
     }
     Some(image)
@@ -203,9 +203,9 @@ mod tests {
         assert_eq!(module(0, 0), Color32::WHITE);
         assert_eq!(module(1, 1), Color32::WHITE);
         // Finder pattern: dark ring, light ring, dark centre.
-        assert_eq!(module(2, 2), BG);
+        assert_eq!(module(2, 2), DARK.bg);
         assert_eq!(module(3, 3), Color32::WHITE);
-        assert_eq!(module(4, 4), BG);
+        assert_eq!(module(4, 4), DARK.bg);
         let last = image.width() / MODULE_PIXELS - 1;
         assert_eq!(module(last, last), Color32::WHITE);
     }

@@ -13,7 +13,7 @@ pub const LOOK: [(&str, Color32); 5] = [
     (icons::HEART, Color32::from_rgb(248, 113, 113)),
     (icons::FIRE, Color32::from_rgb(251, 146, 60)),
     (icons::SMILEY, Color32::from_rgb(125, 211, 252)),
-    (icons::CONFETTI, ACCENT),
+    (icons::CONFETTI, DARK.accent),
 ];
 
 /// Draw over the lyrics or video in `area`, on top of what is there.
@@ -46,7 +46,7 @@ pub fn paint(ctx: &egui::Context, area: Rect, reactions: &[Reaction]) {
             Align2::CENTER_TOP,
             &reaction.name,
             bold(size * 0.3),
-            TEXT.gamma_multiply(fade),
+            pal().text.gamma_multiply(fade),
         );
     }
     ctx.request_repaint();

@@ -22,7 +22,7 @@ pub fn show(ui: &mut Ui, view: &View, qr: Option<&mut QrPanel>, requests: &mut R
     centered_block(ui, "idle", BLOCK_WIDTH, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.label(heading("พร้อมร้องเพลง", 32.0));
-        ui.label(text("เพิ่มเพลงแล้วเริ่มร้องได้เลย", 14.5, MUTED));
+        ui.label(text("เพิ่มเพลงแล้วเริ่มร้องได้เลย", 14.5, pal().muted));
         // Above the cards, so problems stay visible in a small window.
         notices(ui, view);
         ui.add_space(16.0);
@@ -40,7 +40,7 @@ pub fn show(ui: &mut Ui, view: &View, qr: Option<&mut QrPanel>, requests: &mut R
                     qr.show_compact(ui, &view.server);
                     ui.add_space(4.0);
                     ui.label(heading("เพิ่มจากมือถือ", 16.0));
-                    ui.label(text("สแกน QR ด้วยกล้องมือถือ", 13.0, MUTED));
+                    ui.label(text("สแกน QR ด้วยกล้องมือถือ", 13.0, pal().muted));
                 });
             }
         });
@@ -58,19 +58,23 @@ pub fn show_next(ui: &mut Ui, view: &View, song: &GuiQueueItem) {
 /// Who sings what next, and how far its download is.
 pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
     ui.spacing_mut().item_spacing.y = 8.0 * scale;
-    ui.label(text("เพลงถัดไป", 16.0 * scale, ACCENT));
+    ui.label(text("เพลงถัดไป", 16.0 * scale, pal().accent));
     truncated(ui, heading(&song.title, 32.0 * scale));
     let artist = artist_or_default(&song.artist);
-    truncated(ui, text(artist, 16.0 * scale, MUTED));
+    truncated(ui, text(artist, 16.0 * scale, pal().muted));
     truncated(
         ui,
-        text(format!("ร้องโดย {}", song.owner_name), 16.0 * scale, TEXT),
+        text(
+            format!("ร้องโดย {}", song.owner_name),
+            16.0 * scale,
+            pal().text,
+        ),
     );
     ui.add_space(12.0 * scale);
     let percent = song.progress_pct.unwrap_or(0);
     ui.add(
         egui::ProgressBar::new(f32::from(percent) / 100.0)
-            .fill(ACCENT)
+            .fill(pal().accent)
             .desired_width(320.0 * scale)
             .desired_height(6.0 * scale),
     );
@@ -78,7 +82,7 @@ pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
         Some(percent) => format!("กำลังโหลด {percent}%"),
         None => "กำลังเตรียมเพลง...".to_string(),
     };
-    ui.label(text(status, 13.0 * scale, MUTED));
+    ui.label(text(status, 13.0 * scale, pal().muted));
 }
 
 fn option_card(ui: &mut Ui, size: Vec2, contents: impl FnOnce(&mut Ui)) {
@@ -98,10 +102,10 @@ fn option_card(ui: &mut Ui, size: Vec2, contents: impl FnOnce(&mut Ui)) {
 
 fn add_here(ui: &mut Ui, requests: &mut Requests) {
     ui.add_space(44.0);
-    ui.label(text(icons::MAGNIFYING_GLASS, 36.0, ACCENT));
+    ui.label(text(icons::MAGNIFYING_GLASS, 36.0, pal().accent));
     ui.add_space(6.0);
     ui.label(heading("เพิ่มจากเครื่องนี้", 16.0));
-    ui.label(text("ค้นหา YouTube หรือวางลิงก์", 13.0, MUTED));
+    ui.label(text("ค้นหา YouTube หรือวางลิงก์", 13.0, pal().muted));
     ui.add_space(12.0);
     let label = format!("{}  เพิ่มเพลง", icons::PLUS);
     if ui.add(primary_btn(label, 14.0, [160.0, 40.0])).clicked() {
@@ -119,7 +123,7 @@ fn notices(ui: &mut Ui, view: &View) {
         ui.add_space(8.0);
         notice_card(ui, card_frame(), |ui| {
             for message in missing {
-                wrapped(ui, warning(message, 12.5).color(MUTED));
+                wrapped(ui, warning(message, 12.5).color(pal().muted));
             }
         });
     }
@@ -127,7 +131,7 @@ fn notices(ui: &mut Ui, view: &View) {
     if view.engine.null_output {
         ui.add_space(8.0);
         let message = "โหมดทดสอบเสียง (ไม่พบอุปกรณ์เสียงออก) — คิวจะเล่นต่อแบบไม่มีเสียง";
-        ui.label(text(message, 12.0, MUTED));
+        ui.label(text(message, 12.0, pal().muted));
     }
     if let Some(error) = &view.engine.device_error {
         ui.add_space(8.0);
@@ -173,7 +177,7 @@ fn install_card(ui: &mut Ui, shared: &Arc<Shared>, install: &InstallDto) {
                 ui.add_space(6.0);
                 ui.add(
                     egui::ProgressBar::new(install.progress as f32 / 100.0)
-                        .fill(ACCENT)
+                        .fill(pal().accent)
                         .desired_width(ui.available_width())
                         .desired_height(6.0),
                 );
@@ -185,12 +189,12 @@ fn install_card(ui: &mut Ui, shared: &Arc<Shared>, install: &InstallDto) {
         }
         InstallStatus::Failed => {
             ui.add_space(10.0);
-            let frame = card_frame().stroke(Stroke::new(1.0, alpha(RED, 70)));
+            let frame = card_frame().stroke(Stroke::new(1.0, alpha(pal().red, 70)));
             notice_card(ui, frame, |ui| {
                 wrapped(ui, warning(&install.message, 12.5));
                 if let Some(error) = &install.error {
                     ui.add_space(4.0);
-                    wrapped(ui, text(error, 12.0, MUTED));
+                    wrapped(ui, text(error, 12.0, pal().muted));
                 }
                 ui.add_space(6.0);
                 let retry = primary_btn("ลองติดตั้งอีกครั้ง", 12.5, [0.0, 30.0]);

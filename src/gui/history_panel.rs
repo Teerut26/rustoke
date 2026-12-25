@@ -24,7 +24,7 @@ impl HistoryPanel {
         if entries.is_empty() {
             ui.add_space(48.0);
             ui.vertical_centered(|ui| {
-                ui.label(text(icons::CLOCK_COUNTER_CLOCKWISE, 32.0, DIM));
+                ui.label(text(icons::CLOCK_COUNTER_CLOCKWISE, 32.0, pal().dim));
                 ui.label(heading("ยังไม่มีเพลงที่ร้อง", 15.0));
             });
             return;
@@ -79,20 +79,24 @@ fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
         40.0,
         52.0,
         |ui| {
-            truncated(ui, text(&entry.title, 13.5, TEXT)).on_hover_text(&entry.title);
+            truncated(ui, text(&entry.title, 13.5, pal().text)).on_hover_text(&entry.title);
             let artist = artist_or_default(&entry.artist);
             truncated(
                 ui,
-                text(format!("{artist} · {}", entry.owner_name), 12.0, MUTED),
+                text(
+                    format!("{artist} · {}", entry.owner_name),
+                    12.0,
+                    pal().muted,
+                ),
             );
             let mut detail = entry.mode.short_label().to_string();
             if entry.key != 0 {
                 detail.push_str(&format!(" · คีย์ {:+}", entry.key));
             }
-            truncated(ui, text(detail, 12.0, DIM));
+            truncated(ui, text(detail, 12.0, pal().dim));
         },
         |ui| {
-            let button = icon_btn(icons::PLUS, 14.0, ACCENT, [30.0, 30.0]);
+            let button = icon_btn(icons::PLUS, 14.0, pal().accent, [30.0, 30.0]);
             clicked = ui.add(button).on_hover_text("ร้องอีก").clicked();
         },
     );

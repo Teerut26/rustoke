@@ -1,5 +1,5 @@
 //! Separate window for the singers: the song and its lyrics or video, without
-//! any controls. Meant to be dragged to a second screen.
+//! any controls. Meant to be dragged to a second screen. Dark in every theme.
 
 use eframe::egui::{
     self, CentralPanel, Frame, Key, Margin, PointerButton, Ui, ViewportBuilder, ViewportCommand,
@@ -37,21 +37,25 @@ pub fn show(
         CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(BG)
+                    .fill(DARK.bg)
                     .inner_margin(Margin::symmetric(32, 24)),
             )
             .show(ui, |ui| {
                 ui.set_opacity(opacity);
                 // Keeps layout memory apart from the same widgets in the main window.
-                ui.push_id("stage_window", |ui| match view.page() {
-                    Page::Song(song) => stage::show_display(ui, view, song, picture),
-                    Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
-                        next_song(ui, song, 1.7);
-                    }),
-                    Page::Idle => idle(ui, view, qr),
+                ui.push_id("stage_window", |ui| {
+                    dark(ui, |ui| match view.page() {
+                        Page::Song(song) => stage::show_display(ui, view, song, picture),
+                        Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
+                            next_song(ui, song, 1.7);
+                        }),
+                        Page::Idle => idle(ui, view, qr),
+                    })
                 });
             });
-        cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);
+        with_palette(&DARK, || {
+            cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);
+        });
         !ui.input(|i| i.viewport().close_requested())
     })
 }
@@ -75,7 +79,7 @@ fn idle(ui: &mut Ui, view: &View, qr: &mut QrPanel) {
     centered_block(ui, "stage_idle", 680.0, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.label(heading("พร้อมร้องเพลง", 44.0));
-        ui.label(text("สแกน QR เพื่อเพิ่มเพลงจากมือถือ", 20.0, MUTED));
+        ui.label(text("สแกน QR เพื่อเพิ่มเพลงจากมือถือ", 20.0, pal().muted));
         ui.add_space(12.0);
         qr.show_code(ui, &view.server, IDLE_QR_SIZE);
     });

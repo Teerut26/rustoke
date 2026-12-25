@@ -182,7 +182,7 @@ impl LyricsDialog {
         let mut action = None;
         let idle = self.busy == Busy::No;
         let song = format!("{} · {}", self.target.title, self.target.artist);
-        truncated(ui, text(song, 12.5, MUTED));
+        truncated(ui, text(song, 12.5, pal().muted));
         ui.add_space(10.0);
 
         let label = if self.busy == Busy::Searching {
@@ -270,11 +270,11 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
     let mut clicked = false;
     let found = &candidate.found;
     let (badge_text, badge_color) = if found.has_words() {
-        ("ทีละคำ", ACCENT)
+        ("ทีละคำ", pal().accent)
     } else if !found.synced.is_empty() {
-        ("ซิงค์", ACCENT)
+        ("ซิงค์", pal().accent)
     } else {
-        ("ไม่ซิงค์", MUTED)
+        ("ไม่ซิงค์", pal().muted)
     };
     result_row(
         ui,
@@ -286,7 +286,7 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
             } else {
                 &found.title
             };
-            truncated(ui, text(name, 13.5, TEXT));
+            truncated(ui, text(name, 13.5, pal().text));
             let mut meta = if found.artist.trim().is_empty() {
                 "ไม่ทราบศิลปิน".to_string()
             } else {
@@ -297,7 +297,7 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
             }
             truncated(
                 ui,
-                text(with_duration(meta, found.duration_secs), 12.0, MUTED),
+                text(with_duration(meta, found.duration_secs), 12.0, pal().muted),
             );
             let lines = if found.synced.is_empty() {
                 found.plain.as_deref().unwrap_or("").lines().count()
@@ -305,7 +305,7 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
                 found.synced.len()
             };
             let detail = format!("{} · {lines} บรรทัด", candidate.source.name());
-            ui.label(text(detail, 12.0, DIM));
+            ui.label(text(detail, 12.0, pal().dim));
         },
         |ui| {
             let apply = soft_btn("ใช้เนื้อเพลงนี้", [112.0, 32.0]);

@@ -1,24 +1,108 @@
 //! Colours, fonts and global egui style.
 
+use std::cell::Cell;
 use std::sync::Arc;
 
-use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Stroke, Vec2};
+use eframe::egui::{
+    self, Color32, CornerRadius, FontFamily, FontId, Stroke, Theme, ThemePreference, Ui, Vec2,
+    Visuals,
+};
 
-use crate::model::LyricFont;
+use crate::model::{LyricFont, ThemeChoice};
 
-// Neutral dark palette with a single accent colour.
-pub const BG: Color32 = Color32::from_rgb(10, 10, 11);
-pub const PANEL: Color32 = Color32::from_rgb(15, 15, 17);
-pub const CARD: Color32 = Color32::from_rgb(21, 21, 23);
-pub const CARD2: Color32 = Color32::from_rgb(28, 28, 32);
-pub const BORDER: Color32 = Color32::from_rgba_premultiplied(18, 18, 18, 18);
-pub const BORDER_STRONG: Color32 = Color32::from_rgba_premultiplied(36, 36, 36, 36);
-pub const TEXT: Color32 = Color32::from_rgb(244, 244, 245);
-pub const MUTED: Color32 = Color32::from_rgb(161, 161, 170);
-pub const DIM: Color32 = Color32::from_rgb(113, 113, 122);
-pub const ACCENT: Color32 = Color32::from_rgb(199, 244, 100);
-pub const ACCENT_INK: Color32 = Color32::from_rgb(16, 16, 17);
-pub const RED: Color32 = Color32::from_rgb(248, 113, 113);
+/// Colours of one theme: neutral greys with a single accent colour.
+pub struct Palette {
+    pub bg: Color32,
+    pub panel: Color32,
+    pub card: Color32,
+    pub card2: Color32,
+    pub hover: Color32,
+    /// Inside text fields and rails.
+    pub well: Color32,
+    pub border: Color32,
+    pub border_strong: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub dim: Color32,
+    pub accent: Color32,
+    /// Text on top of `accent`.
+    pub accent_ink: Color32,
+    pub red: Color32,
+}
+
+pub const DARK: Palette = Palette {
+    bg: Color32::from_rgb(10, 10, 11),
+    panel: Color32::from_rgb(15, 15, 17),
+    card: Color32::from_rgb(21, 21, 23),
+    card2: Color32::from_rgb(28, 28, 32),
+    hover: Color32::from_rgb(40, 40, 46),
+    well: Color32::from_rgb(12, 12, 14),
+    border: Color32::from_rgba_premultiplied(18, 18, 18, 18),
+    border_strong: Color32::from_rgba_premultiplied(36, 36, 36, 36),
+    text: Color32::from_rgb(244, 244, 245),
+    muted: Color32::from_rgb(161, 161, 170),
+    dim: Color32::from_rgb(113, 113, 122),
+    accent: Color32::from_rgb(199, 244, 100),
+    accent_ink: Color32::from_rgb(16, 16, 17),
+    red: Color32::from_rgb(248, 113, 113),
+};
+
+/// The accent is a darker green, because the bright one is unreadable on white.
+pub const LIGHT: Palette = Palette {
+    bg: Color32::from_rgb(244, 244, 246),
+    panel: Color32::from_rgb(250, 250, 251),
+    card: Color32::from_rgb(255, 255, 255),
+    card2: Color32::from_rgb(236, 236, 240),
+    hover: Color32::from_rgb(222, 222, 228),
+    well: Color32::from_rgb(228, 228, 233),
+    border: Color32::from_rgba_premultiplied(0, 0, 0, 30),
+    border_strong: Color32::from_rgba_premultiplied(0, 0, 0, 56),
+    text: Color32::from_rgb(24, 24, 27),
+    muted: Color32::from_rgb(82, 82, 91),
+    dim: Color32::from_rgb(100, 100, 109),
+    accent: Color32::from_rgb(68, 110, 14),
+    accent_ink: Color32::from_rgb(255, 255, 255),
+    red: Color32::from_rgb(185, 28, 28),
+};
+
+thread_local! {
+    static CURRENT: Cell<&'static Palette> = const { Cell::new(&DARK) };
+}
+
+/// Colours to draw with right now.
+pub fn pal() -> &'static Palette {
+    CURRENT.get()
+}
+
+/// Pick the colours of this frame. Follows the system if the user chose so.
+pub fn begin_frame(ui: &mut Ui, choice: ThemeChoice) {
+    let ctx = ui.ctx().clone();
+    ctx.set_theme(match choice {
+        ThemeChoice::Dark => ThemePreference::Dark,
+        ThemeChoice::Light => ThemePreference::Light,
+        ThemeChoice::System => ThemePreference::System,
+    });
+    CURRENT.set(match ctx.theme() {
+        Theme::Dark => &DARK,
+        Theme::Light => &LIGHT,
+    });
+    // `ui` was made before the theme was set.
+    ui.set_style(ctx.global_style());
+}
+
+/// Draw with `palette`, then go back to the colours used before.
+pub fn with_palette<R>(palette: &'static Palette, draw: impl FnOnce() -> R) -> R {
+    let before = CURRENT.replace(palette);
+    let result = draw();
+    CURRENT.set(before);
+    result
+}
+
+/// Draw the contents of `ui` in the dark theme, including egui's own widgets.
+pub fn dark<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    *ui.visuals_mut() = ui.ctx().style_of(Theme::Dark).visuals.clone();
+    with_palette(&DARK, || draw(ui))
+}
 
 const SOLID_ICONS: &str = "phosphor-fill";
 const SARABUN: &str = "sarabun";
@@ -123,43 +207,55 @@ pub fn alpha(color: Color32, a: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
 }
 
+fn visuals(palette: &Palette, theme: Theme) -> Visuals {
+    let mut visuals = theme.default_visuals();
+    visuals.override_text_color = Some(palette.text);
+    visuals.panel_fill = palette.bg;
+    visuals.window_fill = palette.card;
+    visuals.faint_bg_color = palette.card;
+    visuals.extreme_bg_color = palette.well;
+    visuals.widgets.noninteractive.bg_fill = palette.card;
+    visuals.widgets.noninteractive.weak_bg_fill = palette.card;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
+    // Also the rail of sliders, which would vanish on a light panel.
+    visuals.widgets.inactive.bg_fill = match theme {
+        Theme::Dark => palette.card2,
+        Theme::Light => palette.hover,
+    };
+    visuals.widgets.inactive.weak_bg_fill = palette.card2;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.border);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(8);
+    visuals.widgets.hovered.bg_fill = palette.hover;
+    visuals.widgets.hovered.weak_bg_fill = palette.hover;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, palette.border_strong);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(8);
+    visuals.widgets.active.bg_fill = palette.accent;
+    // Pressed buttons keep the text colour, which is too dark for the light theme's accent.
+    visuals.widgets.active.weak_bg_fill = match theme {
+        Theme::Dark => palette.accent,
+        Theme::Light => palette.hover,
+    };
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0, palette.accent_ink);
+    visuals.widgets.active.corner_radius = CornerRadius::same(8);
+    visuals.selection.bg_fill = alpha(palette.accent, 45);
+    visuals.selection.stroke = Stroke::new(1.0, palette.accent);
+    visuals.handle_shape = egui::style::HandleShape::Circle;
+    visuals.window_corner_radius = CornerRadius::same(14);
+    visuals
+}
+
 /// Install fonts and colours. Call once at startup.
 pub fn setup(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     configure_fonts(&mut fonts);
     ctx.set_fonts(fonts);
 
-    let mut visuals = egui::Visuals::dark();
-    visuals.override_text_color = Some(TEXT);
-    visuals.panel_fill = BG;
-    visuals.window_fill = CARD;
-    visuals.faint_bg_color = CARD;
-    visuals.extreme_bg_color = Color32::from_rgb(12, 12, 14);
-    visuals.widgets.noninteractive.bg_fill = CARD;
-    visuals.widgets.noninteractive.weak_bg_fill = CARD;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
-    visuals.widgets.inactive.bg_fill = CARD2;
-    visuals.widgets.inactive.weak_bg_fill = CARD2;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(8);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(40, 40, 46);
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(40, 40, 46);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, BORDER_STRONG);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, TEXT);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(8);
-    visuals.widgets.active.bg_fill = ACCENT;
-    visuals.widgets.active.weak_bg_fill = ACCENT;
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, ACCENT_INK);
-    visuals.widgets.active.corner_radius = CornerRadius::same(8);
-    visuals.selection.bg_fill = alpha(ACCENT, 45);
-    visuals.selection.stroke = Stroke::new(1.0, ACCENT);
-    visuals.handle_shape = egui::style::HandleShape::Circle;
-    visuals.window_corner_radius = CornerRadius::same(14);
-
-    ctx.set_theme(egui::ThemePreference::Dark);
+    ctx.set_theme(ThemePreference::Dark);
+    ctx.set_visuals_of(Theme::Dark, visuals(&DARK, Theme::Dark));
+    ctx.set_visuals_of(Theme::Light, visuals(&LIGHT, Theme::Light));
     ctx.all_styles_mut(|style| {
-        style.visuals = visuals.clone();
         style.spacing.item_spacing = Vec2::new(10.0, 8.0);
         style.spacing.button_padding = Vec2::new(14.0, 8.0);
         style.spacing.slider_width = 160.0;
@@ -187,15 +283,60 @@ mod tests {
     }
 
     #[test]
+    fn choice_sets_the_colours_and_the_stage_stays_dark() {
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        for (choice, system, expected) in [
+            (ThemeChoice::Dark, Theme::Light, &DARK),
+            (ThemeChoice::Light, Theme::Dark, &LIGHT),
+            (ThemeChoice::System, Theme::Dark, &DARK),
+            (ThemeChoice::System, Theme::Light, &LIGHT),
+        ] {
+            let input = egui::RawInput {
+                system_theme: Some(system),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                begin_frame(ui, choice);
+                assert_eq!(pal().bg, expected.bg);
+                assert_eq!(ui.visuals().panel_fill, expected.bg);
+                ui.scope(|ui| {
+                    dark(ui, |ui| {
+                        assert_eq!(pal().bg, DARK.bg);
+                        assert_eq!(ui.visuals().panel_fill, DARK.bg);
+                    });
+                });
+                assert_eq!(pal().bg, expected.bg);
+            });
+            out.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn light_text_is_readable() {
+        let luminance = |c: Color32| {
+            let c = egui::Rgba::from(c);
+            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+        };
+        let p = &LIGHT;
+        for back in [p.bg, p.panel, p.card, p.card2] {
+            for front in [p.text, p.muted, p.dim, p.accent, p.red] {
+                let contrast = (luminance(back) + 0.05) / (luminance(front) + 0.05);
+                assert!(contrast >= 4.5, "{front:?} on {back:?}: {contrast}");
+            }
+        }
+    }
+
+    #[test]
     fn sarabun_changes_thai_letters_only() {
         let ctx = egui::Context::default();
         setup(&ctx);
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             for look in [lyric, lyric_bold] {
                 let width = |text: &str, font| {
-                    let galley = ui
-                        .painter()
-                        .layout_no_wrap(text.into(), look(40.0, font), TEXT);
+                    let galley =
+                        ui.painter()
+                            .layout_no_wrap(text.into(), look(40.0, font), pal().text);
                     galley.size().x
                 };
                 let same =

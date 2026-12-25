@@ -53,17 +53,17 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
         painter.layout_job(job)
     };
     let lines = [
-        line("เพลงถัดไป", FontId::proportional(size * 0.9), ACCENT),
-        line(&song.title, bold(size * 1.3), TEXT),
+        line("เพลงถัดไป", FontId::proportional(size * 0.9), pal().accent),
+        line(&song.title, bold(size * 1.3), pal().text),
         line(
             artist_or_default(&song.artist),
             FontId::proportional(size),
-            MUTED,
+            pal().muted,
         ),
         line(
             &format!("ร้องโดย {}", song.owner_name),
             FontId::proportional(size),
-            TEXT,
+            pal().text,
         ),
     ];
     let width = lines.iter().map(|l| l.size().x).fold(0.0, f32::max);
@@ -76,14 +76,14 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
     painter.rect(
         card,
         CornerRadius::same(10),
-        alpha(BG, 225),
-        Stroke::new(1.0, BORDER_STRONG),
+        alpha(pal().bg, 225),
+        Stroke::new(1.0, pal().border_strong),
         StrokeKind::Inside,
     );
     let mut at = card.min + Vec2::splat(pad);
     for galley in lines {
         let height = galley.size().y;
-        painter.galley(at, galley, TEXT);
+        painter.galley(at, galley, pal().text);
         at.y += height + gap;
     }
     card

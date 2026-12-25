@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Banners } from './components/Banners'
 import { NameDialog } from './components/NameDialog'
 import { NowBar } from './components/NowBar'
+import { ThemePicker } from './components/ThemePicker'
 import { remote, useView } from './store'
 import { QueueTab } from './tabs/QueueTab'
 import { RemoteTab } from './tabs/RemoteTab'
@@ -32,10 +33,13 @@ export function App() {
           <Mic size={18} aria-hidden />
           RUSTOKE
         </span>
-        <button type="button" className="chip" title="เปลี่ยนชื่อเล่น" onClick={() => remote.open_name()}>
-          <span>{view.user_name || 'ตั้งชื่อเล่น'}</span>
-          <Pencil size={14} aria-hidden />
-        </button>
+        <div className="top-actions">
+          <ThemePicker />
+          <button type="button" className="chip" title="เปลี่ยนชื่อเล่น" onClick={() => remote.open_name()}>
+            <span>{view.user_name || 'ตั้งชื่อเล่น'}</span>
+            <Pencil size={14} aria-hidden />
+          </button>
+        </div>
       </header>
 
       <main>

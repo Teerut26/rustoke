@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::lyrics::Language;
-use crate::model::LyricFont;
+use crate::model::{LyricFont, ThemeChoice};
 use crate::sing::{self, MODELS, Model};
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
@@ -63,6 +63,7 @@ struct SavedSettings {
     /// Language code.
     translate_to: Option<String>,
     lyric_font: Option<String>,
+    theme: Option<String>,
     #[serde(default)]
     beat_counter_off: bool,
 }
@@ -155,6 +156,22 @@ fn load_lyric_font_from(path: &Path) -> LyricFont {
 pub fn save_lyric_font(font: LyricFont) -> Result<(), String> {
     write_setting(&saved_settings_path(), "lyric_font", font.key().into())
         .map_err(|e| format!("บันทึกการตั้งค่าฟอนต์เนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+/// Colours of the desktop window, as chosen in the desktop GUI.
+pub fn load_saved_theme() -> ThemeChoice {
+    load_theme_from(&saved_settings_path())
+}
+
+fn load_theme_from(path: &Path) -> ThemeChoice {
+    read_settings(path)
+        .and_then(|s| ThemeChoice::from_key(&s.theme?))
+        .unwrap_or_default()
+}
+
+pub fn save_theme(theme: ThemeChoice) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "theme", theme.key().into())
+        .map_err(|e| format!("บันทึกการตั้งค่าธีมไม่สำเร็จ: {e}"))
 }
 
 /// Whether the host turned the beat counter off.
@@ -390,6 +407,22 @@ mod tests {
         }
         write_setting(&path, "lyric_font", "unknown".into()).unwrap();
         assert_eq!(load_lyric_font_from(&path), LyricFont::Standard);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_theme_falls_back_to_dark() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_theme_from(&path), ThemeChoice::Dark);
+        for theme in ThemeChoice::ALL {
+            write_setting(&path, "theme", theme.key().into()).unwrap();
+            assert_eq!(load_theme_from(&path), theme);
+        }
+        write_setting(&path, "theme", "unknown".into()).unwrap();
+        assert_eq!(load_theme_from(&path), ThemeChoice::Dark);
         let _ = std::fs::remove_file(&path);
     }
 

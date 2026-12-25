@@ -29,7 +29,7 @@ use crate::audio::EngineHandle;
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::media::Deps;
-use crate::model::LyricFont;
+use crate::model::{LyricFont, ThemeChoice};
 use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
 use crate::ytm::Ytm;
@@ -106,6 +106,7 @@ pub struct Shared {
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
     lyric_font: Mutex<LyricFont>,
+    theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
@@ -170,6 +171,7 @@ impl Shared {
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
+            theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
@@ -234,6 +236,17 @@ impl Shared {
     pub fn set_lyric_font(&self, font: LyricFont) -> Result<(), String> {
         config::save_lyric_font(font)?;
         *self.lyric_font.lock().unwrap() = font;
+        Ok(())
+    }
+
+    pub fn theme(&self) -> ThemeChoice {
+        *self.theme.lock().unwrap()
+    }
+
+    /// Persist and apply the colours of the desktop window.
+    pub fn set_theme(&self, theme: ThemeChoice) -> Result<(), String> {
+        config::save_theme(theme)?;
+        *self.theme.lock().unwrap() = theme;
         Ok(())
     }
 

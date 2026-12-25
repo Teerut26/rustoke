@@ -1,4 +1,4 @@
-//! Side panel: separation, video quality, lyric font, translation, beat counter, cheers and YouTube login.
+//! Side panel: theme, separation, video quality, lyric font, translation, beat counter, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -6,16 +6,37 @@ use super::View;
 use super::theme::*;
 use super::widgets::*;
 use crate::lyrics::Language;
-use crate::model::LyricFont;
+use crate::model::{LyricFont, ThemeChoice};
 use crate::sing::MODELS;
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
 
+fn theme_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ธีม", 14.0));
+    ui.add_space(4.0);
+    let current = view.shared.theme();
+    ui.horizontal(|ui| {
+        for theme in ThemeChoice::ALL {
+            if ui
+                .selectable_label(current == theme, theme.label())
+                .clicked()
+                && current != theme
+                && let Err(error) = view.shared.set_theme(theme)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+    });
+    ui.add_space(4.0);
+    let hint = "มีผลทันที · จอร้องเพลงเป็นสีมืดเสมอเพื่อให้อ่านเนื้อเพลงได้ชัด · มือถือแต่ละเครื่องเลือกธีมของตัวเอง";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
 fn cheers_section(ui: &mut Ui, view: &View) {
     ui.label(heading("อีโมจิเชียร์", 14.0));
     let mut on = view.shared.reactions_enabled();
-    let label = text("ให้มือถือส่งอีโมจิขึ้นจอได้", 12.5, TEXT);
+    let label = text("ให้มือถือส่งอีโมจิขึ้นจอได้", 12.5, pal().text);
     if ui.checkbox(&mut on, label).changed() {
         view.shared.set_reactions_enabled(on);
     }
@@ -45,7 +66,7 @@ fn queue_limit_section(ui: &mut Ui, view: &View) {
         text(
             "จำนวนเพลงที่แต่ละคนรอในคิวได้ · เครื่องหลักเพิ่มได้ไม่จำกัดเสมอ · เพลงที่อยู่ในคิวแล้วไม่ถูกลบ",
             12.0,
-            DIM,
+            pal().dim,
         ),
     );
 }
@@ -71,7 +92,7 @@ fn video_section(ui: &mut Ui, view: &View) {
         text(
             "720p คมชัดกว่าบนจอใหญ่ แต่ใช้อินเทอร์เน็ตและเครื่องทำงานมากกว่า · มีผลกับวิดีโอเพลงถัดไป",
             12.0,
-            DIM,
+            pal().dim,
         ),
     );
 }
@@ -91,17 +112,17 @@ fn lyric_font_section(ui: &mut Ui, view: &View) {
         }
     });
     ui.add_space(4.0);
-    let sample = text("ตัวอย่างเนื้อเพลงภาษาไทย", 20.0, TEXT);
+    let sample = text("ตัวอย่างเนื้อเพลงภาษาไทย", 20.0, pal().text);
     wrapped(ui, sample.font(lyric_bold(20.0, current)));
     ui.add_space(4.0);
     let hint = "มีผลกับเนื้อร้องและคำแปลภาษาไทยทันที · ภาษาอื่นและส่วนอื่นของแอปเหมือนเดิม";
-    wrapped(ui, text(hint, 12.0, DIM));
+    wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
 fn beat_section(ui: &mut Ui, view: &View) {
     ui.label(heading("ตัวนับจังหวะ", 14.0));
     let mut on = view.shared.beat_counter();
-    let label = text("แสดงกล่องนับจังหวะและ BPM ที่มุมล่างซ้าย", 12.5, TEXT);
+    let label = text("แสดงกล่องนับจังหวะและ BPM ที่มุมล่างซ้าย", 12.5, pal().text);
     if ui.checkbox(&mut on, label).changed()
         && let Err(error) = view.shared.set_beat_counter(on)
     {
@@ -109,19 +130,19 @@ fn beat_section(ui: &mut Ui, view: &View) {
     }
     ui.add_space(4.0);
     let hint = "AI ในเครื่องฟังจังหวะจากเพลงเอง (โหลดโมเดล 10 MB ครั้งแรกครั้งเดียว) · ถ้านับจังหวะที่ 1 ผิด ให้คลิกกล่องที่ควรเป็นจังหวะที่ 1 บนจอหลัก";
-    wrapped(ui, text(hint, 12.0, DIM));
+    wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
 fn translation_section(ui: &mut Ui, view: &View) {
     ui.label(heading("แปลเนื้อเพลง", 14.0));
     let current = view.shared.translation();
     let mut wanted = current;
-    let label = text("แสดงคำแปลใต้เนื้อเพลงแต่ละบรรทัด", 12.5, TEXT);
+    let label = text("แสดงคำแปลใต้เนื้อเพลงแต่ละบรรทัด", 12.5, pal().text);
     ui.checkbox(&mut wanted.on, label);
     if current.on {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(text("แปลเป็น", 12.5, MUTED));
+            ui.label(text("แปลเป็น", 12.5, pal().muted));
             for language in Language::ALL {
                 ui.selectable_value(&mut wanted.language, language, language.label());
             }
@@ -136,7 +157,7 @@ fn translation_section(ui: &mut Ui, view: &View) {
         text(
             "เมื่อเปิด เนื้อเพลงจะถูกส่งไปแปลที่ Unison (Better Lyrics) และ Google Translate (ต้องต่ออินเทอร์เน็ต) · บรรทัดที่เป็นภาษานั้นอยู่แล้วไม่แสดงคำแปล",
             12.0,
-            DIM,
+            pal().dim,
         ),
     );
     if current.on
@@ -165,6 +186,8 @@ impl SettingsPanel {
             .auto_shrink([false, false])
             .max_height(height)
             .show(ui, |ui| {
+                theme_section(ui, view);
+                divider(ui, 16.0);
                 self.model_section(ui, view);
                 divider(ui, 16.0);
                 queue_limit_section(ui, view);
@@ -189,20 +212,20 @@ impl SettingsPanel {
         let current = view.shared.separation_model();
         for model in &MODELS {
             let selected = model.id == current.id;
-            let label = text(model.label, 12.5, TEXT);
+            let label = text(model.label, 12.5, pal().text);
             let option = ui.radio(selected, label).on_hover_text(model.id);
             if option.clicked() && !selected {
                 self.model_error = view.shared.set_separation_model(model).err();
             }
         }
         ui.add_space(4.0);
-        wrapped(ui, text(current.description, 12.0, MUTED));
+        wrapped(ui, text(current.description, 12.0, pal().muted));
         wrapped(
             ui,
             text(
                 "เปลี่ยนแล้วมีผลกับเพลงที่เล่นอยู่และเพลงในคิวด้วย · ครั้งแรกที่ใช้ ระบบจะดาวน์โหลดโมเดลให้ ต้องต่ออินเทอร์เน็ต",
                 12.0,
-                DIM,
+                pal().dim,
             ),
         );
         if let Some(error) = &self.model_error {
@@ -217,11 +240,11 @@ fn youtube_section(ui: &mut Ui, view: &View) {
     ui.horizontal(|ui| {
         ui.label(heading("บัญชี YouTube", 14.0));
         right_aligned(ui, |ui| match phase {
-            Phase::LoggedOut => badge(ui, "ยังไม่ล็อกอิน", MUTED),
-            Phase::LoggedIn => badge(ui, "ล็อกอินแล้ว", ACCENT),
-            Phase::Error(_) => badge(ui, "ผิดพลาด", RED),
+            Phase::LoggedOut => badge(ui, "ยังไม่ล็อกอิน", pal().muted),
+            Phase::LoggedIn => badge(ui, "ล็อกอินแล้ว", pal().accent),
+            Phase::Error(_) => badge(ui, "ผิดพลาด", pal().red),
             Phase::Starting | Phase::WaitingCode { .. } | Phase::Finishing => {
-                badge(ui, "กำลังล็อกอิน", ACCENT);
+                badge(ui, "กำลังล็อกอิน", pal().accent);
             }
         });
     });
@@ -231,7 +254,7 @@ fn youtube_section(ui: &mut Ui, view: &View) {
         text(
             "ใช้บัญชี YouTube ผ่าน InnerTube โดยตรง (ไม่ใช้ yt-dlp) — ล็อกอินด้วยโค้ดจาก Smart TV ไม่ต้องส่งรหัสผ่านให้แอป และจำไว้จนกว่าจะออกจากระบบ",
             12.0,
-            DIM,
+            pal().dim,
         ),
     );
     ui.add_space(6.0);
@@ -255,7 +278,7 @@ fn youtube_section(ui: &mut Ui, view: &View) {
             ui.label(text(
                 "ค้นหาและดาวน์โหลดจะใช้บัญชี YouTube นี้จนกว่าจะออกจากระบบ",
                 12.0,
-                MUTED,
+                pal().muted,
             ));
             ui.add_space(6.0);
             if ui.add(small_btn("ออกจากระบบ")).clicked() {
@@ -280,17 +303,21 @@ fn youtube_section(ui: &mut Ui, view: &View) {
     ui.label(text(
         "ข้อมูลล็อกอินเก็บไว้ในเครื่องเท่านั้น (อ่านได้เฉพาะผู้ใช้ของคุณ)",
         12.0,
-        DIM,
+        pal().dim,
     ));
 }
 
 fn login_code_card(ui: &mut Ui, code: &str, url: &str) {
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(text("1) เปิดลิงก์นี้บนมือถือหรือคอม แล้วกรอกโค้ดด้านล่าง", 12.0, MUTED));
+        ui.label(text(
+            "1) เปิดลิงก์นี้บนมือถือหรือคอม แล้วกรอกโค้ดด้านล่าง",
+            12.0,
+            pal().muted,
+        ));
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(text(url, 12.0, ACCENT).monospace());
+            ui.label(text(url, 12.0, pal().accent).monospace());
             let open = ui
                 .add(small_btn("เปิด + คัดลอกโค้ด"))
                 .on_hover_text("เปิดหน้า Google ในเบราว์เซอร์ และคัดลอกโค้ดไว้ให้วางได้ทันที");
@@ -306,13 +333,13 @@ fn login_code_card(ui: &mut Ui, code: &str, url: &str) {
         ui.label(text(
             "2) กรอกโค้ดนี้ (หน้าจอ Google จะบอกว่าเป็นคำขอสำหรับ YouTube on TV)",
             12.0,
-            MUTED,
+            pal().muted,
         ));
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let code_text = RichText::new(code)
                 .font(FontId::monospace(22.0))
-                .color(TEXT);
+                .color(pal().text);
             ui.add(Label::new(code_text.strong()).selectable(true));
             if ui.add(small_btn("คัดลอกโค้ด")).clicked() {
                 ui.ctx().copy_text(code.to_string());

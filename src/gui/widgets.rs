@@ -18,7 +18,7 @@ pub fn text(s: impl Into<String>, size: f32, color: Color32) -> RichText {
 }
 
 pub fn heading(s: impl Into<String>, size: f32) -> RichText {
-    RichText::new(s).font(bold(size)).color(TEXT)
+    RichText::new(s).font(bold(size)).color(pal().text)
 }
 
 pub fn wrapped(ui: &mut Ui, text: RichText) -> Response {
@@ -31,7 +31,7 @@ pub fn truncated(ui: &mut Ui, text: RichText) -> Response {
 
 /// Red text with a warning icon.
 pub fn warning(message: &str, size: f32) -> RichText {
-    text(format!("{} {message}", icons::WARNING), size, RED)
+    text(format!("{} {message}", icons::WARNING), size, pal().red)
 }
 
 pub fn fmt_time(secs: f64) -> String {
@@ -75,9 +75,9 @@ impl Status {
 
     pub fn show(&self, ui: &mut Ui) {
         let color = match self.kind {
-            StatusKind::Info => MUTED,
-            StatusKind::Ok => ACCENT,
-            StatusKind::Error => RED,
+            StatusKind::Info => pal().muted,
+            StatusKind::Ok => pal().accent,
+            StatusKind::Error => pal().red,
         };
         ui.add_space(6.0);
         wrapped(ui, text(&self.text, 12.5, color));
@@ -87,7 +87,7 @@ impl Status {
 pub fn spinner_line(ui: &mut Ui, message: &str) {
     ui.horizontal(|ui| {
         ui.add(egui::Spinner::new().size(13.0));
-        ui.label(text(message, 12.5, MUTED));
+        ui.label(text(message, 12.5, pal().muted));
     });
 }
 
@@ -97,9 +97,11 @@ pub fn spinner_line(ui: &mut Ui, message: &str) {
 
 /// Main call-to-action.
 pub fn primary_btn(label: impl Into<String>, size: f32, min_size: [f32; 2]) -> Button<'static> {
-    let label = RichText::new(label).font(bold(size)).color(ACCENT_INK);
+    let label = RichText::new(label)
+        .font(bold(size))
+        .color(pal().accent_ink);
     Button::new(label)
-        .fill(ACCENT)
+        .fill(pal().accent)
         .stroke(Stroke::NONE)
         .corner_radius(CornerRadius::same(8))
         .min_size(min_size.into())
@@ -107,8 +109,8 @@ pub fn primary_btn(label: impl Into<String>, size: f32, min_size: [f32; 2]) -> B
 
 /// Tinted action for repeated rows, where many filled buttons would be loud.
 pub fn soft_btn(label: impl Into<String>, min_size: [f32; 2]) -> Button<'static> {
-    Button::new(RichText::new(label).font(bold(12.5)).color(ACCENT))
-        .fill(alpha(ACCENT, 22))
+    Button::new(RichText::new(label).font(bold(12.5)).color(pal().accent))
+        .fill(alpha(pal().accent, 22))
         .stroke(Stroke::NONE)
         .corner_radius(CornerRadius::same(8))
         .min_size(min_size.into())
@@ -117,7 +119,7 @@ pub fn soft_btn(label: impl Into<String>, min_size: [f32; 2]) -> Button<'static>
 /// Slider whose rail is filled up to the handle. Returns true when moved.
 pub fn level_slider(ui: &mut Ui, enabled: bool, slider: egui::Slider) -> bool {
     ui.scope(|ui| {
-        ui.visuals_mut().selection.bg_fill = ACCENT;
+        ui.visuals_mut().selection.bg_fill = pal().accent;
         ui.spacing_mut().slider_rail_height = 4.0;
         let slider = slider.show_value(false).trailing_fill(true);
         ui.add_enabled(enabled, slider).changed()
@@ -135,9 +137,9 @@ pub fn icon_btn(icon: &str, size: f32, color: Color32, min_size: [f32; 2]) -> Bu
 
 /// Outlined secondary button.
 pub fn small_btn(label: impl Into<String>) -> Button<'static> {
-    Button::new(text(label, 12.5, TEXT))
+    Button::new(text(label, 12.5, pal().text))
         .fill(Color32::TRANSPARENT)
-        .stroke(Stroke::new(1.0, BORDER))
+        .stroke(Stroke::new(1.0, pal().border))
         .corner_radius(CornerRadius::same(7))
         .min_size(Vec2::new(28.0, 28.0))
 }
@@ -145,9 +147,9 @@ pub fn small_btn(label: impl Into<String>) -> Button<'static> {
 /// One choice out of several; the selected one is filled with the accent colour.
 pub fn choice_btn(label: impl Into<String>, selected: bool) -> Button<'static> {
     let (fg, fill, border) = if selected {
-        (ACCENT_INK, ACCENT, Color32::TRANSPARENT)
+        (pal().accent_ink, pal().accent, Color32::TRANSPARENT)
     } else {
-        (MUTED, Color32::TRANSPARENT, BORDER)
+        (pal().muted, Color32::TRANSPARENT, pal().border)
     };
     Button::new(text(label, 12.5, fg))
         .fill(fill)
@@ -158,9 +160,13 @@ pub fn choice_btn(label: impl Into<String>, selected: bool) -> Button<'static> {
 /// Top bar toggle.
 pub fn tab_btn(label: String, active: bool) -> Button<'static> {
     let (fg, fill, border) = if active {
-        (ACCENT, alpha(ACCENT, 16), alpha(ACCENT, 50))
+        (
+            pal().accent,
+            alpha(pal().accent, 16),
+            alpha(pal().accent, 50),
+        )
     } else {
-        (MUTED, Color32::TRANSPARENT, Color32::TRANSPARENT)
+        (pal().muted, Color32::TRANSPARENT, Color32::TRANSPARENT)
     };
     Button::new(text(label, 13.0, fg))
         .fill(fill)
@@ -249,19 +255,19 @@ pub fn badge(ui: &mut Ui, label: &str, color: Color32) {
 
 pub fn card_frame() -> Frame {
     Frame::new()
-        .fill(CARD)
+        .fill(pal().card)
         .corner_radius(CornerRadius::same(12))
         .inner_margin(Margin::same(14))
-        .stroke(Stroke::new(1.0, BORDER))
+        .stroke(Stroke::new(1.0, pal().border))
 }
 
 /// Card for one entry of a result list.
 pub fn row_frame() -> Frame {
     Frame::new()
-        .fill(CARD2)
+        .fill(pal().card2)
         .corner_radius(CornerRadius::same(10))
         .inner_margin(Margin::same(10))
-        .stroke(Stroke::new(1.0, BORDER))
+        .stroke(Stroke::new(1.0, pal().border))
 }
 
 /// Equal-width choices filling the available width. Returns the clicked index.
@@ -304,7 +310,7 @@ pub fn title_row(ui: &mut Ui, title: RichText, close_hint: &str) -> bool {
         ui.spacing_mut().button_padding = Vec2::splat(4.0);
         ui.label(title);
         right_aligned(ui, |ui| {
-            ui.add(icon_btn(icons::X, 14.0, MUTED, [30.0, 30.0]))
+            ui.add(icon_btn(icons::X, 14.0, pal().muted, [30.0, 30.0]))
                 .on_hover_text(close_hint)
                 .clicked()
         })
@@ -324,10 +330,10 @@ pub fn modal(
         .backdrop_color(Color32::from_black_alpha(190))
         .frame(
             Frame::new()
-                .fill(CARD)
+                .fill(pal().card)
                 .corner_radius(CornerRadius::same(16))
                 .inner_margin(Margin::same(20))
-                .stroke(Stroke::new(1.0, BORDER_STRONG)),
+                .stroke(Stroke::new(1.0, pal().border_strong)),
         )
         .show(ctx, |ui| {
             ui.set_width(width);
@@ -460,7 +466,7 @@ pub fn results_list(
     if let Some(message) = placeholder {
         let layout = Layout::centered_and_justified(egui::Direction::TopDown);
         ui.allocate_ui_with_layout(size, layout, |ui| {
-            wrapped(ui, text(message, 13.0, DIM));
+            wrapped(ui, text(message, 13.0, pal().dim));
         });
         return;
     }

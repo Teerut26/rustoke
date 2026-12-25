@@ -89,6 +89,41 @@ impl LyricFont {
     }
 }
 
+/// Colours of the desktop window. The stage is dark in all of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThemeChoice {
+    #[default]
+    Dark,
+    Light,
+    /// Whatever the operating system uses.
+    System,
+}
+
+impl ThemeChoice {
+    pub const ALL: [Self; 3] = [Self::Dark, Self::Light, Self::System];
+
+    /// Stable name in the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
+            Self::System => "system",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|theme| theme.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Dark => "มืด",
+            Self::Light => "สว่าง",
+            Self::System => "ตามระบบ",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Lyrics {
     /// Time-synced lines sorted by timestamp (milliseconds from song start).

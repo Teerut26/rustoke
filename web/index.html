@@ -6,6 +6,38 @@
 <meta name="theme-color" content="#0a0a0b">
 <meta name="color-scheme" content="dark">
 <title>Rustoke — รีโมทเพิ่มเพลง</title>
+<script>
+// Runs before the first paint, so the page never flashes the wrong theme.
+// Each phone keeps its own choice: 'dark' (the default), 'light' or 'system'.
+window.theme = (() => {
+  const KEY = 'rustoke_theme'
+  const systemLight = matchMedia('(prefers-color-scheme: light)')
+  const meta = (name, content) => document.querySelector(`meta[name="${name}"]`).setAttribute('content', content)
+  let choice = 'dark'
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved === 'light' || saved === 'system') choice = saved
+  } catch {} // Private modes may forbid storage.
+
+  const apply = () => {
+    const light = choice === 'light' || (choice === 'system' && systemLight.matches)
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
+    meta('color-scheme', light ? 'light' : 'dark')
+    meta('theme-color', light ? '#f4f4f6' : '#0a0a0b')
+  }
+  apply()
+  systemLight.addEventListener('change', apply)
+
+  return {
+    get choice() { return choice },
+    set choice(next) {
+      choice = next
+      apply()
+      try { localStorage.setItem(KEY, next) } catch {}
+    },
+  }
+})()
+</script>
 </head>
 <body>
 <div id="root"></div>

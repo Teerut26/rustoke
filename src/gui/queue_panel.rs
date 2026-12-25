@@ -14,7 +14,7 @@ pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
     let queue = &view.songs.queue;
     let failed = &view.songs.failed;
     let summary = format!("{} เพลง · สลับรอบละ 1 เพลงต่อคน", queue.len());
-    ui.label(text(summary, 12.5, MUTED));
+    ui.label(text(summary, 12.5, pal().muted));
     ui.add_space(6.0);
 
     egui::ScrollArea::vertical()
@@ -29,7 +29,7 @@ pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
             }
             if !failed.is_empty() {
                 ui.add_space(6.0);
-                ui.label(heading("เพิ่มเพลงไม่สำเร็จ", 13.0).color(RED));
+                ui.label(heading("เพิ่มเพลงไม่สำเร็จ", 13.0).color(pal().red));
                 for item in failed {
                     queue_row(ui, view, item, None, requests);
                 }
@@ -40,7 +40,7 @@ pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
 fn empty_queue(ui: &mut Ui, requests: &mut Requests) {
     ui.add_space(48.0);
     ui.vertical_centered(|ui| {
-        ui.label(text(icons::QUEUE, 32.0, DIM));
+        ui.label(text(icons::QUEUE, 32.0, pal().dim));
         ui.label(heading("ยังไม่มีเพลงในคิว", 15.0));
         ui.add_space(6.0);
         let label = format!("{}  เพิ่มเพลง", icons::PLUS);
@@ -67,8 +67,8 @@ fn queue_row(
     row_frame().show(ui, |ui| {
         ui.horizontal(|ui| {
             let marker = match number {
-                Some(number) => heading(number.to_string(), 13.0).color(DIM),
-                None => text(icons::WARNING, 14.0, RED),
+                Some(number) => heading(number.to_string(), 13.0).color(pal().dim),
+                None => text(icons::WARNING, 14.0, pal().red),
             };
             centered_label(ui, 20.0, marker);
             split_row(
@@ -79,11 +79,11 @@ fn queue_row(
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     let size = [30.0, 30.0];
-                    let remove = icon_btn(icons::X, 14.0, MUTED, size);
+                    let remove = icon_btn(icons::X, 14.0, pal().muted, size);
                     if ui.add(remove).on_hover_text("ลบเพลงนี้").clicked() {
                         let _ = view.shared.remove_song("", &item.id, true);
                     }
-                    let lyrics = icon_btn(icons::MUSIC_NOTE, 14.0, MUTED, size);
+                    let lyrics = icon_btn(icons::MUSIC_NOTE, 14.0, pal().muted, size);
                     if has_lyrics
                         && ui
                             .add(lyrics)
@@ -98,7 +98,11 @@ fn queue_row(
                         });
                     }
                     if number.is_some() {
-                        let color = if item.play_next { ACCENT } else { MUTED };
+                        let color = if item.play_next {
+                            pal().accent
+                        } else {
+                            pal().muted
+                        };
                         let hint = if item.play_next {
                             "ยกเลิกเล่นถัดไป"
                         } else {
@@ -117,15 +121,15 @@ fn queue_row(
 
 /// Title, artist and owner, then the status (or why the song failed).
 fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
-    truncated(ui, text(&item.title, 13.5, TEXT)).on_hover_text(&item.title);
+    truncated(ui, text(&item.title, 13.5, pal().text)).on_hover_text(&item.title);
     let artist = artist_or_default(&item.artist);
     let meta = with_duration(
         format!("{artist} · {}", item.owner_name),
         item.duration_secs,
     );
-    truncated(ui, text(meta, 12.0, MUTED));
+    truncated(ui, text(meta, 12.0, pal().muted));
     if let Some(error) = item.status.error() {
-        truncated(ui, text(error, 12.0, RED)).on_hover_text(error);
+        truncated(ui, text(error, 12.0, pal().red)).on_hover_text(error);
         return;
     }
     let (status, color) = status_label(item);
@@ -133,13 +137,13 @@ fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
         ui.spacing_mut().item_spacing.x = 6.0;
         badge(ui, &status, color);
         if item.mode.is_video() {
-            badge(ui, item.mode.short_label(), MUTED);
+            badge(ui, item.mode.short_label(), pal().muted);
         }
         if item.key != 0 {
-            badge(ui, &format!("คีย์ {:+}", item.key), MUTED);
+            badge(ui, &format!("คีย์ {:+}", item.key), pal().muted);
         }
         if item.play_next {
-            badge(ui, "เล่นถัดไป", ACCENT);
+            badge(ui, "เล่นถัดไป", pal().accent);
         }
     });
     // This machine's own songs can be reordered here, like on a phone.
@@ -172,18 +176,18 @@ fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
 fn status_label(item: &GuiQueueItem) -> (String, Color32) {
     let working = |label: &str| {
         let label = with_duration(label.to_string(), item.elapsed_secs.map(|s| s as f64));
-        (label, ACCENT)
+        (label, pal().accent)
     };
     match item.status {
         SongStatus::Ready => match item.progress_pct {
-            Some(pct) => (format!("พร้อมเล่น · ตัดเสียงร้อง {pct}%"), ACCENT),
-            None => ("พร้อมเล่น".to_string(), ACCENT),
+            Some(pct) => (format!("พร้อมเล่น · ตัดเสียงร้อง {pct}%"), pal().accent),
+            None => ("พร้อมเล่น".to_string(), pal().accent),
         },
-        SongStatus::Queued => ("รอคิว".to_string(), MUTED),
+        SongStatus::Queued => ("รอคิว".to_string(), pal().muted),
         SongStatus::Downloading => match item.progress_pct {
             Some(pct) => working(&format!("กำลังโหลด {pct}%")),
             None => working("กำลังโหลด"),
         },
-        SongStatus::Failed(_) => ("ล้มเหลว".to_string(), RED),
+        SongStatus::Failed(_) => ("ล้มเหลว".to_string(), pal().red),
     }
 }

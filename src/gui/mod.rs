@@ -156,9 +156,9 @@ impl RustokeApp {
     fn top_bar(&mut self, ui: &mut Ui, queue_len: usize, requests: &mut Requests) {
         ui.horizontal(|ui| {
             ui.set_min_height(34.0);
-            ui.label(text(icons::MICROPHONE_STAGE, 20.0, ACCENT));
+            ui.label(text(icons::MICROPHONE_STAGE, 20.0, pal().accent));
             ui.label(heading("RUSTOKE", 17.0));
-            ui.label(text(format!("v{}", config::VERSION), 12.0, DIM));
+            ui.label(text(format!("v{}", config::VERSION), 12.0, pal().dim));
             right_aligned(ui, |ui| {
                 let label = format!("{} เพิ่มเพลง", icons::PLUS);
                 if ui
@@ -223,6 +223,7 @@ impl RustokeApp {
 impl eframe::App for RustokeApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        theme::begin_frame(ui, self.shared.theme());
         self.add.poll();
         self.handle_shortcuts(&ctx);
 
@@ -243,7 +244,7 @@ impl eframe::App for RustokeApp {
         egui::Panel::top("top_bar")
             .frame(
                 Frame::new()
-                    .fill(BG)
+                    .fill(pal().bg)
                     .inner_margin(Margin::symmetric(24, 12)),
             )
             .resizable(false)
@@ -256,7 +257,7 @@ impl eframe::App for RustokeApp {
             .resizable(false)
             .frame(
                 Frame::new()
-                    .fill(PANEL)
+                    .fill(pal().panel)
                     .inner_margin(Margin::symmetric(24, 12)),
             )
             .show(ui, |ui| player_bar::show(ui, &view));
@@ -264,22 +265,33 @@ impl eframe::App for RustokeApp {
             egui::Panel::right("side_panel")
                 .resizable(false)
                 .exact_size(360.0)
-                .frame(Frame::new().fill(PANEL).inner_margin(Margin::same(20)))
+                .frame(
+                    Frame::new()
+                        .fill(pal().panel)
+                        .inner_margin(Margin::same(20)),
+                )
                 .show(ui, |ui| self.side_panel(ui, tab, &view, &mut requests));
         }
+        // Songs are always sung on a dark stage; the start screen follows the theme.
+        let stage_palette = match view.page() {
+            Page::Song(_) | Page::Next(_) => &DARK,
+            Page::Idle => pal(),
+        };
         let stage = egui::CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(BG)
+                    .fill(stage_palette.bg)
                     .inner_margin(Margin::symmetric(24, 20)),
             )
             .show(ui, |ui| {
                 ui.set_opacity(opacity);
                 match view.page() {
                     Page::Song(song) => {
-                        stage::show(ui, &view, song, &self.picture, &mut requests);
+                        dark(ui, |ui| {
+                            stage::show(ui, &view, song, &self.picture, &mut requests);
+                        });
                     }
-                    Page::Next(song) => idle::show_next(ui, &view, song),
+                    Page::Next(song) => dark(ui, |ui| idle::show_next(ui, &view, song)),
                     Page::Idle => {
                         // The side panel already shows the QR code when it is open.
                         let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
@@ -300,7 +312,7 @@ impl eframe::App for RustokeApp {
                 opacity,
             );
         }
-        cheers::paint(&ctx, stage, &reactions);
+        with_palette(stage_palette, || cheers::paint(&ctx, stage, &reactions));
 
         if requests.open_add {
             self.add.open();
@@ -320,7 +332,7 @@ impl eframe::App for RustokeApp {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        BG.to_normalized_gamma_f32()
+        pal().bg.to_normalized_gamma_f32()
     }
 }
 

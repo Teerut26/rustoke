@@ -55,9 +55,9 @@ fn seek_bar(ui: &mut Ui, view: &View, enabled: bool) {
     let duration = engine.duration_secs.max(0.01);
     let mut position = engine.position_secs.clamp(0.0, duration);
     ui.horizontal(|ui| {
-        fixed_label(ui, VALUE_WIDTH, text(fmt_time(position), 12.0, MUTED));
+        fixed_label(ui, VALUE_WIDTH, text(fmt_time(position), 12.0, pal().muted));
         right_aligned(ui, |ui| {
-            let total = text(fmt_time(engine.duration_secs), 12.0, MUTED);
+            let total = text(fmt_time(engine.duration_secs), 12.0, pal().muted);
             ui.allocate_ui_with_layout(
                 Vec2::new(VALUE_WIDTH, ui.available_height()),
                 Layout::right_to_left(Align::Center),
@@ -78,7 +78,7 @@ fn seek_bar(ui: &mut Ui, view: &View, enabled: bool) {
 fn transport(ui: &mut Ui, view: &View, enabled: bool) {
     let player = &view.shared.engine;
     let gap = ui.spacing().item_spacing.x;
-    let icon = |icon| icon_btn(icon, 18.0, TEXT, [SKIP_BTN, SKIP_BTN]);
+    let icon = |icon| icon_btn(icon, 18.0, pal().text, [SKIP_BTN, SKIP_BTN]);
     let width = PLAY_BTN + (SKIP_BTN + gap) * 2.0;
     centered_row(ui, Vec2::new(width, PLAY_BTN), |ui| {
         if ui
@@ -111,7 +111,7 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
     ui.add_space(ROW_GAP);
 
     if !cuts_vocals(view) {
-        ui.vertical_centered(|ui| ui.label(text("เสียงต้นฉบับจากวิดีโอ", 12.0, MUTED)));
+        ui.vertical_centered(|ui| ui.label(text("เสียงต้นฉบับจากวิดีโอ", 12.0, pal().muted)));
         return;
     }
     let karaoke = view.engine.vocal_gain < 0.01;
@@ -195,21 +195,21 @@ enum Step {
 fn stepper(ui: &mut Ui, enabled: bool, label: &str, value: String, changed: bool) -> Option<Step> {
     control_row(ui, |ui| {
         let mut step = None;
-        fixed_label(ui, LABEL_WIDTH, text(label, 12.5, MUTED));
+        fixed_label(ui, LABEL_WIDTH, text(label, 12.5, pal().muted));
         if ui.add_enabled(enabled, small_btn(icons::MINUS)).clicked() {
             step = Some(Step::Down);
         }
         let color = match (enabled, changed) {
-            (false, _) => DIM,
-            (true, true) => ACCENT,
-            (true, false) => TEXT,
+            (false, _) => pal().dim,
+            (true, true) => pal().accent,
+            (true, false) => pal().text,
         };
         centered_label(ui, VALUE_WIDTH, heading(value, 13.0).color(color));
         if ui.add_enabled(enabled, small_btn(icons::PLUS)).clicked() {
             step = Some(Step::Up);
         }
         if changed {
-            let reset = icon_btn(icons::ARROW_U_UP_LEFT, 14.0, MUTED, [28.0, 28.0]);
+            let reset = icon_btn(icons::ARROW_U_UP_LEFT, 14.0, pal().muted, [28.0, 28.0]);
             let reset = ui.add_enabled(enabled, reset);
             if reset.on_hover_text("คืนค่าเดิม").clicked() {
                 step = Some(Step::Reset);
@@ -222,12 +222,12 @@ fn stepper(ui: &mut Ui, enabled: bool, label: &str, value: String, changed: bool
 /// Percentage slider for a 0–1 gain. Returns the new gain when moved.
 fn gain_slider(ui: &mut Ui, enabled: bool, label: &str, gain: f32) -> Option<f32> {
     control_row(ui, |ui| {
-        fixed_label(ui, LABEL_WIDTH, text(label, 12.5, MUTED));
+        fixed_label(ui, LABEL_WIDTH, text(label, 12.5, pal().muted));
         let mut percent = (gain * 100.0).clamp(0.0, 100.0);
         let gap = ui.spacing().item_spacing.x;
         ui.spacing_mut().slider_width = ui.available_width() - VALUE_WIDTH - gap;
         let moved = level_slider(ui, enabled, Slider::new(&mut percent, 0.0..=100.0));
-        let color = if enabled { TEXT } else { DIM };
+        let color = if enabled { pal().text } else { pal().dim };
         right_aligned(ui, |ui| {
             ui.label(text(format!("{percent:.0}%"), 12.0, color))
         });

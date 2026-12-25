@@ -60,7 +60,7 @@ pub fn show(
 pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPicture) {
     ui.vertical_centered(|ui| {
         truncated(ui, heading(&song.title, 26.0));
-        truncated(ui, text(song_meta(song), 17.0, MUTED));
+        truncated(ui, text(song_meta(song), 17.0, pal().muted));
     });
     ui.add_space(12.0);
     let area = ui.available_rect_before_wrap();
@@ -98,11 +98,11 @@ fn header(ui: &mut Ui, view: &View, song: &Song, requests: &mut Requests) {
         46.0,
         |ui| {
             truncated(ui, heading(&song.title, 18.0));
-            truncated(ui, text(song_meta(song), 13.0, MUTED));
+            truncated(ui, text(song_meta(song), 13.0, pal().muted));
         },
         |ui| {
             if song.mode.is_video() {
-                badge(ui, song.mode.short_label(), ACCENT);
+                badge(ui, song.mode.short_label(), pal().accent);
                 return;
             }
             if ui
@@ -136,9 +136,9 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
         view.shared.shift_lyrics(&song.id, 1);
     }
     let label = if song.lyrics_offset_ms == 0 {
-        text("จังหวะเนื้อ", 12.0, MUTED)
+        text("จังหวะเนื้อ", 12.0, pal().muted)
     } else {
-        text(format!("{offset:+.1} วิ"), 12.0, ACCENT)
+        text(format!("{offset:+.1} วิ"), 12.0, pal().accent)
     };
     if ui
         .add(egui::Label::new(label).sense(Sense::click()))
@@ -234,13 +234,17 @@ impl VideoPicture {
             }
             let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
             let painter = ui.painter_at(rect);
-            painter.rect_filled(rect, CornerRadius::same(12), CARD);
+            painter.rect_filled(rect, CornerRadius::same(12), pal().card);
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 error.unwrap_or("กำลังโหลดวิดีโอจาก YouTube..."),
                 FontId::proportional(14.0),
-                if error.is_some() { RED } else { MUTED },
+                if error.is_some() {
+                    pal().red
+                } else {
+                    pal().muted
+                },
             );
         });
     }
@@ -291,10 +295,13 @@ fn lyrics_view(
                         if line.trim().is_empty() {
                             ui.add_space(12.0);
                         } else {
-                            wrapped(ui, text(line, size, TEXT).font(lyric(size, look)));
+                            wrapped(ui, text(line, size, pal().text).font(lyric(size, look)));
                             if let Some(meaning) = translation.and_then(|t| t.line(line)) {
                                 let size = size * 0.7;
-                                wrapped(ui, text(meaning, size, MUTED).font(lyric(size, look)));
+                                wrapped(
+                                    ui,
+                                    text(meaning, size, pal().muted).font(lyric(size, look)),
+                                );
                                 ui.add_space(size * 0.4);
                             }
                         }
@@ -303,15 +310,15 @@ fn lyrics_view(
             });
     } else if song.lyrics_loading {
         centered_block(ui, "lyrics_loading", 480.0, |ui| {
-            ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));
+            ui.label(text(icons::MUSIC_NOTES, 32.0, pal().dim));
             ui.label(heading("กำลังหาเนื้อเพลง...", 18.0));
         });
     } else {
         centered_block(ui, "no_lyrics", 480.0, |ui| {
-            ui.label(text(icons::MUSIC_NOTES, 32.0, DIM));
+            ui.label(text(icons::MUSIC_NOTES, 32.0, pal().dim));
             ui.label(heading("ไม่พบเนื้อเพลงสำหรับเพลงนี้", 18.0));
             if let Some(hint) = missing_hint {
-                wrapped(ui, text(hint, 13.0, MUTED));
+                wrapped(ui, text(hint, 13.0, pal().muted));
             }
         });
     }
