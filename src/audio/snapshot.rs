@@ -5,6 +5,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use super::engine::EngineState;
+use super::equalizer::{EQ_BANDS_HZ, EqGains};
 use super::tape::Tape;
 use super::{MAX_SPEED, MIN_SPEED};
 
@@ -55,7 +56,9 @@ pub(super) struct SnapshotShared {
     vocal_pending: AtomicBool,
     buffering: AtomicBool,
     volume_bits: AtomicU32,
-    null_output: bool,
+    /// Gain of each equalizer band in dB.
+    equalizer_bits: [AtomicU32; EQ_BANDS_HZ.len()],
+    null_output: AtomicBool,
     device_error: Mutex<Option<String>>,
     /// What the audio callback sends to the device.
     pub(super) played: Tape,
@@ -72,7 +75,7 @@ fn load_f64(bits: &AtomicU64) -> f64 {
 impl SnapshotShared {
     pub(super) fn from_state(st: &EngineState) -> Self {
         let snap = Self {
-            null_output: st.null_output,
+            null_output: AtomicBool::new(st.null_output),
             ..Self::default()
         };
         snap.store(st);
@@ -188,13 +191,28 @@ impl SnapshotShared {
                 .lock()
                 .ok()
                 .and_then(|guard| guard.clone()),
-            null_output: self.null_output,
+            null_output: self.null_output.load(Ordering::Relaxed),
         }
     }
 
-    pub(super) fn set_device_error(&self, message: String) {
+    pub(super) fn set_equalizer(&self, gains: EqGains) {
+        for (bits, gain) in self.equalizer_bits.iter().zip(gains) {
+            bits.store(gain.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    pub(super) fn equalizer(&self) -> EqGains {
+        std::array::from_fn(|band| load_f32(&self.equalizer_bits[band]))
+    }
+
+    /// Whether the sound goes nowhere for lack of a device.
+    pub(super) fn set_null_output(&self, null: bool) {
+        self.null_output.store(null, Ordering::Relaxed);
+    }
+
+    pub(super) fn set_device_error(&self, message: Option<String>) {
         if let Ok(mut slot) = self.device_error.lock() {
-            *slot = Some(message);
+            *slot = message;
         }
     }
 }

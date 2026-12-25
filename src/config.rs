@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, OutputDevice};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::sing::{self, MODELS, Model};
@@ -68,6 +69,24 @@ struct SavedSettings {
     beat_counter_off: bool,
     #[serde(default)]
     scoring_off: bool,
+    equalizer: Option<SavedEqualizer>,
+    output_device: Option<SavedOutputDevice>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct SavedEqualizer {
+    on: bool,
+    preset: String,
+    /// Gain of each band in dB, lowest first.
+    custom: Vec<f32>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct SavedOutputDevice {
+    id: String,
+    name: String,
 }
 
 pub fn saved_settings_path() -> PathBuf {
@@ -194,6 +213,66 @@ pub fn load_saved_scoring_off() -> bool {
 pub fn save_scoring_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "scoring_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าคะแนนร้องเพลงไม่สำเร็จ: {e}"))
+}
+
+/// Tone of the music, as chosen in the desktop GUI.
+pub fn load_saved_equalizer() -> EqSetting {
+    load_equalizer_from(&saved_settings_path())
+}
+
+fn load_equalizer_from(path: &Path) -> EqSetting {
+    let Some(saved) = read_settings(path).and_then(|s| s.equalizer) else {
+        return EqSetting::default();
+    };
+    let mut setting = EqSetting {
+        on: saved.on,
+        preset: EqPreset::from_key(&saved.preset).unwrap_or_default(),
+        ..EqSetting::default()
+    };
+    for (gain, saved) in setting.custom.iter_mut().zip(saved.custom) {
+        *gain = saved.clamp(-EQ_RANGE_DB, EQ_RANGE_DB);
+    }
+    setting
+}
+
+pub fn save_equalizer(setting: EqSetting) -> Result<(), String> {
+    save_equalizer_to(&saved_settings_path(), setting)
+        .map_err(|e| format!("บันทึกการตั้งค่า EQ ไม่สำเร็จ: {e}"))
+}
+
+fn save_equalizer_to(path: &Path, setting: EqSetting) -> std::io::Result<()> {
+    let saved = SavedEqualizer {
+        on: setting.on,
+        preset: setting.preset.key().to_string(),
+        custom: setting.custom.to_vec(),
+    };
+    write_setting(path, "equalizer", serde_json::to_value(saved)?)
+}
+
+/// The speakers chosen in the desktop GUI; `None` follows the system.
+pub fn load_saved_output_device() -> Option<OutputDevice> {
+    load_output_device_from(&saved_settings_path())
+}
+
+fn load_output_device_from(path: &Path) -> Option<OutputDevice> {
+    let saved = read_settings(path)?.output_device?;
+    (!saved.id.is_empty()).then_some(OutputDevice {
+        id: saved.id,
+        name: saved.name,
+    })
+}
+
+pub fn save_output_device(device: Option<&OutputDevice>) -> Result<(), String> {
+    save_output_device_to(&saved_settings_path(), device)
+        .map_err(|e| format!("บันทึกการตั้งค่าอุปกรณ์เสียงออกไม่สำเร็จ: {e}"))
+}
+
+fn save_output_device_to(path: &Path, device: Option<&OutputDevice>) -> std::io::Result<()> {
+    let saved = device.map(|device| SavedOutputDevice {
+        id: device.id.clone(),
+        name: device.name.clone(),
+    });
+    write_setting(path, "output_device", serde_json::to_value(saved)?)
 }
 
 /// Whether lyrics are translated, and to what.
@@ -435,6 +514,36 @@ mod tests {
         }
         write_setting(&path, "theme", "unknown".into()).unwrap();
         assert_eq!(load_theme_from(&path), ThemeChoice::Dark);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_sound_choices_roundtrip() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_equalizer_from(&path), EqSetting::default());
+        assert_eq!(load_output_device_from(&path), None);
+        let mut setting = EqSetting::default();
+        setting.set_band(3, -4.5);
+        save_equalizer_to(&path, setting).unwrap();
+        let device = OutputDevice {
+            id: "coreaudio:abc".to_string(),
+            name: "ลำโพง".to_string(),
+        };
+        save_output_device_to(&path, Some(&device)).unwrap();
+        assert_eq!(load_equalizer_from(&path), setting);
+        assert_eq!(load_output_device_from(&path), Some(device));
+        save_output_device_to(&path, None).unwrap();
+        assert_eq!(load_output_device_from(&path), None);
+
+        // Unknown presets, missing bands and wild gains do not break the rest.
+        let odd = serde_json::json!({"on": true, "preset": "?", "custom": [99.0]});
+        write_setting(&path, "equalizer", odd).unwrap();
+        let loaded = load_equalizer_from(&path);
+        assert!(loaded.on && loaded.preset == EqPreset::Flat);
+        assert_eq!(loaded.custom[..2], [EQ_RANGE_DB, 0.0]);
         let _ = std::fs::remove_file(&path);
     }
 

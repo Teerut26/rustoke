@@ -2,13 +2,17 @@
 //!
 //! Three columns of two rows each. The side columns have the same width, so
 //! the transport buttons sit exactly in the middle of the window.
+//! The equalizer and the choice of speakers open above the bar.
 
-use eframe::egui::{Align, Layout, Rect, Sense, Slider, Ui, UiBuilder, Vec2, pos2};
+use eframe::egui::{
+    Align, Button, Color32, Layout, Popup, PopupCloseBehavior, Rect, RectAlign, Response,
+    ScrollArea, Sense, Slider, Stroke, Ui, UiBuilder, Vec2, pos2,
+};
 use egui_phosphor::regular as icons;
 
-use super::View;
 use super::theme::*;
 use super::widgets::*;
+use super::{View, sound_controls};
 use crate::model::MAX_KEY;
 
 const ROW_HEIGHT: f32 = 32.0;
@@ -19,10 +23,14 @@ const VALUE_WIDTH: f32 = 42.0;
 const SOUND_BTN: [f32; 2] = [116.0, 28.0];
 const SKIP_BTN: f32 = 38.0;
 const PLAY_BTN: f32 = 44.0;
+const POPUP_BTN: f32 = 28.0;
+/// Between a popup and its button, and between a popup and the top of the window.
+const POPUP_GAP: f32 = 12.0;
 
 const SPEED_STEP: f32 = 0.05;
 
 pub fn show(ui: &mut Ui, view: &View) {
+    sound_controls::save_equalizer_when_settled(ui.ctx(), view);
     ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
     // Buttons must not outgrow the sizes the columns are computed from.
     ui.spacing_mut().button_padding = Vec2::splat(4.0);
@@ -176,14 +184,81 @@ fn tempo_controls(ui: &mut Ui, view: &View, enabled: bool) {
 fn volume_controls(ui: &mut Ui, view: &View, enabled: bool) {
     let player = &view.shared.engine;
     let vocals = enabled && cuts_vocals(view);
-    if let Some(gain) = gain_slider(ui, vocals, "เสียงร้อง", view.engine.vocal_gain)
-    {
+    let eq_on = view.shared.equalizer().on;
+    let color = if eq_on { pal().accent } else { pal().muted };
+    let (gain, button) = gain_slider(
+        ui,
+        vocals,
+        "เสียงร้อง",
+        view.engine.vocal_gain,
+        popup_btn(icons::SLIDERS, color),
+    );
+    if let Some(gain) = gain {
         player.set_vocal_gain(gain);
     }
+    let hint = if eq_on {
+        "EQ แต่งเสียงเพลง (เปิดอยู่)"
+    } else {
+        "EQ แต่งเสียงเพลง"
+    };
+    popup_above(
+        &button.on_hover_text(hint),
+        "EQ แต่งเสียงเพลง",
+        |ui| {
+            sound_controls::equalizer(ui, view);
+        },
+    );
+
     ui.add_space(ROW_GAP);
-    if let Some(volume) = gain_slider(ui, true, "เสียงรวม", view.engine.volume) {
+    let fallback = view.audio.status().fallback;
+    let color = if fallback { pal().red } else { pal().muted };
+    let (volume, button) = gain_slider(
+        ui,
+        true,
+        "เสียงรวม",
+        view.engine.volume,
+        popup_btn(icons::SPEAKER_HIGH, color),
+    );
+    if let Some(volume) = volume {
         player.set_volume(volume);
     }
+    let hint = if fallback {
+        "ลำโพงที่เลือกยังใช้ไม่ได้ · กดเพื่อดูหรือเลือกใหม่"
+    } else {
+        "เลือกลำโพง / อุปกรณ์เสียงออก"
+    };
+    popup_above(
+        &button.on_hover_text(hint),
+        "ลำโพง / อุปกรณ์เสียงออก",
+        |ui| sound_controls::output_device(ui, view),
+    );
+}
+
+fn popup_btn(icon: &str, color: Color32) -> Button<'static> {
+    icon_btn(icon, 17.0, color, [POPUP_BTN, POPUP_BTN])
+}
+
+/// Controls opened and closed by `button`, right-aligned above it.
+fn popup_above(button: &Response, title: &str, contents: impl FnOnce(&mut Ui)) {
+    let frame = card_frame().stroke(Stroke::new(1.0, pal().border_strong));
+    let top = button.ctx.content_rect().top();
+    let space = button.rect.top() - top - POPUP_GAP * 2.0 - frame.total_margin().sum().y;
+    Popup::from_toggle_button_response(button)
+        .align(RectAlign::TOP_END)
+        .align_alternatives(&[])
+        .gap(POPUP_GAP)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .frame(frame)
+        .show(|ui| {
+            ui.set_width(sound_controls::WIDTH);
+            // The popup remembers its last size, which must not limit a longer list.
+            ui.set_max_height(space);
+            ScrollArea::vertical().max_height(space).show(ui, |ui| {
+                ui.label(heading(title, 14.0));
+                ui.add_space(4.0);
+                contents(ui);
+            });
+        });
 }
 
 enum Step {
@@ -220,19 +295,28 @@ fn stepper(ui: &mut Ui, enabled: bool, label: &str, value: String, changed: bool
     })
 }
 
-/// Percentage slider for a 0–1 gain. Returns the new gain when moved.
-fn gain_slider(ui: &mut Ui, enabled: bool, label: &str, gain: f32) -> Option<f32> {
+/// Percentage slider for a 0–1 gain, with a button at its end. Returns the new gain
+/// when moved, and the button.
+fn gain_slider(
+    ui: &mut Ui,
+    enabled: bool,
+    label: &str,
+    gain: f32,
+    button: Button,
+) -> (Option<f32>, Response) {
     control_row(ui, |ui| {
         fixed_label(ui, LABEL_WIDTH, text(label, 12.5, pal().muted));
         let mut percent = (gain * 100.0).clamp(0.0, 100.0);
         let gap = ui.spacing().item_spacing.x;
-        ui.spacing_mut().slider_width = ui.available_width() - VALUE_WIDTH - gap;
+        ui.spacing_mut().slider_width = ui.available_width() - VALUE_WIDTH - POPUP_BTN - gap * 2.0;
         let moved = level_slider(ui, enabled, Slider::new(&mut percent, 0.0..=100.0));
         let color = if enabled { pal().text } else { pal().dim };
-        right_aligned(ui, |ui| {
-            ui.label(text(format!("{percent:.0}%"), 12.0, color))
+        let button = right_aligned(ui, |ui| {
+            let button = ui.add(button);
+            ui.label(text(format!("{percent:.0}%"), 12.0, color));
+            button
         });
-        moved.then_some(percent / 100.0)
+        (moved.then_some(percent / 100.0), button)
     })
 }
 
@@ -244,4 +328,107 @@ fn control_row<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
         contents(ui)
     })
     .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput};
+
+    /// Runs one popup button in the corner where the bar has it.
+    struct Bar {
+        ctx: Context,
+        time: f64,
+        rows: usize,
+    }
+
+    impl Bar {
+        const SCREEN: Vec2 = Vec2::new(1020.0, 700.0);
+        const BUTTON: Pos2 = pos2(980.0, 626.0);
+
+        /// Run a frame. Returns the space the popup takes, if it is open.
+        fn frame(&mut self, events: Vec<Event>) -> Option<Rect> {
+            self.time += 0.05;
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Self::SCREEN)),
+                time: Some(self.time),
+                events,
+                ..RawInput::default()
+            };
+            let rows = self.rows;
+            let mut popup = None;
+            let mut out = self.ctx.run_ui(input, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let rect = Rect::from_center_size(Self::BUTTON, Vec2::splat(POPUP_BTN));
+                let button = ui.put(rect, popup_btn(icons::SLIDERS, pal().muted));
+                let mut open = false;
+                popup_above(&button, "title", |ui| {
+                    open = true;
+                    assert!(ui.spacing().item_spacing.y > 0.0, "normal spacing");
+                    for _ in 0..rows {
+                        let _ = ui.button("row");
+                    }
+                });
+                let area = Popup::default_response_id(&button);
+                popup = ui.memory(|m| m.area_rect(area)).filter(|_| open);
+            });
+            out.textures_delta.clear();
+            popup
+        }
+
+        fn click(&mut self, pos: Pos2) -> Option<Rect> {
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::default(),
+            };
+            self.frame(vec![Event::PointerMoved(pos)]);
+            self.frame(vec![button(true)]);
+            self.frame(vec![button(false)]);
+            self.frame(vec![])
+        }
+    }
+
+    #[test]
+    fn popup_stays_in_the_window_and_closes_on_a_click_outside() {
+        let ctx = Context::default();
+        setup(&ctx);
+        let mut bar = Bar {
+            ctx,
+            time: 0.0,
+            rows: 1,
+        };
+        assert_eq!(bar.frame(vec![]), None);
+        let small = bar.click(Bar::BUTTON).expect("opens");
+        assert!(small.bottom() < Bar::BUTTON.y);
+
+        // More devices than fit.
+        bar.rows = 60;
+        for _ in 0..3 {
+            bar.frame(vec![]);
+        }
+        let large = bar.frame(vec![]).unwrap();
+        assert!(large.height() > small.height() + 200.0, "{small} {large}");
+        assert!(large.top() >= 0.0 && large.bottom() < Bar::BUTTON.y);
+        assert!(large.left() >= 0.0 && large.right() <= Bar::SCREEN.x);
+
+        // A click inside keeps it open, and leaves Space to the player.
+        assert!(bar.click(large.center()).is_some());
+        assert!(!bar.ctx.egui_wants_keyboard_input());
+        assert_eq!(bar.click(pos2(100.0, 100.0)), None);
+
+        assert!(bar.click(Bar::BUTTON).is_some());
+        assert_eq!(bar.click(Bar::BUTTON), None, "the button closes it too");
+        bar.click(Bar::BUTTON);
+        let escape = Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::default(),
+        };
+        bar.frame(vec![escape]);
+        assert_eq!(bar.frame(vec![]), None);
+    }
 }

@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::Receiver;
 
 use super::StereoFrame;
+use super::equalizer::Equalizer;
 use super::snapshot::{SnapshotShared, monotonic_secs};
 use super::tape::{NOWHERE, TapeSample};
 
@@ -16,8 +17,8 @@ pub(super) struct AudioChunk {
     pub(super) last: bool,
 }
 
-/// Real-time consumer state: only pulls pre-rendered chunks, scales volume and
-/// publishes the interpolated playback position via atomics. Never touches the
+/// Real-time consumer state: only pulls pre-rendered chunks, applies the equalizer and
+/// the volume, and publishes the interpolated playback position via atomics. Never touches the
 /// engine mutex or Rubber Band.
 pub(super) struct AudioConsumer {
     rx: Receiver<AudioChunk>,
@@ -27,18 +28,23 @@ pub(super) struct AudioConsumer {
     current: Option<AudioChunk>,
     cur_idx: usize,
     finished: bool,
+    /// Here rather than in the engine, so that a change is heard at once and not
+    /// after the chunks rendered ahead.
+    equalizer: Equalizer,
 }
 
 impl AudioConsumer {
     pub(super) fn new(rx: Receiver<AudioChunk>, rate: f64) -> Self {
+        let rate = rate.max(1.0);
         Self {
             rx,
             epoch: u64::MAX,
-            rate: rate.max(1.0),
+            rate,
             pos_frames: 0.0,
             current: None,
             cur_idx: 0,
             finished: false,
+            equalizer: Equalizer::new(rate),
         }
     }
 
@@ -48,6 +54,7 @@ impl AudioConsumer {
         self.current = None;
         self.cur_idx = 0;
         self.finished = false;
+        self.equalizer.restart(shared.equalizer());
     }
 
     /// Make sure `current` holds unread frames. Returns false on underrun or
@@ -108,6 +115,7 @@ impl AudioConsumer {
         if shared.is_ended() && self.finished && self.current.is_none() {
             return 0;
         }
+        self.equalizer.set_gains(shared.equalizer());
         let volume = shared.volume().clamp(0.0, 2.0);
         let speed = shared.speed() as f64;
         let start_pos = self.pos_frames;
@@ -121,7 +129,8 @@ impl AudioConsumer {
             let frames = &chunk.frames[self.cur_idx..];
             let n = frames.len().min(rest.len() / channels);
             let (block, tail) = rest.split_at_mut(n * channels);
-            write_frames(block, channels, &frames[..n], volume);
+            let equalized = frames[..n].iter().map(|f| self.equalizer.process(*f));
+            write_frames(block, channels, equalized, volume);
             // Read here: taking a chunk may have moved it to after a seek.
             let first = self.pos_frames;
             shared
@@ -160,7 +169,12 @@ impl AudioConsumer {
     }
 }
 
-fn write_frames(out: &mut [f32], channels: usize, frames: &[StereoFrame], volume: f32) {
+fn write_frames(
+    out: &mut [f32],
+    channels: usize,
+    frames: impl Iterator<Item = StereoFrame>,
+    volume: f32,
+) {
     for (dst, frame) in out.chunks_exact_mut(channels).zip(frames) {
         let l = (frame[0] * volume).clamp(-1.0, 1.0);
         let r = (frame[1] * volume).clamp(-1.0, 1.0);
@@ -185,6 +199,7 @@ fn mono(frame: &[f32]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::super::engine::EngineHandle;
+    use super::super::equalizer::{EqPreset, EqSetting};
     use super::super::test_support::sine;
     use super::*;
     use std::sync::mpsc::{SyncSender, sync_channel};
@@ -222,10 +237,10 @@ mod tests {
     fn frames_are_written_for_any_channel_count() {
         let frames = [[0.5, -0.25], [1.0, 1.0]];
         let mut mono = [0.0; 2];
-        write_frames(&mut mono, 1, &frames, 1.0);
+        write_frames(&mut mono, 1, frames.into_iter(), 1.0);
         assert_eq!(mono, [0.125, 1.0]);
         let mut surround = [0.0; 8];
-        write_frames(&mut surround, 4, &frames, 2.0);
+        write_frames(&mut surround, 4, frames.into_iter(), 2.0);
         assert_eq!(surround, [1.0, -0.5, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]);
     }
 
@@ -307,5 +322,47 @@ mod tests {
         tx.send(chunk(&engine, 10, false)).unwrap();
         let taped = fill(&engine, &mut consumer, 10);
         assert!((taped[9].position - 13.5 / RATE as f32).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_song_is_equalized_on_its_way_to_the_device_and_the_tape() {
+        let (engine, tx, mut consumer) = fed_by_hand();
+        let gains = [6.0, 0.0, 0.0, 0.0, -9.0, 3.0, 0.0, 0.0, 0.0, 0.0];
+        let song = sine(RATE, 0.1);
+        let send = |engine: &EngineHandle| {
+            tx.send(AudioChunk {
+                frames: song.clone(),
+                ..chunk(engine, 0, false)
+            })
+            .unwrap();
+        };
+        let mut expected = Equalizer::new(f64::from(RATE));
+        expected.restart(gains);
+        let expected: Vec<f32> = song.iter().map(|f| mono(&expected.process(*f))).collect();
+
+        engine.set_equalizer(EqSetting {
+            on: true,
+            preset: EqPreset::Custom,
+            custom: gains,
+        });
+        send(&engine);
+        // `fill` checks that the tape has what went out.
+        let sounds = |taped: Vec<TapeSample>| taped.iter().map(|s| s.sound).collect::<Vec<_>>();
+        assert_eq!(sounds(fill(&engine, &mut consumer, song.len())), expected);
+
+        // Nothing from before a seek rings on after it.
+        engine.seek(0.5);
+        send(&engine);
+        assert_eq!(sounds(fill(&engine, &mut consumer, song.len())), expected);
+
+        // Turned off while the song plays, it is soon as if it was never there.
+        engine.set_equalizer(EqSetting::default());
+        for _ in 0..6 {
+            send(&engine);
+            fill(&engine, &mut consumer, song.len());
+        }
+        send(&engine);
+        let plain: Vec<f32> = song.iter().map(|f| f[0]).collect();
+        assert_eq!(sounds(fill(&engine, &mut consumer, song.len())), plain);
     }
 }

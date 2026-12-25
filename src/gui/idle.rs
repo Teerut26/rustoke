@@ -130,7 +130,7 @@ fn notices(ui: &mut Ui, view: &View) {
     install_card(ui, view.shared, &view.server.install);
     if view.engine.null_output {
         ui.add_space(8.0);
-        let message = "โหมดทดสอบเสียง (ไม่พบอุปกรณ์เสียงออก) — คิวจะเล่นต่อแบบไม่มีเสียง";
+        let message = "ไม่มีอุปกรณ์เสียงออกที่ใช้ได้ — คิวเล่นต่อแบบไม่มีเสียง และเสียงจะกลับมาเองเมื่อมีอุปกรณ์";
         ui.label(text(message, 12.0, pal().muted));
     }
     if let Some(error) = &view.engine.device_error {

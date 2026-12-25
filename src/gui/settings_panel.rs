@@ -1,11 +1,11 @@
-//! Side panel: theme, separation, video quality, lyric font, translation, beat counter,
-//! singing score, cheers and YouTube login.
+//! Side panel: theme, speakers, equalizer, separation, video quality, lyric font,
+//! translation, beat counter, singing score, cheers and YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
-use super::View;
 use super::theme::*;
 use super::widgets::*;
+use super::{View, sound_controls};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::sing::MODELS;
@@ -31,6 +31,24 @@ fn theme_section(ui: &mut Ui, view: &View) {
     });
     ui.add_space(4.0);
     let hint = "มีผลทันที · จอร้องเพลงเป็นสีมืดเสมอเพื่อให้อ่านเนื้อเพลงได้ชัด · มือถือแต่ละเครื่องเลือกธีมของตัวเอง";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
+fn output_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ลำโพง / อุปกรณ์เสียงออก", 14.0));
+    ui.add_space(4.0);
+    sound_controls::output_device(ui, view);
+    ui.add_space(4.0);
+    let hint = "มีผลทันที · ถ้าอุปกรณ์ที่เลือกหลุด เสียงจะย้ายไปอุปกรณ์หลักของระบบ แล้วกลับมาเองเมื่อเชื่อมต่ออีกครั้ง";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
+fn equalizer_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("EQ แต่งเสียงเพลง", 14.0));
+    ui.add_space(4.0);
+    sound_controls::equalizer(ui, view);
+    ui.add_space(4.0);
+    let hint = "มีผลทันทีกับทุกเพลง · แต่งเฉพาะเสียงเพลง ไม่มีผลกับไมค์";
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
@@ -207,6 +225,10 @@ impl SettingsPanel {
             .max_height(height)
             .show(ui, |ui| {
                 theme_section(ui, view);
+                divider(ui, 16.0);
+                output_section(ui, view);
+                divider(ui, 16.0);
+                equalizer_section(ui, view);
                 divider(ui, 16.0);
                 self.model_section(ui, view);
                 divider(ui, 16.0);

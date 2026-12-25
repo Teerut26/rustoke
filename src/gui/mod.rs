@@ -14,6 +14,7 @@ mod qr_panel;
 mod queue_panel;
 mod score;
 mod settings_panel;
+mod sound_controls;
 mod stage;
 mod stage_window;
 mod theme;
@@ -66,6 +67,7 @@ enum Tab {
 /// Application state as seen by one frame.
 struct View<'a> {
     shared: &'a Arc<Shared>,
+    audio: &'a AudioHost,
     engine: EngineSnapshot,
     server: ServerDto,
     songs: QueueSnapshot,
@@ -103,7 +105,7 @@ struct Requests {
 
 struct RustokeApp {
     shared: Arc<Shared>,
-    _audio: AudioHost,
+    audio: Arc<AudioHost>,
     fullscreen: bool,
     /// The separate karaoke window is open.
     stage_window: bool,
@@ -130,7 +132,7 @@ impl RustokeApp {
         shared.video.set_yuv(picture.accepts_yuv());
         media_session::start(shared.clone(), cc);
         Self {
-            _audio: audio,
+            audio: Arc::new(audio),
             fullscreen: false,
             stage_window: false,
             tab: None,
@@ -235,9 +237,11 @@ impl eframe::App for RustokeApp {
         self.handle_shortcuts(&ctx);
 
         let shared = self.shared.clone();
+        let audio = self.audio.clone();
         let songs = shared.queue_snapshot();
         let view = View {
             shared: &shared,
+            audio: &audio,
             engine: songs.engine.clone(),
             server: shared.server_dto(),
             songs,

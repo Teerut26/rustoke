@@ -11,6 +11,7 @@ use std::time::Duration;
 use rubberband::{Options, Stretcher};
 
 use super::consumer::AudioChunk;
+use super::equalizer::EqSetting;
 use super::snapshot::{EngineSnapshot, SnapshotShared};
 use super::{MAX_SPEED, MIN_SPEED, StereoFrame, Tape};
 use crate::sing::{Length, Stems};
@@ -660,6 +661,11 @@ impl EngineHandle {
 
     pub fn set_volume(&self, volume: f32) {
         self.update(|st| st.volume = volume.clamp(0.0, MAX_GAIN));
+    }
+
+    /// Set the tone of everything that is played.
+    pub fn set_equalizer(&self, setting: EqSetting) {
+        self.snap.set_equalizer(setting.applied_gains());
     }
 
     fn set_paused(&self, next: impl FnOnce(bool) -> bool) {

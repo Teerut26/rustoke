@@ -60,9 +60,9 @@ fn run(cfg: Config) -> Result<(), String> {
     // Bind the web server port early so failures are reported clearly.
     let listener = bind_port(cfg.port)?;
 
-    let (engine, audio_host) = audio::init_audio();
+    let (engine, audio_host) = audio::init_audio(config::load_saved_output_device());
     if audio_host.is_null() {
-        eprintln!("[audio] {}", audio_host.info);
+        eprintln!("[audio] {}", audio_host.info());
     }
     let headless = cfg.headless;
     let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();

@@ -26,7 +26,7 @@ use innertube_rs::Innertube;
 use tokio::sync::{Mutex as AsyncMutex, Notify, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
-use crate::audio::EngineHandle;
+use crate::audio::{EngineHandle, EqSetting};
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::media::Deps;
@@ -111,6 +111,7 @@ pub struct Shared {
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
     scoring: scoring::Scoring,
+    equalizer: Mutex<EqSetting>,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
     /// Wakes the translation task when the setting changes.
@@ -176,6 +177,7 @@ impl Shared {
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
+            equalizer: Mutex::new(EqSetting::default()),
             scoring: scoring::Scoring::new(!config::load_saved_scoring_off()),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
@@ -189,6 +191,7 @@ impl Shared {
             local_url,
         });
         shared.use_separation_model(model);
+        shared.set_equalizer(config::load_saved_equalizer());
         shared
     }
 
@@ -263,6 +266,21 @@ impl Shared {
         config::save_beat_counter_off(!on)?;
         self.beat_counter.store(on, Ordering::Relaxed);
         Ok(())
+    }
+
+    pub fn equalizer(&self) -> EqSetting {
+        *self.equalizer.lock().unwrap()
+    }
+
+    /// Apply the tone of the music. Kept apart from saving it, because a slider
+    /// changes it many times a second.
+    pub fn set_equalizer(&self, setting: EqSetting) {
+        *self.equalizer.lock().unwrap() = setting;
+        self.engine.set_equalizer(setting);
+    }
+
+    pub fn save_equalizer(&self) -> Result<(), String> {
+        config::save_equalizer(self.equalizer())
     }
 
     /// Skip the current song (desktop control).
