@@ -29,6 +29,7 @@ use egui_phosphor::regular as icons;
 
 use crate::audio::{AudioHost, EngineSnapshot};
 use crate::config;
+use crate::media_session;
 use crate::model::Song;
 use crate::state::{GuiQueueItem, QueueSnapshot, ServerDto, Shared};
 use add_dialog::AddDialog;
@@ -120,6 +121,7 @@ impl RustokeApp {
         });
         let picture = VideoPicture::new(cc.wgpu_render_state.clone());
         shared.video.set_yuv(picture.accepts_yuv());
+        media_session::start(shared.clone(), cc);
         Self {
             _audio: audio,
             fullscreen: false,

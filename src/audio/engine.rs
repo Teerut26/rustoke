@@ -624,6 +624,10 @@ impl EngineHandle {
         self.set_paused(|_| false);
     }
 
+    pub fn pause(&self) {
+        self.set_paused(|_| true);
+    }
+
     pub fn toggle_play(&self) {
         self.set_paused(|paused| !paused);
     }

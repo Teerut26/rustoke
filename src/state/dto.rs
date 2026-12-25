@@ -264,6 +264,14 @@ impl Shared {
         }
     }
 
+    /// The song on stage and its playback, for the system's media controls.
+    pub fn on_stage(&self) -> Option<(Song, EngineSnapshot)> {
+        let inner = self.inner.lock().unwrap();
+        let song = inner.on_stage()?.clone();
+        // Read under the lock, as in `queue_snapshot`.
+        Some((song, self.engine.snapshot()))
+    }
+
     pub fn queue_snapshot(&self) -> QueueSnapshot {
         let inner = self.inner.lock().unwrap();
         QueueSnapshot {

@@ -67,11 +67,7 @@ impl Shared {
         }
         match command {
             Control::Play => self.engine.play(),
-            Control::Pause => {
-                if !now.paused {
-                    self.engine.toggle_play();
-                }
-            }
+            Control::Pause => self.engine.pause(),
             Control::Restart => {
                 self.engine.seek(0.0);
                 self.engine.play();

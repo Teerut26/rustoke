@@ -28,6 +28,8 @@ rusty-opus = "1.0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10.9"
+# Now Playing of the system. D-Bus in Rust, so that Linux needs no libdbus.
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
 symphonia = { version = "0.5.5", default-features = false, features = ["mkv", "aac", "isomp4"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "fs", "signal", "io-util", "net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
@@ -42,6 +44,7 @@ uuid = { version = "1", features = ["v4"] }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
 
 [target.'cfg(unix)'.dependencies]

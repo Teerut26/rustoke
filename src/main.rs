@@ -10,6 +10,7 @@ mod gui;
 mod installer;
 mod lyrics;
 mod media;
+mod media_session;
 mod model;
 mod server;
 mod sing;
