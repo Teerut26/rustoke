@@ -12,7 +12,7 @@ use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use super::widgets::*;
-use super::{View, sound_controls};
+use super::{View, lyric_controls, sound_controls};
 use crate::model::MAX_KEY;
 
 const ROW_HEIGHT: f32 = 32.0;
@@ -31,6 +31,7 @@ const SPEED_STEP: f32 = 0.05;
 
 pub fn show(ui: &mut Ui, view: &View) {
     sound_controls::save_equalizer_when_settled(ui.ctx(), view);
+    lyric_controls::save_when_settled(ui.ctx(), view);
     ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
     // Buttons must not outgrow the sizes the columns are computed from.
     ui.spacing_mut().button_padding = Vec2::splat(4.0);

@@ -1,12 +1,12 @@
-//! Side panel: theme, speakers, equalizer, separation, video quality, lyric font,
-//! translation, beat counter, QR code on the stage, singing score, cheers and
+//! Side panel: theme, speakers, equalizer, separation, video quality, lyric font
+//! and style, translation, beat counter, QR code on the stage, singing score, cheers and
 //! YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
 use super::theme::*;
 use super::widgets::*;
-use super::{View, sound_controls};
+use super::{View, lyric_controls, sound_controls};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
@@ -137,6 +137,15 @@ fn lyric_font_section(ui: &mut Ui, view: &View) {
     wrapped(ui, sample.font(lyric_bold(20.0, current)));
     ui.add_space(4.0);
     let hint = "มีผลกับเนื้อร้องและคำแปลภาษาไทยทันที · ภาษาอื่นและส่วนอื่นของแอปเหมือนเดิม";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
+fn lyric_style_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("รูปแบบเนื้อเพลง", 14.0));
+    ui.add_space(4.0);
+    lyric_controls::show(ui, view);
+    ui.add_space(4.0);
+    let hint = "มีผลทันทีทั้งจอหลักและจอคาราโอเกะ · เลือกชุดสำเร็จรูปแล้วปรับต่อได้ กดชุดเดิมอีกครั้งเพื่อคืนค่า · เนื้อเพลงที่ไม่ซิงค์ใช้เฉพาะขนาดและสีของคำที่ยังไม่ร้อง";
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
@@ -275,6 +284,8 @@ impl SettingsPanel {
                 video_section(ui, view);
                 divider(ui, 16.0);
                 lyric_font_section(ui, view);
+                divider(ui, 16.0);
+                lyric_style_section(ui, view);
                 divider(ui, 16.0);
                 translation_section(ui, view);
                 divider(ui, 16.0);

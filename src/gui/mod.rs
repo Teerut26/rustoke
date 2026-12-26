@@ -8,6 +8,7 @@ mod fade;
 mod history_panel;
 mod idle;
 mod karaoke;
+mod lyric_controls;
 mod lyrics_dialog;
 mod player_bar;
 mod qr_panel;

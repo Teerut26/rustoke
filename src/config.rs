@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, OutputDevice};
+use crate::lyric_style::LyricStyle;
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
@@ -65,6 +66,9 @@ struct SavedSettings {
     /// Language code.
     translate_to: Option<String>,
     lyric_font: Option<String>,
+    /// A `LyricStyle`, read on its own so that an unknown name in it does not
+    /// lose the other settings.
+    lyric_style: Option<serde_json::Value>,
     theme: Option<String>,
     #[serde(default)]
     beat_counter_off: bool,
@@ -183,6 +187,27 @@ fn load_lyric_font_from(path: &Path) -> LyricFont {
 pub fn save_lyric_font(font: LyricFont) -> Result<(), String> {
     write_setting(&saved_settings_path(), "lyric_font", font.key().into())
         .map_err(|e| format!("บันทึกการตั้งค่าฟอนต์เนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+/// Look of the synced lyrics, as chosen in the desktop GUI.
+pub fn load_saved_lyric_style() -> LyricStyle {
+    load_lyric_style_from(&saved_settings_path())
+}
+
+fn load_lyric_style_from(path: &Path) -> LyricStyle {
+    read_settings(path)
+        .and_then(|s| serde_json::from_value::<LyricStyle>(s.lyric_style?).ok())
+        .unwrap_or_default()
+        .clamped()
+}
+
+pub fn save_lyric_style(style: LyricStyle) -> Result<(), String> {
+    save_lyric_style_to(&saved_settings_path(), style)
+        .map_err(|e| format!("บันทึกการตั้งค่ารูปแบบเนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+fn save_lyric_style_to(path: &Path, style: LyricStyle) -> std::io::Result<()> {
+    write_setting(path, "lyric_style", serde_json::to_value(style)?)
 }
 
 /// Colours of the desktop window, as chosen in the desktop GUI.
@@ -577,6 +602,34 @@ mod tests {
         }
         write_setting(&path, "lyric_font", "unknown".into()).unwrap();
         assert_eq!(load_lyric_font_from(&path), LyricFont::Standard);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_lyric_style_survives_bad_values() {
+        use crate::lyric_style::{LyricPreset, SIZE_RANGE};
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_lyric_style_from(&path), LyricStyle::default());
+        for preset in LyricPreset::ALL {
+            save_lyric_style_to(&path, preset.style()).unwrap();
+            assert_eq!(load_lyric_style_from(&path), preset.style());
+        }
+        write_setting(&path, "queue_limit", 3.into()).unwrap();
+        let unknown = serde_json::json!({ "sung": "plaid" });
+        write_setting(&path, "lyric_style", unknown).unwrap();
+        assert_eq!(load_lyric_style_from(&path), LyricStyle::default());
+        assert_eq!(load_queue_limit_from(&path), Some(3));
+        // What is missing is as usual, and what is absurd is not taken.
+        let huge = serde_json::json!({ "size": 9000 });
+        write_setting(&path, "lyric_style", huge).unwrap();
+        let expected = LyricStyle {
+            size: *SIZE_RANGE.end(),
+            ..LyricStyle::default()
+        };
+        assert_eq!(load_lyric_style_from(&path), expected);
         let _ = std::fs::remove_file(&path);
     }
 

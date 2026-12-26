@@ -46,7 +46,7 @@ pub fn equalizer(ui: &mut Ui, view: &View) {
 /// on every frame of a drag. The player bar calls this too, because the controls
 /// may be closed in the middle of a drag.
 pub fn save_equalizer_when_settled(ctx: &Context, view: &View) {
-    if take_settled(ctx)
+    if take_settled(ctx, unsaved_id())
         && let Err(error) = view.shared.save_equalizer()
     {
         eprintln!("[settings] {error}");
@@ -58,10 +58,10 @@ fn unsaved_id() -> Id {
 }
 
 /// True once after a change, as soon as no mouse button is down.
-fn take_settled(ctx: &Context) -> bool {
+pub fn take_settled(ctx: &Context, unsaved: Id) -> bool {
     !ctx.input(|i| i.pointer.any_down())
         && ctx
-            .data_mut(|data| data.remove_temp::<bool>(unsaved_id()))
+            .data_mut(|data| data.remove_temp::<bool>(unsaved))
             .is_some()
 }
 
@@ -512,7 +512,7 @@ mod tests {
         let ctx = screen.ctx.clone();
         let mut settled = |events| {
             let mut settled = false;
-            screen.frame(events, |ui| settled |= take_settled(ui.ctx()));
+            screen.frame(events, |ui| settled |= take_settled(ui.ctx(), unsaved_id()));
             settled
         };
         assert!(!settled(vec![]));

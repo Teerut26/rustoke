@@ -30,6 +30,7 @@ use tokio_util::sync::CancellationToken;
 use crate::audio::{EngineHandle, EqSetting};
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
+use crate::lyric_style::{LyricLook, LyricStyle};
 use crate::media::Deps;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::video::{VideoPlayer, VideoQuality};
@@ -110,6 +111,7 @@ pub struct Shared {
     pub video: VideoPlayer,
     video_quality: Mutex<VideoQuality>,
     lyric_font: Mutex<LyricFont>,
+    lyric_style: Mutex<LyricStyle>,
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
     stage_qr: AtomicBool,
@@ -179,6 +181,7 @@ impl Shared {
             video: VideoPlayer::default(),
             video_quality: Mutex::new(config::load_saved_video_quality()),
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
+            lyric_style: Mutex::new(config::load_saved_lyric_style()),
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
@@ -253,6 +256,26 @@ impl Shared {
         config::save_lyric_font(font)?;
         *self.lyric_font.lock().unwrap() = font;
         Ok(())
+    }
+
+    pub fn lyric_style(&self) -> LyricStyle {
+        *self.lyric_style.lock().unwrap()
+    }
+
+    /// Apply another look of the lyrics. Kept only once `save_lyric_style` is called.
+    pub fn set_lyric_style(&self, style: LyricStyle) {
+        *self.lyric_style.lock().unwrap() = style;
+    }
+
+    pub fn save_lyric_style(&self) -> Result<(), String> {
+        config::save_lyric_style(self.lyric_style())
+    }
+
+    pub fn lyric_look(&self) -> LyricLook {
+        LyricLook {
+            font: self.lyric_font(),
+            style: self.lyric_style(),
+        }
     }
 
     pub fn theme(&self) -> ThemeChoice {

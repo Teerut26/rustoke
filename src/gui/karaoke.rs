@@ -20,8 +20,9 @@ use egui_phosphor::regular as icons;
 
 use super::blur::{blurred, full_uv};
 use super::theme::*;
+use crate::lyric_style::{LyricLayout, LyricLook, LyricStyle};
 use crate::lyrics::Translation;
-use crate::model::{LyricFont, LyricLine, Lyrics, char_ms, sing_ms};
+use crate::model::{LyricLine, Lyrics, char_ms, sing_ms};
 
 /// Lines light up this much early so they never look late.
 const LINE_LEAD: f64 = 0.02;
@@ -44,6 +45,8 @@ const BREAK_SECS: f64 = 5.0;
 const LONG_GAP_SECS: f64 = 12.0;
 
 const REST_SCALE: f32 = 0.95;
+/// Widest a line may be, as a share of the stage.
+const MAX_WIDTH: f32 = 0.92;
 /// How far a long line may shrink before it wraps.
 const MIN_LINE_SCALE: f32 = 0.6;
 const SHRINK_STEPS: f32 = 10.0;
@@ -56,8 +59,6 @@ const MEANING_SIZE: f32 = 0.5;
 const MEANING_GAP: f32 = 0.06;
 /// Strength of the translation of the line being sung.
 const MEANING_ALPHA: f32 = 0.8;
-/// Strength of words not being sung.
-const DIM_ALPHA: f32 = 0.42;
 /// Opacity and blur (in font sizes) by distance from the line being sung.
 const LADDER: [(f32, f32); 4] = [(1.0, 0.0), (0.85, 0.018), (0.65, 0.036), (0.5, 0.055)];
 
@@ -91,6 +92,8 @@ const COUNT_FADE: f64 = 0.3;
 const COUNT_MIN_SECS: f64 = 1.0;
 /// Room for the dots above the line, their radius, the distance between them
 /// and how far above the text they are, in font sizes.
+/// Strength of the dots that went out.
+const COUNT_DIM: f32 = 0.21;
 const COUNT_ROOM: f32 = 0.65;
 const COUNT_RADIUS: f32 = 0.15;
 const COUNT_STEP: f32 = 0.6;
@@ -585,6 +588,12 @@ impl Laid {
         })
     }
 
+    fn content_width(&self) -> f32 {
+        let meaning = self.meaning.as_ref();
+        let line = self.galley.size().x;
+        meaning.map_or(line, |(galley, _)| line.max(galley.size().x))
+    }
+
     /// Where the meaning goes when the line is at `line`.
     fn meaning_place(&self, line: Place) -> Place {
         Place {
@@ -621,7 +630,7 @@ fn galley_key(galley: &Galley, font: &FontId, max_width: f32) -> u64 {
     hasher.finish()
 }
 
-/// The line being sung in the middle of the stage among those around it.
+/// The lyrics at `position_secs`, laid out and coloured as `look` says.
 /// Text grows with the window.
 pub fn show(
     ui: &mut Ui,
@@ -630,73 +639,171 @@ pub fn show(
     timeline: &Timeline,
     position_secs: f64,
     max_line: f32,
-    look: LyricFont,
+    look: LyricLook,
 ) {
     let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
     if timeline.blocks.is_empty() {
         return;
     }
-    let painter = ui.painter_at(rect);
-    let font_size = (rect.height() * 0.09).clamp(30.0, max_line);
+    let size = (rect.height() * 0.09).clamp(30.0, max_line);
+    let stage = Stage {
+        painter: ui.painter_at(rect),
+        rect,
+        lyrics,
+        translation,
+        timeline,
+        now: position_secs + LINE_LEAD,
+        font_size: size * percent(look.style.size),
+        look,
+    };
+    match look.style.layout {
+        LyricLayout::Scroll => stage.scroll(),
+        LyricLayout::TwoLines => stage.two_lines(),
+    }
+}
 
-    let now = position_secs + LINE_LEAD;
-    let ahead = now + SCROLL_LEAD;
-    let newest = timeline.focus(ahead);
-    // The oldest block the view may still be gliding away from.
-    let oldest = timeline.focus(ahead - SCROLL_MAX);
+fn percent(value: u16) -> f32 {
+    f32::from(value) / 100.0
+}
 
-    let lay_out = |index: usize| {
-        let block = &timeline.blocks[index];
-        let source = block.line.map(|line| lyrics.synced[line].text.as_str());
-        let meaning = source.and_then(|line| translation?.line(line));
-        let mut laid = layout(&painter, source, meaning, rect.width(), font_size, look);
-        if timeline.count_from(index).is_some() {
-            laid.room = COUNT_ROOM * font_size;
+/// What is needed to draw any block this frame.
+struct Stage<'a> {
+    painter: Painter,
+    rect: Rect,
+    lyrics: &'a Lyrics,
+    translation: Option<&'a Translation>,
+    timeline: &'a Timeline,
+    now: f64,
+    font_size: f32,
+    look: LyricLook,
+}
+
+impl Stage<'_> {
+    fn lay_out(&self, index: usize) -> Laid {
+        let block = &self.timeline.blocks[index];
+        let source = block
+            .line
+            .map(|line| self.lyrics.synced[line].text.as_str());
+        let meaning = source.and_then(|line| self.translation?.line(line));
+        let width = self.rect.width();
+        let mut laid = layout(
+            &self.painter,
+            source,
+            meaning,
+            width,
+            self.font_size,
+            self.look,
+        );
+        if self.timeline.count_from(index).is_some() {
+            laid.room = COUNT_ROOM * self.font_size;
         }
         laid
-    };
-    let count = timeline.blocks.len();
-    let (first, laid) = visible(oldest..newest + 1, count, rect.height(), lay_out);
-    // Only valid once everything is laid out: new letters can grow the texture.
-    let atlas = ui.ctx().fonts(|fonts| fonts.font_image_resolution());
-    let atlas = vec2(atlas[0] as f32, atlas[1] as f32);
+    }
 
-    for (offset, item) in laid.iter().enumerate() {
-        let index = first + offset;
+    /// Size of the font texture. Only valid once everything is laid out: new
+    /// letters can grow it.
+    fn atlas(&self) -> Vec2 {
+        let size = self.painter.ctx().fonts(|f| f.font_image_resolution());
+        vec2(size[0] as f32, size[1] as f32)
+    }
+
+    /// The line being sung in the middle among those around it.
+    fn scroll(&self) {
+        let (rect, timeline, now) = (self.rect, self.timeline, self.now);
+        let ahead = now + SCROLL_LEAD;
+        let newest = timeline.focus(ahead);
+        // The oldest block the view may still be gliding away from.
+        let oldest = timeline.focus(ahead - SCROLL_MAX);
+        let count = timeline.blocks.len();
+        let (first, laid) = visible(oldest..newest + 1, count, rect.height(), |index| {
+            self.lay_out(index)
+        });
+        let atlas = self.atlas();
+
+        for (offset, item) in laid.iter().enumerate() {
+            let index = first + offset;
+            let glide = timeline.weights(newest, |to| {
+                let secs = scroll_secs(index as isize - to as isize);
+                EASE_SCROLL.over(ahead - timeline.blocks[to].start, secs)
+            });
+            let scrolled: f32 = glide
+                .iter()
+                .map(|(to, weight)| laid[to - first].center * weight)
+                .sum();
+            let y = rect.center().y + item.center - scrolled;
+            if y + item.height < rect.top() || y - item.height > rect.bottom() {
+                continue;
+            }
+
+            // Lines come into focus while they glide in, but the one being sung
+            // stays sharp until it is over.
+            let focus = timeline.weights(newest, |to| {
+                let clock = if index >= to { ahead } else { now };
+                EASE.over(clock - timeline.blocks[to].start, FOCUS_SECS)
+            });
+            let mut levels = [0.0; LADDER.len()];
+            for (to, weight) in focus {
+                levels[index.abs_diff(to).min(LADDER.len() - 1)] += weight;
+            }
+            // Lines fade away towards the edges instead of being cut off.
+            let edge = (y - rect.top()).min(rect.bottom() - y) / (self.font_size * 1.2);
+            let center = pos2(rect.center().x, y);
+            self.paint(index, item, center, levels, edge.clamp(0.0, 1.0), atlas);
+        }
+    }
+
+    /// Two lines at a time, the first on the left and the second on the right.
+    /// When one is over, the line after next takes its place.
+    fn two_lines(&self) {
+        let shown: Vec<_> = two_lines_at(self.timeline, self.now)
+            .into_iter()
+            .map(|(index, strength)| (index, strength, self.lay_out(index)))
+            .collect();
+        let atlas = self.atlas();
+        let middle = self.rect.center().y;
+        for (index, strength, item) in &shown {
+            let half = item.content_width() / 2.0;
+            let margin = self.rect.width() * (1.0 - MAX_WIDTH) / 2.0;
+            let center = if index % 2 == 0 {
+                pos2(self.rect.left() + margin + half, middle - item.height / 2.0)
+            } else {
+                let y = middle + item.room + item.height / 2.0;
+                pos2(self.rect.right() - margin - half, y)
+            };
+            let levels = [1.0, 0.0, 0.0, 0.0];
+            self.paint(*index, item, center, levels, *strength, atlas);
+        }
+    }
+
+    /// Draw a block around `center`. `levels` says how much it is in each step
+    /// of `LADDER`, and `edge` how strong it is altogether.
+    fn paint(
+        &self,
+        index: usize,
+        item: &Laid,
+        center: Pos2,
+        mut levels: [f32; LADDER.len()],
+        edge: f32,
+        atlas: Vec2,
+    ) {
+        let (painter, timeline, now) = (&self.painter, self.timeline, self.now);
+        let (font_size, style) = (self.font_size, &self.look.style);
         let block = &timeline.blocks[index];
-        let glide = timeline.weights(newest, |to| {
-            let secs = scroll_secs(index as isize - to as isize);
-            EASE_SCROLL.over(ahead - timeline.blocks[to].start, secs)
-        });
-        let scrolled: f32 = glide
-            .iter()
-            .map(|(to, weight)| laid[to - first].center * weight)
-            .sum();
-        let y = rect.center().y + item.center - scrolled;
-        if y + item.height < rect.top() || y - item.height > rect.bottom() {
-            continue;
+        let color = lyric_color(style.unsung);
+        let dim_alpha = percent(style.unsung_strength);
+        if style.blur == 0 {
+            // Sharp lines are only fainter the further away they are.
+            let faded = levels.iter().zip(LADDER);
+            let level = faded.map(|(level, (opacity, _))| level * opacity).sum();
+            levels = [level, 0.0, 0.0, 0.0];
         }
-
-        // Lines come into focus while they glide in, but the one being sung
-        // stays sharp until it is over.
-        let focus = timeline.weights(newest, |to| {
-            let clock = if index >= to { ahead } else { now };
-            EASE.over(clock - timeline.blocks[to].start, FOCUS_SECS)
-        });
-        let mut levels = [0.0; LADDER.len()];
-        for (to, weight) in focus {
-            levels[index.abs_diff(to).min(LADDER.len() - 1)] += weight;
-        }
-        // Lines fade away towards the edges instead of being cut off.
-        let edge = (y - rect.top()).min(rect.bottom() - y) / (font_size * 1.2);
-        let edge = edge.clamp(0.0, 1.0);
 
         let next_start = timeline.blocks.get(index + 1).map(|next| next.start);
         let left = next_start.map_or(0.0, |next| EASE.over(now - next, FADE_OUT));
         let grown = EASE.over(now - block.start, SCALE_SECS)
             - next_start.map_or(0.0, |next| EASE.over(now - next, SCALE_SECS));
         let place = Place {
-            center: pos2(rect.center().x, y),
+            center,
             pivot: vec2(0.0, item.content_height() / 2.0),
             scale: lerp(REST_SCALE, 1.0, grown),
         };
@@ -704,62 +811,97 @@ pub fn show(
         if let Some(from) = timeline.count_from(index) {
             let above = item.content_height() / 2.0 * place.scale + COUNT_ABOVE * font_size;
             let middle = place.center - vec2(0.0, above);
-            paint_count(
-                &painter,
-                middle,
-                font_size,
-                edge,
-                now - from,
-                block.start - now,
-            );
+            let (elapsed, left) = (now - from, block.start - now);
+            paint_count(painter, middle, font_size, edge, elapsed, left, style);
         }
 
         for (level, (opacity, blur)) in LADDER.iter().enumerate().skip(1) {
-            let alpha = levels[level] * opacity * edge * DIM_ALPHA;
+            let blur = blur * percent(style.blur);
+            let alpha = levels[level] * opacity * edge * dim_alpha;
             if alpha > 0.004
                 && let Some((texture, area)) =
-                    blurred(ui.ctx(), item.key, &item.galley, blur * font_size)
+                    blurred(painter.ctx(), item.key, &item.galley, blur * font_size)
             {
-                let tint = pal().text.gamma_multiply(alpha);
+                let tint = color.gamma_multiply(alpha);
                 painter.image(texture, place.rect(area), full_uv(), tint);
             }
             if alpha > 0.004
                 && let Some((meaning, key)) = &item.meaning
-                && let Some((texture, area)) =
-                    blurred(ui.ctx(), *key, meaning, blur * font_size * MEANING_SIZE)
+                && let Some((texture, area)) = blurred(
+                    painter.ctx(),
+                    *key,
+                    meaning,
+                    blur * font_size * MEANING_SIZE,
+                )
             {
-                let tint = pal().text.gamma_multiply(alpha);
+                let tint = color.gamma_multiply(alpha);
                 let area = item.meaning_place(place).rect(area);
                 painter.image(texture, area, full_uv(), tint);
             }
         }
 
         if let Some((meaning, _)) = &item.meaning {
-            let alpha = levels[0] * edge * lerp(DIM_ALPHA, MEANING_ALPHA, grown);
-            let color = pal().text.gamma_multiply(alpha);
-            paint_text(&painter, meaning, item.meaning_place(place), atlas, color);
+            let strength = lerp(dim_alpha, MEANING_ALPHA.max(dim_alpha), grown);
+            let color = color.gamma_multiply(levels[0] * edge * strength);
+            paint_text(painter, meaning, item.meaning_place(place), atlas, color);
         }
 
         let line = LineLook {
             item,
             place,
             letters: letters(&item.galley, atlas),
-            dim: pal().text.gamma_multiply(levels[0] * edge * DIM_ALPHA),
+            dim: color.gamma_multiply(levels[0] * edge * dim_alpha),
+            sung: lyric_color(style.sung),
+            glow: GLOW_ALPHA * percent(style.glow),
+            motion: percent(style.motion),
             lit: (1.0 - left) * edge,
         };
         let singing = now >= block.start && left < 1.0;
         match block.line {
             Some(source) if singing => line.paint_sung(
-                &painter,
-                &sung_words(&lyrics.synced[source], block.end),
+                painter,
+                &sung_words(&self.lyrics.synced[source], block.end),
                 now,
             ),
             None if singing => {
-                line.paint_break(&painter, now - block.start, block.end - block.start)
+                line.paint_break(painter, now - block.start, block.end - block.start)
             }
-            _ => line.paint_dim(&painter),
+            _ => line.paint_dim(painter),
         }
     }
+}
+
+/// The blocks to show two at a time and how strong each one is: the one being
+/// sung, the next one, and for a moment the one before, which it replaces.
+fn two_lines_at(timeline: &Timeline, now: f64) -> Vec<(usize, f32)> {
+    let current = timeline.focus(now);
+    let elapsed = now - timeline.blocks[current].start;
+    let mut shown = vec![(current, 1.0)];
+    let next = timeline.blocks.get(current + 1);
+    // In quick songs the next line has to be there before it is sung.
+    let secs = next.map_or(FOCUS_SECS, |next| {
+        FOCUS_SECS.min((next.start - timeline.blocks[current].start) / 2.0)
+    });
+    // Nothing is replaced at the start of the song.
+    let gone = if current == 0 || secs <= 0.0 {
+        1.0
+    } else {
+        EASE.over(elapsed, secs)
+    };
+    if gone < 1.0 {
+        shown.push((current - 1, 1.0 - gone));
+    }
+    if next.is_some() {
+        let come = if current == 0 || secs <= 0.0 {
+            1.0
+        } else {
+            EASE.over(elapsed - secs, secs)
+        };
+        if come > 0.0 {
+            shown.push((current + 1, come));
+        }
+    }
+    shown
 }
 
 /// How brightly each dot is lit, left to right, `left` seconds before the
@@ -777,6 +919,7 @@ fn paint_count(
     strength: f32,
     elapsed: f64,
     left: f64,
+    style: &LyricStyle,
 ) {
     let shown = strength * EASE.over(elapsed, COUNT_FADE) * (1.0 - EASE.over(-left, COUNT_FADE));
     if shown <= 0.0 {
@@ -786,9 +929,9 @@ fn paint_count(
     for (dot, lit) in count_levels(left).into_iter().enumerate() {
         let x = (dot as f32 - (COUNT_DOTS - 1) as f32 / 2.0) * COUNT_STEP * font_size;
         let center = middle + vec2(x, 0.0);
-        let dim = pal().text.gamma_multiply(shown * DIM_ALPHA * 0.5);
+        let dim = lyric_color(style.unsung).gamma_multiply(shown * COUNT_DIM);
         painter.circle_filled(center, radius * 0.6, dim);
-        let color = pal().accent.gamma_multiply(shown * lit);
+        let color = lyric_color(style.sung).gamma_multiply(shown * lit);
         painter.circle_filled(center, radius * lerp(0.6, 1.0, lit), color);
     }
 }
@@ -838,15 +981,15 @@ fn layout(
     meaning: Option<&str>,
     width: f32,
     size: f32,
-    look: LyricFont,
+    look: LyricLook,
 ) -> Laid {
     let (text, font) = match line {
-        Some(line) => (line.trim(), lyric_bold(size, look)),
+        Some(line) => (line.trim(), lyric_bold(size, look.font)),
         None => (BREAK_ICON, solid_icon(size)),
     };
     // Thai has no spaces between words, so wrapping can split a word.
     // Shrink a long line first and wrap only if it is still too wide.
-    let max_width = width * 0.92;
+    let max_width = width * MAX_WIDTH;
     // Measured small: every size used fills the font texture with new letters,
     // which is also why lines only shrink in steps.
     let sample = FontId::new(MEASURE_SIZE, font.family.clone());
@@ -865,7 +1008,7 @@ fn layout(
     };
     let (galley, key) = centered(text, font);
     // One size for all of them, however much their lines shrink.
-    let meaning_font = lyric_bold((size * MEANING_SIZE).floor(), look);
+    let meaning_font = lyric_bold((size * MEANING_SIZE).floor(), look.font);
     let meaning = meaning.map(|text| centered(text, meaning_font));
     let mut laid = Laid {
         font_size,
@@ -877,7 +1020,8 @@ fn layout(
         height: 0.0,
         galley,
     };
-    laid.height = laid.content_height() + size * LINE_PADDING * 2.0;
+    let padding = LINE_PADDING * percent(look.style.spacing);
+    laid.height = laid.content_height() + size * padding * 2.0;
     laid
 }
 
@@ -888,6 +1032,12 @@ struct LineLook<'a> {
     letters: Vec<Letter>,
     /// Colour of what is not sung.
     dim: Color32,
+    /// Colour of what is sung.
+    sung: Color32,
+    /// Strength of the glow behind it.
+    glow: f32,
+    /// How far letters move; 1 is as usual.
+    motion: f32,
     /// Strength of what is sung: it fades once the line is over.
     lit: f32,
 }
@@ -909,7 +1059,7 @@ impl LineLook<'_> {
         let mut dim = Mesh::default();
         let mut lit = Mesh::default();
         let mut glow = vec![0.0_f32; self.letters.len()];
-        let color = pal().accent.gamma_multiply(self.lit);
+        let color = self.sung.gamma_multiply(self.lit);
 
         for (word, pop) in words.iter().zip(&pops) {
             let elapsed = now - word.start;
@@ -936,7 +1086,8 @@ impl LineLook<'_> {
 
                 let (lift, scale) = letter_lift(elapsed, letter_wave(order, word), word.held);
                 // The lift eases out with the colour when the line is over.
-                let lift = lift * self.lit * self.item.font_size;
+                let lift = lift * self.motion * self.lit * self.item.font_size;
+                let scale = lerp(1.0, scale, self.motion);
                 let pivot = letter.cell.center();
                 let moved = |p: Pos2| {
                     let p = pivot + (p - pivot) * scale - vec2(0.0, lift);
@@ -989,7 +1140,8 @@ impl LineLook<'_> {
                 {
                     let middle = (first.cell.left() + last.cell.right()) / 2.0;
                     let (shift, stretch) = pop(elapsed, self.item.font_size);
-                    Some((middle, shift, stretch))
+                    let stretch = lerp(1.0, stretch, self.motion);
+                    Some((middle, shift * self.motion, stretch))
                 }
                 _ => None,
             };
@@ -1000,7 +1152,7 @@ impl LineLook<'_> {
 
     /// The blurred line behind the sung letters, as strong as each one glows.
     fn paint_glow(&self, painter: &Painter, glow: &[f32]) {
-        if self.lit <= 0.0 || glow.iter().all(|alpha| *alpha <= 0.0) {
+        if self.lit * self.glow <= 0.0 || glow.iter().all(|alpha| *alpha <= 0.0) {
             return;
         }
         let sigma = GLOW_BLUR * self.item.font_size;
@@ -1031,7 +1183,7 @@ impl LineLook<'_> {
                 }
                 let strip = Rect::from_min_max(pos2(x0, top), pos2(x1, bottom));
                 let uv = |p: Pos2| ((p - area.min) / area.size()).to_pos2();
-                let color = |alpha: f32| pal().accent.gamma_multiply(alpha * GLOW_ALPHA * self.lit);
+                let color = |alpha: f32| self.sung.gamma_multiply(alpha * self.glow * self.lit);
                 push_quad(
                     &mut mesh,
                     self.place.rect(strip),
@@ -1065,10 +1217,11 @@ impl LineLook<'_> {
         let surface = |x: f32| 1.0 - filled + height * (x * std::f32::consts::TAU).sin();
 
         let sigma = GLOW_BLUR * self.item.font_size;
-        if let Some((texture, area)) =
-            blurred(painter.ctx(), self.item.key, &self.item.galley, sigma)
+        if self.glow > 0.0
+            && let Some((texture, area)) =
+                blurred(painter.ctx(), self.item.key, &self.item.galley, sigma)
         {
-            let color = pal().accent.gamma_multiply(lit * GLOW_ALPHA);
+            let color = self.sung.gamma_multiply(lit * self.glow);
             let soft = sigma / picture.height();
             let surface = |x: f32| {
                 let x = (area.left() + x * area.width() - picture.left()) / picture.width();
@@ -1085,7 +1238,7 @@ impl LineLook<'_> {
             );
             painter.add(Shape::mesh(mesh));
         }
-        let color = pal().accent.gamma_multiply(lit);
+        let color = self.sung.gamma_multiply(lit);
         let rect = self.place.rect(picture);
         let soft = 1.0 / (rect.height() * painter.ctx().pixels_per_point());
         let mesh = filled_mesh(TextureId::default(), rect, uv, color, soft, surface);
@@ -1134,7 +1287,8 @@ fn filled_mesh(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::LyricWord;
+    use crate::lyric_style::LyricPreset;
+    use crate::model::{LyricFont, LyricWord};
 
     fn lyrics(lines: &[(i64, &str)]) -> Lyrics {
         Lyrics {
@@ -1245,6 +1399,47 @@ mod tests {
     }
 
     #[test]
+    fn two_lines_take_turns() {
+        let song = lyrics(&[(1_000, "a"), (3_000, "b"), (3_400, "c"), (6_000, "d")]);
+        let timeline = Timeline::new(&song, Some(8.0));
+        // Before the song and once a change is over: the line and the next one.
+        assert_eq!(two_lines_at(&timeline, 0.0), [(0, 1.0), (1, 1.0)]);
+        assert_eq!(two_lines_at(&timeline, 5.0), [(2, 1.0), (3, 1.0)]);
+        assert_eq!(two_lines_at(&timeline, 7.0), [(3, 1.0)]);
+        for step in 0..160 {
+            let shown = two_lines_at(&timeline, f64::from(step) * 0.05);
+            // Lines sharing a place are never there together.
+            assert!(shown.len() <= 2, "{shown:?}");
+            assert!(shown.iter().all(|(_, s)| (0.0..=1.0).contains(s)));
+        }
+        // In quick songs the next line is there when its turn comes.
+        let shown = two_lines_at(&timeline, 3.399);
+        assert!(shown.iter().any(|(index, s)| *index == 2 && *s > 0.95));
+    }
+
+    #[test]
+    fn every_style_draws_the_whole_song() {
+        let song = lyrics(&[(7_000, "ที่นี่ office"), (9_000, "สองคน"), (10_000, "")]);
+        let timeline = Timeline::new(&song, Some(16.0));
+        let ctx = eframe::egui::Context::default();
+        setup(&ctx);
+        for preset in LyricPreset::ALL {
+            let look = LyricLook {
+                style: preset.style(),
+                ..LyricLook::default()
+            };
+            for step in 0..64 {
+                let position = f64::from(step) * 0.25;
+                let mut out = ctx.run_ui(Default::default(), |ui| {
+                    show(ui, &song, None, &timeline, position, 160.0, look);
+                });
+                assert!(!out.shapes.is_empty());
+                out.textures_delta.clear();
+            }
+        }
+    }
+
+    #[test]
     fn untimed_lines_share_the_time_between_their_words() {
         let line = LyricLine::new(1_000, "abcd ef");
         let words = sung_words(&line, 1.6);
@@ -1316,7 +1511,7 @@ mod tests {
         setup(&ctx);
         let mut out = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
             let line = |meaning| {
-                let look = LyricFont::Standard;
+                let look = LyricLook::default();
                 layout(
                     ui.painter(),
                     Some("Stand by me"),
@@ -1350,12 +1545,16 @@ mod tests {
         let ctx = eframe::egui::Context::default();
         setup(&ctx);
         let mut out = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
-            for (text, look) in [
+            for (text, font) in [
                 ("e\u{200B}i", LyricFont::Sarabun),
                 ("fำน", LyricFont::Sarabun),
                 ("fำน", LyricFont::Standard),
                 ("one\ntwo", LyricFont::Standard),
             ] {
+                let look = LyricLook {
+                    font,
+                    ..LyricLook::default()
+                };
                 let item = layout(ui.painter(), Some(text), None, 800.0, 40.0, look);
                 let line = LineLook {
                     letters: letters(&item.galley, vec2(1.0, 1.0)),
@@ -1366,6 +1565,9 @@ mod tests {
                     },
                     item: &item,
                     dim: pal().text,
+                    sung: pal().accent,
+                    glow: 1.0,
+                    motion: 1.0,
                     lit: 1.0,
                 };
                 let words = sung_words(&LyricLine::new(0, text), 2.0);

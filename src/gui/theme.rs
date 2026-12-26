@@ -8,6 +8,7 @@ use eframe::egui::{
     Visuals,
 };
 
+use crate::lyric_style::LyricColor;
 use crate::model::{LyricFont, ThemeChoice};
 
 /// Colours of one theme: neutral greys with a single accent colour.
@@ -30,6 +31,18 @@ pub struct Palette {
     pub red: Color32,
     /// Emoji sent from phones, in the order of `cheers::ICONS`.
     pub cheers: [Color32; 5],
+    pub lyrics: LyricColors,
+}
+
+/// Shades of the colours lyrics can have.
+pub struct LyricColors {
+    blue: Color32,
+    cyan: Color32,
+    purple: Color32,
+    pink: Color32,
+    red: Color32,
+    orange: Color32,
+    yellow: Color32,
 }
 
 pub const DARK: Palette = Palette {
@@ -54,6 +67,15 @@ pub const DARK: Palette = Palette {
         Color32::from_rgb(125, 211, 252),
         Color32::from_rgb(199, 244, 100),
     ],
+    lyrics: LyricColors {
+        blue: Color32::from_rgb(77, 159, 255),
+        cyan: Color32::from_rgb(34, 211, 238),
+        purple: Color32::from_rgb(180, 140, 255),
+        pink: Color32::from_rgb(255, 92, 180),
+        red: Color32::from_rgb(248, 113, 113),
+        orange: Color32::from_rgb(251, 146, 60),
+        yellow: Color32::from_rgb(255, 221, 51),
+    },
 };
 
 /// The accent is a darker green, because the bright one is unreadable on white.
@@ -80,6 +102,15 @@ pub const LIGHT: Palette = Palette {
         Color32::from_rgb(2, 132, 199),
         Color32::from_rgb(68, 110, 14),
     ],
+    lyrics: LyricColors {
+        blue: Color32::from_rgb(29, 78, 216),
+        cyan: Color32::from_rgb(14, 112, 140),
+        purple: Color32::from_rgb(126, 34, 206),
+        pink: Color32::from_rgb(190, 24, 93),
+        red: Color32::from_rgb(185, 28, 28),
+        orange: Color32::from_rgb(186, 60, 12),
+        yellow: Color32::from_rgb(140, 82, 4),
+    },
 };
 
 thread_local! {
@@ -198,6 +229,21 @@ pub fn lyric_bold(size: f32, font: LyricFont) -> FontId {
     match font {
         LyricFont::Standard => bold(size),
         LyricFont::Sarabun => FontId::new(size, FontFamily::Name(SARABUN_BOLD.into())),
+    }
+}
+
+pub fn lyric_color(color: LyricColor) -> Color32 {
+    let p = pal();
+    match color {
+        LyricColor::Text => p.text,
+        LyricColor::Accent => p.accent,
+        LyricColor::Blue => p.lyrics.blue,
+        LyricColor::Cyan => p.lyrics.cyan,
+        LyricColor::Purple => p.lyrics.purple,
+        LyricColor::Pink => p.lyrics.pink,
+        LyricColor::Red => p.lyrics.red,
+        LyricColor::Orange => p.lyrics.orange,
+        LyricColor::Yellow => p.lyrics.yellow,
     }
 }
 
@@ -326,6 +372,23 @@ mod tests {
             let contrast = (luminance(p.bg) + 0.05) / (luminance(front) + 0.05);
             assert!(contrast >= 3.0, "{front:?}: {contrast}");
         }
+    }
+
+    #[test]
+    fn lyric_colours_are_readable_in_both_themes() {
+        let luminance = |c: Color32| {
+            let c = egui::Rgba::from(c);
+            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+        };
+        for palette in [&DARK, &LIGHT] {
+            CURRENT.set(palette);
+            for color in LyricColor::ALL {
+                let (a, b) = (luminance(palette.bg), luminance(lyric_color(color)));
+                let contrast = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+                assert!(contrast >= 4.5, "{color:?}: {contrast}");
+            }
+        }
+        CURRENT.set(&DARK);
     }
 
     #[test]

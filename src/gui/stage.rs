@@ -16,8 +16,9 @@ use super::up_next;
 use super::widgets::*;
 use super::yuv::YuvPicture;
 use super::{Requests, View};
+use crate::lyric_style::LyricLook;
 use crate::lyrics::Translation;
-use crate::model::{LyricFont, Song};
+use crate::model::Song;
 use crate::state::Shared;
 use crate::video::Picture;
 
@@ -44,7 +45,7 @@ pub fn show(
         let hint = "กดปุ่ม “เนื้อเพลง” ด้านบนเพื่อค้นหา/โหลดใหม่";
         let position = view.engine.position_secs - song.lyrics_offset_secs();
         let translation = shown_translation(view, song);
-        let look = view.shared.lyric_font();
+        let look = view.shared.lyric_look();
         lyrics_view(
             ui,
             song,
@@ -80,7 +81,7 @@ pub fn show_display(
     } else {
         let position = view.engine.position_secs - song.lyrics_offset_secs();
         let translation = shown_translation(view, song);
-        let look = view.shared.lyric_font();
+        let look = view.shared.lyric_look();
         lyrics_view(
             ui,
             song,
@@ -277,7 +278,7 @@ fn lyrics_view(
     translation: Option<&Translation>,
     position_secs: f64,
     max_line: f32,
-    look: LyricFont,
+    look: LyricLook,
     missing_hint: Option<&str>,
 ) {
     let lyrics = &song.lyrics;
@@ -299,6 +300,8 @@ fn lyrics_view(
         } else {
             20.0
         };
+        let size = size * f32::from(look.style.size) / 100.0;
+        let color = lyric_color(look.style.unsung);
         egui::ScrollArea::vertical()
             .id_salt("plain_lyrics")
             .auto_shrink([false, false])
@@ -308,12 +311,12 @@ fn lyrics_view(
                         if line.trim().is_empty() {
                             ui.add_space(12.0);
                         } else {
-                            wrapped(ui, text(line, size, pal().text).font(lyric(size, look)));
+                            wrapped(ui, text(line, size, color).font(lyric(size, look.font)));
                             if let Some(meaning) = translation.and_then(|t| t.line(line)) {
                                 let size = size * 0.7;
                                 wrapped(
                                     ui,
-                                    text(meaning, size, pal().muted).font(lyric(size, look)),
+                                    text(meaning, size, pal().muted).font(lyric(size, look.font)),
                                 );
                                 ui.add_space(size * 0.4);
                             }

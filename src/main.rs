@@ -8,6 +8,7 @@ mod beat;
 mod config;
 mod gui;
 mod installer;
+mod lyric_style;
 mod lyrics;
 mod media;
 mod media_session;
