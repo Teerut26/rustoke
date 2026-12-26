@@ -1,8 +1,7 @@
-//! Side panel: theme, speakers, equalizer, separation, video quality, lyric font
-//! and style, translation, beat counter, QR code on the stage, singing score, cheers and
-//! YouTube login.
+//! Side panel with the settings, grouped into tabs: sound, lyrics, screen and singing.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
+use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use super::widgets::*;
@@ -14,6 +13,36 @@ use crate::sing::MODELS;
 use crate::state::TranslationSetting;
 use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Group {
+    #[default]
+    Sound,
+    Lyrics,
+    Screen,
+    Singing,
+}
+
+impl Group {
+    const ALL: [Self; 4] = [Self::Sound, Self::Lyrics, Self::Screen, Self::Singing];
+
+    fn icon_and_label(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Sound => (icons::SPEAKER_HIGH, "เสียง"),
+            Self::Lyrics => (icons::TEXT_AA, "เนื้อเพลง"),
+            Self::Screen => (icons::MONITOR, "หน้าจอ"),
+            Self::Singing => (icons::MICROPHONE_STAGE, "ร้องเพลง"),
+        }
+    }
+}
+
+fn group_tabs(ui: &mut Ui, selected: &mut Group) {
+    let tabs = Group::ALL.map(Group::icon_and_label);
+    let index = Group::ALL.iter().position(|group| group == selected);
+    if let Some(clicked) = icon_tabs(ui, &tabs, index.unwrap_or(0)) {
+        *selected = Group::ALL[clicked];
+    }
+}
 
 fn theme_section(ui: &mut Ui, view: &View) {
     ui.label(heading("ธีม", 14.0));
@@ -260,44 +289,54 @@ fn change_translation(view: &View, wanted: TranslationSetting) {
 
 #[derive(Default)]
 pub struct SettingsPanel {
+    /// Kept while the panel is closed, so it opens where it was left.
+    group: Group,
     model_error: Option<String>,
 }
 
 impl SettingsPanel {
     pub fn show(&mut self, ui: &mut Ui, view: &View) {
+        group_tabs(ui, &mut self.group);
+        ui.add_space(12.0);
         let height = ui.available_height().max(120.0);
+        // Each tab remembers how far it was scrolled.
         egui::ScrollArea::vertical()
-            .id_salt("settings_scroll")
+            .id_salt(("settings_scroll", self.group as usize))
             .auto_shrink([false, false])
             .max_height(height)
-            .show(ui, |ui| {
-                theme_section(ui, view);
-                divider(ui, 16.0);
-                output_section(ui, view);
-                divider(ui, 16.0);
-                equalizer_section(ui, view);
-                divider(ui, 16.0);
-                self.model_section(ui, view);
-                divider(ui, 16.0);
-                queue_limit_section(ui, view);
-                divider(ui, 16.0);
-                video_section(ui, view);
-                divider(ui, 16.0);
-                lyric_font_section(ui, view);
-                divider(ui, 16.0);
-                lyric_style_section(ui, view);
-                divider(ui, 16.0);
-                translation_section(ui, view);
-                divider(ui, 16.0);
-                beat_section(ui, view);
-                divider(ui, 16.0);
-                stage_qr_section(ui, view);
-                divider(ui, 16.0);
-                score_section(ui, view);
-                divider(ui, 16.0);
-                cheers_section(ui, view);
-                divider(ui, 16.0);
-                youtube_section(ui, view);
+            .show(ui, |ui| match self.group {
+                Group::Sound => {
+                    output_section(ui, view);
+                    divider(ui, 16.0);
+                    equalizer_section(ui, view);
+                    divider(ui, 16.0);
+                    self.model_section(ui, view);
+                }
+                Group::Lyrics => {
+                    lyric_font_section(ui, view);
+                    divider(ui, 16.0);
+                    lyric_style_section(ui, view);
+                    divider(ui, 16.0);
+                    translation_section(ui, view);
+                }
+                Group::Screen => {
+                    theme_section(ui, view);
+                    divider(ui, 16.0);
+                    video_section(ui, view);
+                    divider(ui, 16.0);
+                    beat_section(ui, view);
+                    divider(ui, 16.0);
+                    stage_qr_section(ui, view);
+                }
+                Group::Singing => {
+                    score_section(ui, view);
+                    divider(ui, 16.0);
+                    queue_limit_section(ui, view);
+                    divider(ui, 16.0);
+                    cheers_section(ui, view);
+                    divider(ui, 16.0);
+                    youtube_section(ui, view);
+                }
             });
     }
 
@@ -447,6 +486,45 @@ fn login_code_card(ui: &mut Ui, code: &str, url: &str) {
 mod tests {
     use super::*;
     use eframe::egui::{Event, Modifiers, OutputCommand, PointerButton, Pos2, RawInput};
+
+    #[test]
+    fn every_tab_can_be_picked_and_fits_the_panel() {
+        const WIDTH: f32 = 320.0;
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        let mut group = Group::default();
+        let mut time = 0.0;
+        let mut frame = |events, group: &mut Group| {
+            time += 0.05;
+            let input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, [WIDTH, 400.0].into())),
+                time: Some(time),
+                events,
+                ..RawInput::default()
+            };
+            let mut used = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(input, |ui| {
+                group_tabs(ui, group);
+                used = ui.min_rect();
+            });
+            out.textures_delta.clear();
+            assert!(used.right() <= WIDTH + 0.5, "{used}");
+        };
+        frame(vec![], &mut group);
+        for (index, wanted) in Group::ALL.into_iter().enumerate().rev() {
+            let pos = Pos2::new(WIDTH / 4.0 * (index as f32 + 0.5), 20.0);
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::default(),
+            };
+            frame(vec![Event::PointerMoved(pos)], &mut group);
+            frame(vec![button(true)], &mut group);
+            frame(vec![button(false)], &mut group);
+            assert_eq!(group, wanted);
+        }
+    }
 
     #[test]
     fn opening_the_login_page_also_copies_the_code() {

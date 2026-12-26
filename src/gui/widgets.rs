@@ -1,9 +1,9 @@
 //! Reusable buttons, labels and containers so every screen looks the same.
 
 use eframe::egui::{
-    self, Align, Button, Color32, CornerRadius, Frame, Label, Layout, Margin, Response, RichText,
-    Sense, Stroke, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2, ViewportCommand, WidgetText,
-    text_edit::TextEditState,
+    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin,
+    Response, RichText, Role, Sense, Stroke, StrokeKind, TextStyle, TextWrapMode, Ui, UiBuilder,
+    Vec2, ViewportCommand, WidgetInfo, WidgetText, text_edit::TextEditState,
 };
 use egui_phosphor::regular as icons;
 
@@ -288,6 +288,60 @@ pub fn segmented(ui: &mut Ui, options: &[(&str, &str)], selected: usize) -> Opti
         clicked
     })
     .inner
+}
+
+/// Equal-width tabs, each an icon above its name. Returns the clicked index.
+pub fn icon_tabs(ui: &mut Ui, tabs: &[(&str, &str)], selected: usize) -> Option<usize> {
+    let gap = 4.0;
+    let count = tabs.len() as f32;
+    let width = (ui.available_width() - gap * (count - 1.0)) / count;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        let mut clicked = None;
+        for (index, (icon, label)) in tabs.iter().enumerate() {
+            if icon_tab(ui, width, icon, label, index == selected).clicked() {
+                clicked = Some(index);
+            }
+        }
+        clicked
+    })
+    .inner
+}
+
+fn icon_tab(ui: &mut Ui, width: f32, icon: &str, label: &str, active: bool) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 52.0), Sense::click());
+    response.widget_info(|| WidgetInfo::selected(Role::Tab, true, active, label));
+    let highlighted = response.hovered() || response.has_focus();
+    let (color, fill, border) = if active {
+        let accent = pal().accent;
+        (accent, alpha(accent, 16), alpha(accent, 50))
+    } else if highlighted {
+        (pal().text, Color32::TRANSPARENT, pal().border)
+    } else {
+        (pal().muted, Color32::TRANSPARENT, Color32::TRANSPARENT)
+    };
+    let border = if response.has_focus() { color } else { border };
+    let painter = ui.painter();
+    let radius = CornerRadius::same(8);
+    painter.rect(
+        rect,
+        radius,
+        fill,
+        Stroke::new(1.0, border),
+        StrokeKind::Inside,
+    );
+    let centre = rect.center();
+    for (y, words, size) in [(-9.0, icon, 20.0), (14.0, label, 12.5)] {
+        let font = FontId::proportional(size);
+        painter.text(
+            centre + Vec2::new(0.0, y),
+            Align2::CENTER_CENTER,
+            words,
+            font,
+            color,
+        );
+    }
+    response
 }
 
 /// Separator with even space around it.

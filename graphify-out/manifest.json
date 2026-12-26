@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798307723.5797749,
-    "seen": 1798307763.293813,
-    "ast_hash": "26dc6b83c0f94b6649dfd981e45da200",
+    "mtime": 1798308436.959007,
+    "seen": 1798308486.464946,
+    "ast_hash": "b0f96417487291af34e1d78cdbea7e1e",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/gui/settings_panel.rs": {
-    "mtime": 1798307566.0009885,
-    "seen": 1798307763.293725,
-    "ast_hash": "14d155cae993e137edf9920e383df5e1",
+    "mtime": 1798308436.9583597,
+    "seen": 1798308486.4648588,
+    "ast_hash": "0c13947671a02066a2d5bae511c9c053",
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/gui/widgets.rs": {
-    "mtime": 1798172150.3634863,
-    "seen": 1798172581.217838,
-    "ast_hash": "4ceef262537b3fbb4e0e7a108824360b",
+    "mtime": 1798308492.6790109,
+    "seen": 1798308496.6725209,
+    "ast_hash": "bac1022935b2197d7b424e16f33d501f",
     "semantic_hash": ""
   },
   "src/installer/cloudflared.rs": {
