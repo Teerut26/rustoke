@@ -28,6 +28,8 @@ pub struct Palette {
     /// Text on top of `accent`.
     pub accent_ink: Color32,
     pub red: Color32,
+    /// Emoji sent from phones, in the order of `cheers::ICONS`.
+    pub cheers: [Color32; 5],
 }
 
 pub const DARK: Palette = Palette {
@@ -45,6 +47,13 @@ pub const DARK: Palette = Palette {
     accent: Color32::from_rgb(199, 244, 100),
     accent_ink: Color32::from_rgb(16, 16, 17),
     red: Color32::from_rgb(248, 113, 113),
+    cheers: [
+        Color32::from_rgb(250, 204, 21),
+        Color32::from_rgb(248, 113, 113),
+        Color32::from_rgb(251, 146, 60),
+        Color32::from_rgb(125, 211, 252),
+        Color32::from_rgb(199, 244, 100),
+    ],
 };
 
 /// The accent is a darker green, because the bright one is unreadable on white.
@@ -63,6 +72,14 @@ pub const LIGHT: Palette = Palette {
     accent: Color32::from_rgb(68, 110, 14),
     accent_ink: Color32::from_rgb(255, 255, 255),
     red: Color32::from_rgb(185, 28, 28),
+    // Deeper, because pale ones vanish on white.
+    cheers: [
+        Color32::from_rgb(178, 118, 4),
+        Color32::from_rgb(220, 38, 38),
+        Color32::from_rgb(224, 82, 10),
+        Color32::from_rgb(2, 132, 199),
+        Color32::from_rgb(68, 110, 14),
+    ],
 };
 
 thread_local! {
@@ -88,20 +105,6 @@ pub fn begin_frame(ui: &mut Ui, choice: ThemeChoice) {
     });
     // `ui` was made before the theme was set.
     ui.set_style(ctx.global_style());
-}
-
-/// Draw with `palette`, then go back to the colours used before.
-pub fn with_palette<R>(palette: &'static Palette, draw: impl FnOnce() -> R) -> R {
-    let before = CURRENT.replace(palette);
-    let result = draw();
-    CURRENT.set(before);
-    result
-}
-
-/// Draw the contents of `ui` in the dark theme, including egui's own widgets.
-pub fn dark<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> R) -> R {
-    *ui.visuals_mut() = ui.ctx().style_of(Theme::Dark).visuals.clone();
-    with_palette(&DARK, || draw(ui))
 }
 
 const SOLID_ICONS: &str = "phosphor-fill";
@@ -273,7 +276,7 @@ mod tests {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui.ctx().fonts_mut(|fonts| {
                 let font = FontId::proportional(32.0);
-                let icons = crate::gui::cheers::LOOK.map(|(icon, _)| icon);
+                let icons = crate::gui::cheers::ICONS;
                 for symbol in icons.into_iter().chain([crate::gui::karaoke::BREAK_ICON]) {
                     assert!(fonts.has_glyphs(&font, symbol), "no glyph for {symbol:?}");
                 }
@@ -283,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn choice_sets_the_colours_and_the_stage_stays_dark() {
+    fn choice_sets_the_colours() {
         let ctx = egui::Context::default();
         setup(&ctx);
         for (choice, system, expected) in [
@@ -300,13 +303,6 @@ mod tests {
                 begin_frame(ui, choice);
                 assert_eq!(pal().bg, expected.bg);
                 assert_eq!(ui.visuals().panel_fill, expected.bg);
-                ui.scope(|ui| {
-                    dark(ui, |ui| {
-                        assert_eq!(pal().bg, DARK.bg);
-                        assert_eq!(ui.visuals().panel_fill, DARK.bg);
-                    });
-                });
-                assert_eq!(pal().bg, expected.bg);
             });
             out.textures_delta.clear();
         }
@@ -324,6 +320,11 @@ mod tests {
                 let contrast = (luminance(back) + 0.05) / (luminance(front) + 0.05);
                 assert!(contrast >= 4.5, "{front:?} on {back:?}: {contrast}");
             }
+        }
+        // Large symbols need less.
+        for front in p.cheers {
+            let contrast = (luminance(p.bg) + 0.05) / (luminance(front) + 0.05);
+            assert!(contrast >= 3.0, "{front:?}: {contrast}");
         }
     }
 

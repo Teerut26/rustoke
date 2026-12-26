@@ -284,34 +284,20 @@ impl eframe::App for RustokeApp {
                 )
                 .show(ui, |ui| self.side_panel(ui, tab, &view, &mut requests));
         }
-        // Songs are always sung on a dark stage; the start screen follows the theme.
-        let stage_palette = match view.page() {
-            Page::Score(_) | Page::Song(_) | Page::Next(_) => &DARK,
-            Page::Idle => pal(),
-        };
         let stage = egui::CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(stage_palette.bg)
+                    .fill(pal().bg)
                     .inner_margin(Margin::symmetric(24, 20)),
             )
             .show(ui, |ui| {
                 ui.set_opacity(opacity);
                 match view.page() {
-                    Page::Score(card) => dark(ui, |ui| score::show(ui, &view, card, true)),
+                    Page::Score(card) => score::show(ui, &view, card, true),
                     Page::Song(song) => {
-                        dark(ui, |ui| {
-                            stage::show(
-                                ui,
-                                &view,
-                                song,
-                                &self.picture,
-                                &mut self.qr,
-                                &mut requests,
-                            );
-                        });
+                        stage::show(ui, &view, song, &self.picture, &mut self.qr, &mut requests);
                     }
-                    Page::Next(song) => dark(ui, |ui| idle::show_next(ui, &view, song)),
+                    Page::Next(song) => idle::show_next(ui, &view, song),
                     Page::Idle => {
                         // The side panel already shows the QR code when it is open.
                         let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
@@ -332,7 +318,7 @@ impl eframe::App for RustokeApp {
                 opacity,
             );
         }
-        with_palette(stage_palette, || cheers::paint(&ctx, stage, &reactions));
+        cheers::paint(&ctx, stage, &reactions);
 
         if requests.open_add {
             self.add.open();

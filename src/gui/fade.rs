@@ -32,7 +32,7 @@ impl Fade {
             return 1.0;
         };
         let left = 1.0 - ((now - since) / FADE_SECS).clamp(0.0, 1.0);
-        // Quick at first, so that the screen is never dark for long.
+        // Quick at first, so that the screen is never empty for long.
         (1.0 - left * left) as f32
     }
 }

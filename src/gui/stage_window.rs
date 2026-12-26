@@ -1,5 +1,5 @@
 //! Separate window for the singers: the song and its lyrics or video, without
-//! any controls. Meant to be dragged to a second screen. Dark in every theme.
+//! any controls. Meant to be dragged to a second screen.
 
 use eframe::egui::{
     self, CentralPanel, Frame, Key, Margin, PointerButton, Ui, ViewportBuilder, ViewportCommand,
@@ -38,26 +38,22 @@ pub fn show(
         CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(DARK.bg)
+                    .fill(pal().bg)
                     .inner_margin(Margin::symmetric(32, 24)),
             )
             .show(ui, |ui| {
                 ui.set_opacity(opacity);
                 // Keeps layout memory apart from the same widgets in the main window.
-                ui.push_id("stage_window", |ui| {
-                    dark(ui, |ui| match view.page() {
-                        Page::Score(card) => score::show(ui, view, card, false),
-                        Page::Song(song) => stage::show_display(ui, view, song, picture, qr),
-                        Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
-                            next_song(ui, song, 1.7);
-                        }),
-                        Page::Idle => idle(ui, view, qr),
-                    })
+                ui.push_id("stage_window", |ui| match view.page() {
+                    Page::Score(card) => score::show(ui, view, card, false),
+                    Page::Song(song) => stage::show_display(ui, view, song, picture, qr),
+                    Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
+                        next_song(ui, song, 1.7);
+                    }),
+                    Page::Idle => idle(ui, view, qr),
                 });
             });
-        with_palette(&DARK, || {
-            cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);
-        });
+        cheers::paint(ui.ctx(), ui.ctx().content_rect(), reactions);
         !ui.input(|i| i.viewport().close_requested())
     })
 }

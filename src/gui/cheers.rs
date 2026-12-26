@@ -1,19 +1,19 @@
 //! Cheers from phones, floating up over the karaoke picture.
 
-use eframe::egui::{self, Align2, Color32, FontId, Id, LayerId, Order, Painter, Rect, pos2};
+use eframe::egui::{self, Align2, FontId, Id, LayerId, Order, Painter, Rect, pos2};
 use egui_phosphor::regular as icons;
 
 use super::theme::*;
 use crate::state::{REACTION_LIFE, Reaction};
 
-/// Icon and colour of each kind, in the order of `reactions::KINDS`. The app's
+/// Icon of each kind, in the order of `reactions::KINDS`. The app's
 /// fonts have no emoji, so the screen draws the matching icons.
-pub const LOOK: [(&str, Color32); 5] = [
-    (icons::HANDS_CLAPPING, Color32::from_rgb(250, 204, 21)),
-    (icons::HEART, Color32::from_rgb(248, 113, 113)),
-    (icons::FIRE, Color32::from_rgb(251, 146, 60)),
-    (icons::SMILEY, Color32::from_rgb(125, 211, 252)),
-    (icons::CONFETTI, DARK.accent),
+pub const ICONS: [&str; 5] = [
+    icons::HANDS_CLAPPING,
+    icons::HEART,
+    icons::FIRE,
+    icons::SMILEY,
+    icons::CONFETTI,
 ];
 
 /// Draw over the lyrics or video in `area`, on top of what is there.
@@ -27,7 +27,7 @@ pub fn paint(ctx: &egui::Context, area: Rect, reactions: &[Reaction]) {
     for reaction in reactions {
         let age = reaction.born.elapsed().as_secs_f32() / REACTION_LIFE.as_secs_f32();
         let age = age.clamp(0.0, 1.0);
-        let (emoji, color) = LOOK[reaction.kind];
+        let (emoji, color) = (ICONS[reaction.kind], pal().cheers[reaction.kind]);
         // Spread the cheers over the width; the same one keeps its column.
         let column = (reaction.seq as f32 * 0.618_034).fract();
         let x = area.left() + area.width() * (0.08 + 0.84 * column);
