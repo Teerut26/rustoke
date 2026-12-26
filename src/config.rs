@@ -69,6 +69,8 @@ struct SavedSettings {
     #[serde(default)]
     beat_counter_off: bool,
     #[serde(default)]
+    stage_qr: bool,
+    #[serde(default)]
     scoring_off: bool,
     /// Seconds; 0 waits for someone to go on.
     score_secs: Option<u32>,
@@ -207,6 +209,20 @@ pub fn load_saved_beat_counter_off() -> bool {
 pub fn save_beat_counter_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "beat_counter_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าตัวนับจังหวะไม่สำเร็จ: {e}"))
+}
+
+/// Whether the host wants the QR code on the stage while a song plays.
+pub fn load_saved_stage_qr() -> bool {
+    load_stage_qr_from(&saved_settings_path())
+}
+
+fn load_stage_qr_from(path: &Path) -> bool {
+    read_settings(path).is_some_and(|s| s.stage_qr)
+}
+
+pub fn save_stage_qr(on: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "stage_qr", on.into())
+        .map_err(|e| format!("บันทึกการตั้งค่า QR Code บนจอไม่สำเร็จ: {e}"))
 }
 
 /// Whether the host turned the singing score off.
@@ -483,6 +499,22 @@ mod tests {
         let c = Config::parse_args(vec!["rustoke".into(), "--port=7000".into()]).unwrap();
         assert_eq!(c.port, 7000);
         assert!(c.cache_root.ends_with("p7000/cache"));
+    }
+
+    #[test]
+    fn stage_qr_is_off_until_turned_on() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert!(!load_stage_qr_from(&path));
+        write_setting(&path, "use_lan_link", true.into()).unwrap();
+        assert!(!load_stage_qr_from(&path));
+        write_setting(&path, "stage_qr", true.into()).unwrap();
+        assert!(load_stage_qr_from(&path));
+        write_setting(&path, "stage_qr", false.into()).unwrap();
+        assert!(!load_stage_qr_from(&path));
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

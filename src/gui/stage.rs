@@ -9,6 +9,7 @@ use egui_phosphor::regular as icons;
 use super::beat_counter;
 use super::karaoke::{self, Timeline};
 use super::lyrics_dialog::LyricsTarget;
+use super::qr_panel::QrPanel;
 use super::singing;
 use super::theme::*;
 use super::up_next;
@@ -31,6 +32,7 @@ pub fn show(
     view: &View,
     song: &Song,
     picture: &VideoPicture,
+    qr: &mut QrPanel,
     requests: &mut Requests,
 ) {
     header(ui, view, song, requests);
@@ -56,10 +58,17 @@ pub fn show(
     beat_counter::show(ui, area, view, song, true);
     up_next::show(ui, area, view);
     singing::show(ui, area, view);
+    qr.show_on_stage(ui, area, view);
 }
 
 /// The stage without controls, for the separate karaoke window.
-pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPicture) {
+pub fn show_display(
+    ui: &mut Ui,
+    view: &View,
+    song: &Song,
+    picture: &VideoPicture,
+    qr: &mut QrPanel,
+) {
     ui.vertical_centered(|ui| {
         truncated(ui, heading(&song.title, 26.0));
         truncated(ui, text(song_meta(song), 17.0, pal().muted));
@@ -85,6 +94,7 @@ pub fn show_display(ui: &mut Ui, view: &View, song: &Song, picture: &VideoPictur
     beat_counter::show(ui, area, view, song, false);
     up_next::show(ui, area, view);
     singing::show(ui, area, view);
+    qr.show_on_stage(ui, area, view);
 }
 
 fn song_meta(song: &Song) -> String {

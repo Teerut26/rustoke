@@ -1,5 +1,6 @@
 //! Side panel: theme, speakers, equalizer, separation, video quality, lyric font,
-//! translation, beat counter, singing score, cheers and YouTube login.
+//! translation, beat counter, QR code on the stage, singing score, cheers and
+//! YouTube login.
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 
@@ -153,6 +154,20 @@ fn beat_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
+fn stage_qr_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("QR Code ระหว่างร้องเพลง", 14.0));
+    let mut on = view.shared.stage_qr();
+    let label = text("แสดง QR Code ที่มุมบนซ้าย", 12.5, pal().text);
+    if ui.checkbox(&mut on, label).changed()
+        && let Err(error) = view.shared.set_stage_qr(on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(4.0);
+    let hint = "ให้สแกนเพิ่มเพลงได้ตลอดทั้งเพลง · แสดงทั้งจอหลักและจอคาราโอเกะ มีผลทันที";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
 fn score_section(ui: &mut Ui, view: &View) {
     ui.label(heading("คะแนนร้องเพลง", 14.0));
     let mut on = view.shared.scoring();
@@ -264,6 +279,8 @@ impl SettingsPanel {
                 translation_section(ui, view);
                 divider(ui, 16.0);
                 beat_section(ui, view);
+                divider(ui, 16.0);
+                stage_qr_section(ui, view);
                 divider(ui, 16.0);
                 score_section(ui, view);
                 divider(ui, 16.0);

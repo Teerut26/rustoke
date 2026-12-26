@@ -47,7 +47,7 @@ pub fn show(
                 ui.push_id("stage_window", |ui| {
                     dark(ui, |ui| match view.page() {
                         Page::Score(card) => score::show(ui, view, card, false),
-                        Page::Song(song) => stage::show_display(ui, view, song, picture),
+                        Page::Song(song) => stage::show_display(ui, view, song, picture, qr),
                         Page::Next(song) => centered_block(ui, "stage_next", 900.0, |ui| {
                             next_song(ui, song, 1.7);
                         }),

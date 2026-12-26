@@ -301,7 +301,14 @@ impl eframe::App for RustokeApp {
                     Page::Score(card) => dark(ui, |ui| score::show(ui, &view, card, true)),
                     Page::Song(song) => {
                         dark(ui, |ui| {
-                            stage::show(ui, &view, song, &self.picture, &mut requests);
+                            stage::show(
+                                ui,
+                                &view,
+                                song,
+                                &self.picture,
+                                &mut self.qr,
+                                &mut requests,
+                            );
                         });
                     }
                     Page::Next(song) => dark(ui, |ui| idle::show_next(ui, &view, song)),

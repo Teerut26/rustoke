@@ -1,7 +1,9 @@
-//! Side panel: QR code for the mobile remote.
+//! QR code for the mobile remote: the side panel, and the small card in the top
+//! left corner of the stage while a song plays.
 
 use eframe::egui::{
-    self, Color32, ColorImage, CornerRadius, Sense, TextureHandle, TextureOptions, Ui, Vec2,
+    self, Color32, ColorImage, CornerRadius, FontId, Rect, Sense, TextureHandle, TextureOptions,
+    Ui, Vec2, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -150,13 +152,56 @@ impl QrPanel {
         ui.label(text(limit, 12.5, pal().dim));
     }
 
-    fn qr_image(&mut self, ui: &mut Ui, data: &str, size: f32) {
+    /// Paint the code over the corner of `area`, if the host wants it there.
+    /// Nothing is shown until the link is ready.
+    pub fn show_on_stage(&mut self, ui: &Ui, area: Rect, view: &View) {
+        if !view.shared.stage_qr() {
+            return;
+        }
+        match Link::of(&view.server, self.use_lan) {
+            Link::Tunnel(url) | Link::Lan(url) | Link::Fallback(url) => {
+                self.paint_card(ui, area, url);
+            }
+            Link::Connecting => {}
+        }
+    }
+
+    fn paint_card(&mut self, ui: &Ui, area: Rect, url: &str) -> Option<Rect> {
+        let texture = self.texture(ui, url)?;
+        // Large enough to scan from a sofa, small enough to leave the lyrics alone.
+        let side = (area.height() * 0.18).clamp(96.0, 240.0);
+        let pad = side * 0.06;
+        let painter = ui.painter();
+        let font = FontId::proportional(side * 0.125);
+        let label = painter.layout_no_wrap("สแกนเพิ่มเพลง".to_owned(), font, pal().text);
+        let size = vec2(side + pad * 2.0, side + label.size().y + pad * 2.5);
+        let card = Rect::from_min_size(area.min, size);
+        // Keeps it readable over lyrics and video.
+        painter.rect_filled(card, CornerRadius::same(10), alpha(pal().bg, 225));
+        let code = Rect::from_min_size(card.min + Vec2::splat(pad), Vec2::splat(side));
+        egui::Image::new(texture)
+            .corner_radius(CornerRadius::same(6))
+            .paint_at(ui, code);
+        let at = pos2(
+            card.center().x - label.size().x / 2.0,
+            code.bottom() + pad * 0.5,
+        );
+        painter.galley(at, label, pal().text);
+        Some(card)
+    }
+
+    /// None when the link does not fit in a code.
+    fn texture(&mut self, ui: &Ui, data: &str) -> Option<&TextureHandle> {
         if self.cached.as_ref().is_none_or(|(url, _)| url != data) {
             let texture = qr_pixels(data)
                 .map(|image| ui.ctx().load_texture("qr", image, TextureOptions::LINEAR));
             self.cached = Some((data.to_string(), texture));
         }
-        let Some((_, Some(texture))) = &self.cached else {
+        self.cached.as_ref()?.1.as_ref()
+    }
+
+    fn qr_image(&mut self, ui: &mut Ui, data: &str, size: f32) {
+        let Some(texture) = self.texture(ui, data) else {
             ui.label(text("สร้าง QR Code ไม่สำเร็จ", 12.0, pal().red));
             return;
         };
@@ -193,6 +238,29 @@ fn qr_pixels(data: &str) -> Option<ColorImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::{Context, RawInput};
+
+    #[test]
+    fn stage_card_stays_in_its_corner() {
+        let ctx = Context::default();
+        setup(&ctx);
+        let mut out = ctx.run_ui(RawInput::default(), |ui| {
+            let mut qr = QrPanel {
+                use_lan: false,
+                cached: None,
+            };
+            let url = "https://some-rather-long-tunnel-name.trycloudflare.com";
+            for size in [vec2(416.0, 260.0), vec2(1870.0, 980.0)] {
+                let area = Rect::from_min_size(pos2(32.0, 80.0), size);
+                let card = qr.paint_card(ui, area, url).unwrap();
+                assert!(area.contains_rect(card), "{card:?} in {area:?}");
+                // The beat counter is below it, the singing note to its right.
+                assert!(card.height() < area.height() * 0.6);
+                assert!(card.width() < area.width() * 0.3);
+            }
+        });
+        out.textures_delta.clear();
+    }
 
     #[test]
     fn qr_image_has_quiet_zone_and_finder_pattern() {

@@ -112,6 +112,7 @@ pub struct Shared {
     lyric_font: Mutex<LyricFont>,
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
+    stage_qr: AtomicBool,
     scoring: scoring::Scoring,
     microphone: microphone::Microphone,
     equalizer: Mutex<EqSetting>,
@@ -180,6 +181,7 @@ impl Shared {
             lyric_font: Mutex::new(config::load_saved_lyric_font()),
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
+            stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
             equalizer: Mutex::new(EqSetting::default()),
             scoring: scoring::Scoring::new(
                 !config::load_saved_scoring_off(),
@@ -272,6 +274,17 @@ impl Shared {
     pub fn set_beat_counter(&self, on: bool) -> Result<(), String> {
         config::save_beat_counter_off(!on)?;
         self.beat_counter.store(on, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Whether the QR code stays on the stage while a song plays.
+    pub fn stage_qr(&self) -> bool {
+        self.stage_qr.load(Ordering::Relaxed)
+    }
+
+    pub fn set_stage_qr(&self, on: bool) -> Result<(), String> {
+        config::save_stage_qr(on)?;
+        self.stage_qr.store(on, Ordering::Relaxed);
         Ok(())
     }
 
