@@ -162,3 +162,120 @@ fn further_pages_skip_songs_already_listed() {
     assert_eq!(ids, ["a", "b", "c"]);
     assert!(m.more.is_none());
 }
+
+fn midi_model(songs: usize) -> Model {
+    let mut m = model(json!({ "server": { "midi_songs": songs } }));
+    m.mode = "midi".to_string();
+    m
+}
+
+fn list(m: &mut Model, id: &str) {
+    let page = json!({ "results": [{ "video_id": id, "title": id }], "more": "next" });
+    m.add_page(serde_json::from_value(page).unwrap());
+    m.searched = Some(m.listed().to_string());
+}
+
+#[test]
+fn the_midi_mode_is_offered_only_with_a_library() {
+    assert_eq!(render(&Model::default())["search"]["has_midi"], false);
+    assert_eq!(render(&model(json!({})))["search"]["has_midi"], false);
+    let search = render(&midi_model(1234))["search"].clone();
+    assert_eq!(search["has_midi"], true);
+    assert!(search["mode_hint"].as_str().unwrap().contains("1234 เพลง"));
+}
+
+#[test]
+fn selecting_midi_lists_the_library() {
+    let mut m = model(json!({ "server": { "midi_songs": 5 } }));
+    assert_eq!(m.set_mode("midi".to_string()).as_deref(), Some(""));
+    assert_eq!(m.set_mode("karaoke".to_string()), None);
+    m.query = " ลาวดวงเดือน ".to_string();
+    assert_eq!(
+        m.set_mode("midi".to_string()).as_deref(),
+        Some("ลาวดวงเดือน")
+    );
+}
+
+#[test]
+fn results_never_outlive_their_source() {
+    let mut m = model(json!({ "server": { "midi_songs": 5 } }));
+    m.query = "a".to_string();
+    // From a pasted playlist, so without a search to repeat.
+    list(&mut m, "youtube");
+    m.searched = None;
+    m.searching = true;
+    let before = m.search_id;
+    assert!(m.set_mode("midi".to_string()).is_some());
+    assert!(m.results.is_empty() && m.more.is_none() && !m.searching);
+    assert_ne!(
+        m.search_id, before,
+        "an answer on its way must not be listed"
+    );
+
+    list(&mut m, "midi-1");
+    assert_eq!(m.searched.as_deref(), Some("midi"));
+    assert_eq!(m.set_mode("video".to_string()).as_deref(), Some("a"));
+    assert!(m.results.is_empty());
+
+    // Both video modes list the same videos.
+    list(&mut m, "youtube");
+    assert_eq!(m.set_mode("video_karaoke".to_string()), None);
+    assert_eq!(m.results.len(), 1);
+}
+
+#[test]
+fn links_are_not_searched_in_the_midi_library() {
+    let mut m = model(json!({ "server": { "midi_songs": 5 } }));
+    m.query = "https://youtu.be/a".to_string();
+    assert_eq!(render(&m)["search"]["is_url"], true);
+    assert_eq!(m.set_mode("midi".to_string()), None);
+    let search = render(&m)["search"].clone();
+    assert_eq!(search["is_url"], false);
+    assert_eq!(search["submit_label"], "ค้นหา");
+    assert_eq!(search["status"], MIDI_LINK);
+}
+
+#[test]
+fn a_removed_library_falls_back_to_karaoke() {
+    let state = |songs: usize| {
+        serde_json::from_value(json!({ "server": { "midi_songs": songs } })).unwrap()
+    };
+    let mut m = midi_model(5);
+    list(&mut m, "midi-1");
+    m.set_state(state(4));
+    assert_eq!((m.mode.as_str(), m.results.len()), ("midi", 1));
+    m.set_state(state(0));
+    assert_eq!((m.mode.as_str(), m.results.len()), ("karaoke", 0));
+    assert_eq!(render(&m)["search"]["has_midi"], false);
+}
+
+#[test]
+fn midi_songs_are_worded_as_such() {
+    let mut m = model(json!({
+        "server": { "midi_songs": 5 },
+        "now_playing": {
+            "id": "1", "is_mine": true, "mode": "midi", "owner_name": "A",
+            "cuts_vocals": true, "vocal_pending": true, "vocal_percent": 0,
+        },
+        "queue": [
+            { "id": "2", "mode": "midi", "status": "downloading", "owner_name": "A" },
+            { "id": "3", "mode": "midi", "status": "ready", "progress_pct": 40 },
+        ],
+        "history": [{ "title": "T", "mode": "midi", "owner_name": "A" }],
+    }));
+    let v = render(&m);
+    assert_eq!(v["now"]["mode"], "MIDI");
+    assert_eq!(v["now"]["meta"], json!(["เพิ่มโดย A"]));
+    assert_eq!(v["now"]["remote"]["vocal_label"], "ทำนองนำ");
+    assert_eq!(v["now"]["remote"]["vocal"], "0%");
+    assert_eq!(v["queue"][0]["status"], "กำลังเตรียมเสียง");
+    assert_eq!(v["queue"][0]["meta"], json!(["เพิ่มโดย A", "MIDI"]));
+    assert_eq!(v["queue"][1]["status"], "พร้อมเล่น");
+    assert_eq!(v["history"][0]["meta"], json!(["A", "MIDI"]));
+    assert!(!added_message("midi").contains("ร้อง"));
+
+    m.data.as_mut().unwrap().now_playing.as_mut().unwrap().mode = "karaoke".to_string();
+    let remote = render(&m)["now"]["remote"].clone();
+    assert_eq!(remote["vocal_label"], "เสียงร้องนำ");
+    assert_eq!(remote["vocal"], "กำลังตัด…");
+}

@@ -81,7 +81,7 @@ impl Shared {
                 self.engine.set_speed((speed * 100.0).round() / 100.0);
             }
             Control::Vocal(step) => {
-                if !song.mode.cuts_vocals() {
+                if !song.has_vocal_level() {
                     return Err("เพลงนี้ปรับเสียงร้องนำไม่ได้".to_string());
                 }
                 let gain = now.vocal_gain + step as f32 * VOCAL_STEP;

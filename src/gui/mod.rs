@@ -174,7 +174,7 @@ impl RustokeApp {
                 let label = format!("{} เพิ่มเพลง", icons::PLUS);
                 if ui
                     .add(primary_btn(label, 13.5, [120.0, 34.0]))
-                    .on_hover_text("ค้นหาเพลงจาก YouTube หรือวางลิงก์เพื่อเพิ่มเข้าคิว")
+                    .on_hover_text("ค้นหาเพลงจาก YouTube หรือคลัง MIDI หรือวางลิงก์ เพื่อเพิ่มเข้าคิว")
                     .clicked()
                 {
                     requests.open_add = true;
@@ -236,6 +236,7 @@ impl eframe::App for RustokeApp {
         let ctx = ui.ctx().clone();
         theme::begin_frame(ui, self.shared.theme());
         self.add.poll();
+        self.settings.poll(&self.shared);
         self.handle_shortcuts(&ctx);
 
         let shared = self.shared.clone();

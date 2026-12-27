@@ -81,6 +81,10 @@ struct SavedSettings {
     equalizer: Option<SavedEqualizer>,
     output_device: Option<SavedDevice>,
     microphone: Option<SavedDevice>,
+    /// Folder of the MIDI karaoke library.
+    midi_folder: Option<PathBuf>,
+    /// SoundFont picked by the host; the downloaded one otherwise.
+    soundfont: Option<PathBuf>,
 }
 
 #[derive(Default, Debug, Serialize, Deserialize)]
@@ -275,6 +279,30 @@ fn load_score_secs_from(path: &Path) -> u32 {
 pub fn save_score_secs(secs: u32) -> Result<(), String> {
     write_setting(&saved_settings_path(), "score_secs", secs.into())
         .map_err(|e| format!("บันทึกเวลาแสดงคะแนนไม่สำเร็จ: {e}"))
+}
+
+/// Folder of the MIDI karaoke library.
+pub fn load_saved_midi_folder() -> Option<PathBuf> {
+    read_settings(&saved_settings_path())?.midi_folder
+}
+
+pub fn save_midi_folder(folder: Option<&Path>) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "midi_folder", path_value(folder))
+        .map_err(|e| format!("บันทึกโฟลเดอร์เพลง MIDI ไม่สำเร็จ: {e}"))
+}
+
+/// The SoundFont picked by the host, if not the downloaded one.
+pub fn load_saved_soundfont() -> Option<PathBuf> {
+    read_settings(&saved_settings_path())?.soundfont
+}
+
+pub fn save_soundfont(file: Option<&Path>) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "soundfont", path_value(file))
+        .map_err(|e| format!("บันทึกชุดเสียงไม่สำเร็จ: {e}"))
+}
+
+fn path_value(path: Option<&Path>) -> serde_json::Value {
+    path.map(|path| path.to_string_lossy().into_owned()).into()
 }
 
 /// Tone of the music, as chosen in the desktop GUI.

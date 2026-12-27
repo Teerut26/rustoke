@@ -8,6 +8,7 @@ use eframe::egui::{
 use egui_phosphor::regular as icons;
 
 use super::theme::*;
+use crate::model::PlayMode;
 
 // ---------------------------------------------------------------------
 // Text
@@ -48,8 +49,21 @@ pub fn with_duration(mut meta: String, duration_secs: Option<f64>) -> String {
     meta
 }
 
-pub fn artist_or_default(artist: &str) -> &str {
-    if artist.is_empty() { "YouTube" } else { artist }
+pub fn artist_or_default(artist: &str, mode: PlayMode) -> &str {
+    match mode {
+        _ if !artist.is_empty() => artist,
+        PlayMode::Midi => "ไม่ทราบศิลปิน",
+        _ => "YouTube",
+    }
+}
+
+/// What is being done to a song that cannot start yet.
+pub fn preparing_label(mode: PlayMode) -> &'static str {
+    // Nothing of a MIDI song is downloaded: its sound is made here.
+    match mode {
+        PlayMode::Midi => "กำลังเตรียมเสียง",
+        _ => "กำลังโหลด",
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

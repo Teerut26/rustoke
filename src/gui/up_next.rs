@@ -56,7 +56,7 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
         line("เพลงถัดไป", FontId::proportional(size * 0.9), pal().accent),
         line(&song.title, bold(size * 1.3), pal().text),
         line(
-            artist_or_default(&song.artist),
+            artist_or_default(&song.artist, song.mode),
             FontId::proportional(size),
             pal().muted,
         ),

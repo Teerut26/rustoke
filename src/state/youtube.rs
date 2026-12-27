@@ -135,6 +135,9 @@ impl Shared {
         mode: PlayMode,
         kind: SearchKind,
     ) -> Result<SearchPage, String> {
+        if mode == PlayMode::Midi {
+            return self.search_midi(raw_query);
+        }
         let q = raw_query.trim();
         if q.is_empty() {
             return Err("กรุณาพิมพ์ชื่อเพลงที่ต้องการค้นหา".to_string());
@@ -175,6 +178,9 @@ impl Shared {
         const MAX_TOKEN: usize = 8 * 1024;
         if token.is_empty() || token.len() > MAX_TOKEN {
             return Err("โหลดผลลัพธ์เพิ่มไม่ได้ ลองค้นหาใหม่อีกครั้ง".to_string());
+        }
+        if Self::is_midi_page(token) {
+            return self.search_midi_more(token);
         }
         self.ytm.search_more(token, kind).await
     }

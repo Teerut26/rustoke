@@ -1,6 +1,6 @@
 // Mirrors `View` in wasm/src/view.rs.
 
-export type Mode = 'karaoke' | 'video' | 'video_karaoke'
+export type Mode = 'karaoke' | 'video' | 'video_karaoke' | 'midi'
 
 export interface Install {
   installing: boolean
@@ -26,6 +26,7 @@ export interface Search {
   is_url: boolean
   mode: Mode
   mode_hint: string
+  has_midi: boolean
   key: string
   quota_left: number | null
   quota_limit: number | null
@@ -45,6 +46,7 @@ export interface RemoteControls {
   key: string
   speed: string
   vocal: string | null
+  vocal_label: string
   lyrics: string | null
 }
 

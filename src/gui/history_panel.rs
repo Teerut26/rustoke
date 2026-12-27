@@ -80,7 +80,7 @@ fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
         52.0,
         |ui| {
             truncated(ui, text(&entry.title, 13.5, pal().text)).on_hover_text(&entry.title);
-            let artist = artist_or_default(&entry.artist);
+            let artist = artist_or_default(&entry.artist, entry.mode);
             truncated(
                 ui,
                 text(

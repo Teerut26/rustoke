@@ -75,6 +75,8 @@ pub struct Server {
     pub tunnel_status: String,
     pub deps: Deps,
     pub install: Install,
+    /// Songs in the host's MIDI library.
+    pub midi_songs: usize,
 }
 
 #[derive(Deserialize, Default)]

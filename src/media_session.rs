@@ -13,7 +13,7 @@ use souvlaki::{
 };
 
 use crate::audio::EngineSnapshot;
-use crate::model::Song;
+use crate::model::{PlayMode, Song};
 use crate::state::Shared;
 
 const POLL: Duration = Duration::from_millis(200);
@@ -131,7 +131,7 @@ impl Session {
                 title: Some(&track.title),
                 artist: Some(&track.artist),
                 album: None,
-                cover_url: Some(&track.cover_url),
+                cover_url: track.cover_url.as_deref(),
                 duration: track.duration,
             })?;
             self.track = Some(track);
@@ -174,7 +174,7 @@ struct Track {
     song_id: String,
     title: String,
     artist: String,
-    cover_url: String,
+    cover_url: Option<String>,
     /// In whole seconds, so that rounding is not taken for a change.
     duration: Option<Duration>,
 }
@@ -191,7 +191,8 @@ impl Track {
             title: song.title.clone(),
             artist: song.artist.clone(),
             // The largest size that every video has without black bars.
-            cover_url: format!("https://i.ytimg.com/vi/{}/mqdefault.jpg", song.video_id),
+            cover_url: (song.mode != PlayMode::Midi)
+                .then(|| format!("https://i.ytimg.com/vi/{}/mqdefault.jpg", song.video_id)),
             duration: secs
                 .filter(|secs| *secs > 0.0)
                 .map(|secs| Duration::from_secs(secs.round() as u64)),

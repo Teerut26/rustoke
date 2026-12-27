@@ -1,4 +1,9 @@
-//! Side panel with the settings, grouped into tabs: sound, lyrics, screen and singing.
+//! Side panel with the settings, grouped into tabs: sound, MIDI, lyrics, screen and singing.
+
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use eframe::egui::{self, FontId, Label, RichText, Ui};
 use egui_phosphor::regular as icons;
@@ -10,7 +15,7 @@ use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
 use crate::sing::MODELS;
-use crate::state::TranslationSetting;
+use crate::state::{MidiStatus, Shared, TranslationSetting};
 use crate::video::VideoQuality;
 use crate::youtube_auth::Phase;
 
@@ -18,17 +23,25 @@ use crate::youtube_auth::Phase;
 enum Group {
     #[default]
     Sound,
+    Midi,
     Lyrics,
     Screen,
     Singing,
 }
 
 impl Group {
-    const ALL: [Self; 4] = [Self::Sound, Self::Lyrics, Self::Screen, Self::Singing];
+    const ALL: [Self; 5] = [
+        Self::Sound,
+        Self::Midi,
+        Self::Lyrics,
+        Self::Screen,
+        Self::Singing,
+    ];
 
     fn icon_and_label(self) -> (&'static str, &'static str) {
         match self {
             Self::Sound => (icons::SPEAKER_HIGH, "เสียง"),
+            Self::Midi => (icons::PIANO_KEYS, "MIDI"),
             Self::Lyrics => (icons::TEXT_AA, "เนื้อเพลง"),
             Self::Screen => (icons::MONITOR, "หน้าจอ"),
             Self::Singing => (icons::MICROPHONE_STAGE, "ร้องเพลง"),
@@ -238,7 +251,7 @@ fn score_section(ui: &mut Ui, view: &View) {
     ui.label(text("ไมค์ที่ใช้ฟังคนร้อง", 12.5, pal().muted));
     sound_controls::microphone(ui, view);
     ui.add_space(6.0);
-    let hint = "ฟังจากไมค์ที่เลือก เทียบทำนองและจังหวะกับนักร้องต้นฉบับ · เสียงประมวลผลในเครื่องและไม่ถูกเก็บไว้ · ใช้ได้เฉพาะโหมดที่ตัดเสียงร้อง (ไม่รวม “วิดีโอ (ไม่ตัดเสียง)”) · ยิ่งร้องใกล้ไมค์และเปิดลำโพงเบา คะแนนยิ่งแม่น · เปลี่ยนไมค์ระหว่างเพลง มีผลกับคะแนนเพลงถัดไป · ไมค์ของหูฟัง Bluetooth อาจทำให้เสียงเพลงในหูฟังแย่ลง";
+    let hint = "ฟังจากไมค์ที่เลือก เทียบทำนองและจังหวะกับนักร้องต้นฉบับ (เพลง MIDI เทียบกับทำนองนำ) · เสียงประมวลผลในเครื่องและไม่ถูกเก็บไว้ · ใช้ได้เฉพาะโหมดที่ตัดเสียงร้อง (ไม่รวม “วิดีโอ (ไม่ตัดเสียง)”) · ยิ่งร้องใกล้ไมค์และเปิดลำโพงเบา คะแนนยิ่งแม่น · เปลี่ยนไมค์ระหว่างเพลง มีผลกับคะแนนเพลงถัดไป · ไมค์ของหูฟัง Bluetooth อาจทำให้เสียงเพลงในหูฟังแย่ลง";
     wrapped(ui, text(hint, 12.0, pal().dim));
     if view.shared.scoring()
         && let Some(error) = view.shared.mic_error()
@@ -287,14 +300,208 @@ fn change_translation(view: &View, wanted: TranslationSetting) {
     }
 }
 
+/// What a file dialog was opened to choose.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pick {
+    Library,
+    SoundFont,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum MidiAction {
+    PickLibrary,
+    Rescan,
+    ForgetLibrary,
+    PickSoundFont,
+    DefaultSoundFont,
+}
+
+/// `picking`: a file dialog is open, and only one may be.
+fn library_section(ui: &mut Ui, library: &MidiStatus, picking: bool) -> Option<MidiAction> {
+    let mut action = None;
+    ui.label(heading("คลังเพลง MIDI (NCN / EMK)", 14.0));
+    ui.add_space(4.0);
+    match &library.folder {
+        Some(folder) => {
+            let path = folder.display().to_string();
+            truncated(ui, text(&path, 12.5, pal().text)).on_hover_text(&path);
+            if library.scanning {
+                spinner_line(ui, "กำลังสแกนเพลง...");
+            } else if library.error.is_none() {
+                let mut found = format!("พบ {} เพลง", library.songs);
+                if library.skipped > 0 {
+                    found.push_str(&format!(" · อ่านไม่ได้ {} ไฟล์", library.skipped));
+                }
+                wrapped(ui, text(found, 12.5, pal().muted));
+            }
+        }
+        None => {
+            wrapped(ui, text("ยังไม่ได้เลือกโฟลเดอร์", 12.5, pal().muted));
+        }
+    }
+    if let Some(error) = &library.error {
+        wrapped(ui, warning(error, 12.0));
+    }
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        if ui.add_enabled(!picking, small_btn("เลือกโฟลเดอร์")).clicked()
+        {
+            action = Some(MidiAction::PickLibrary);
+        }
+        if library.folder.is_none() {
+            return;
+        }
+        let rescan = ui.add_enabled(!library.scanning, small_btn("สแกนใหม่"));
+        let rescan = rescan.on_hover_text("อ่านโฟลเดอร์อีกครั้ง หลังเพิ่มหรือลบไฟล์เพลง");
+        if rescan.clicked() {
+            action = Some(MidiAction::Rescan);
+        }
+        let forget = ui.add_enabled(!picking, small_btn("เลิกใช้"));
+        if forget
+            .on_hover_text("เลิกใช้โฟลเดอร์นี้ ไฟล์เพลงไม่ถูกลบ")
+            .clicked()
+        {
+            action = Some(MidiAction::ForgetLibrary);
+        }
+    });
+    ui.add_space(4.0);
+    let hint = "รวมโฟลเดอร์ย่อยด้วย · ค้นหาและเพิ่มเพลงได้ในโหมด “MIDI” ทั้งจากเครื่องนี้และมือถือ";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+    action
+}
+
+/// `file`: the host's own SoundFont.
+fn soundfont_section(ui: &mut Ui, file: Option<&Path>, picking: bool) -> Option<MidiAction> {
+    let mut action = None;
+    ui.label(heading("ชุดเสียงดนตรี (SoundFont)", 14.0));
+    ui.add_space(4.0);
+    match file {
+        Some(file) => {
+            let name = file.file_name().unwrap_or(file.as_os_str());
+            truncated(ui, text(name.to_string_lossy(), 12.5, pal().text))
+                .on_hover_text(file.display().to_string());
+        }
+        None => {
+            truncated(
+                ui,
+                text("GeneralUser GS (โปรแกรมเตรียมให้)", 12.5, pal().text),
+            );
+        }
+    }
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .add_enabled(!picking, small_btn("เลือกไฟล์ .sf2"))
+            .clicked()
+        {
+            action = Some(MidiAction::PickSoundFont);
+        }
+        let own = ui.add_enabled(file.is_some() && !picking, small_btn("ใช้ชุดของโปรแกรม"));
+        if own.clicked() {
+            action = Some(MidiAction::DefaultSoundFont);
+        }
+    });
+    ui.add_space(4.0);
+    let hint = "มีผลกับเพลง MIDI ถัดไปที่เตรียมเสียง · ชุดของโปรแกรม (32 MB) จะดาวน์โหลดให้เองตอนเล่นเพลง MIDI ครั้งแรก";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+    action
+}
+
 #[derive(Default)]
 pub struct SettingsPanel {
     /// Kept while the panel is closed, so it opens where it was left.
     group: Group,
     model_error: Option<String>,
+    /// The file dialog that is open, and where its answer comes in.
+    picking: Option<(Pick, Receiver<Option<PathBuf>>)>,
+    library_error: Option<String>,
+    soundfont_error: Option<String>,
 }
 
 impl SettingsPanel {
+    /// Apply what was chosen in a file dialog, even if the panel was closed since.
+    pub fn poll(&mut self, shared: &Arc<Shared>) {
+        let Some((pick, chosen)) = &self.picking else {
+            return;
+        };
+        let pick = *pick;
+        let chosen = match chosen.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Ok(chosen) => chosen,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.picking = None;
+        // `None`: cancelled.
+        let Some(path) = chosen else {
+            return;
+        };
+        match pick {
+            Pick::Library => self.library_error = shared.set_midi_folder(Some(path)).err(),
+            Pick::SoundFont => self.soundfont_error = shared.set_soundfont(Some(path)).err(),
+        }
+    }
+
+    /// Open a file dialog. `poll` gets its answer.
+    fn pick(&mut self, ctx: &egui::Context, shared: &Shared, pick: Pick) {
+        if self.picking.is_some() {
+            return;
+        }
+        let mut dialog = rfd::AsyncFileDialog::new();
+        let current = match pick {
+            Pick::Library => shared.midi_status().folder,
+            Pick::SoundFont => shared
+                .soundfont()
+                .and_then(|file| file.parent().map(Path::to_path_buf)),
+        };
+        if let Some(folder) = current.filter(|folder| folder.is_dir()) {
+            dialog = dialog.set_directory(folder);
+        }
+        // macOS wants the dialog made on this thread; only its answer is awaited elsewhere.
+        let chosen: Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match pick {
+            Pick::Library => Box::pin(dialog.set_title("เลือกโฟลเดอร์เพลง MIDI").pick_folder()),
+            Pick::SoundFont => Box::pin(
+                dialog
+                    .set_title("เลือกชุดเสียงดนตรี")
+                    .add_filter("SoundFont", &["sf2", "SF2"])
+                    .pick_file(),
+            ),
+        };
+        let (tx, rx) = channel();
+        self.picking = Some((pick, rx));
+        let ctx = ctx.clone();
+        shared.spawn_bg(async move {
+            let path = chosen.await.map(|file| file.path().to_path_buf());
+            let _ = tx.send(path);
+            ctx.request_repaint();
+        });
+    }
+
+    fn midi_sections(&mut self, ui: &mut Ui, view: &View) {
+        let shared = view.shared;
+        let picking = self.picking.is_some();
+        let library = library_section(ui, &shared.midi_status(), picking);
+        if let Some(error) = &self.library_error {
+            wrapped(ui, warning(error, 12.0));
+        }
+        divider(ui, 16.0);
+        let soundfont = soundfont_section(ui, shared.soundfont().as_deref(), picking);
+        if let Some(error) = &self.soundfont_error {
+            wrapped(ui, warning(error, 12.0));
+        }
+        match library.or(soundfont) {
+            Some(MidiAction::PickLibrary) => self.pick(ui.ctx(), shared, Pick::Library),
+            Some(MidiAction::Rescan) => shared.scan_midi(),
+            Some(MidiAction::ForgetLibrary) => {
+                self.library_error = shared.set_midi_folder(None).err();
+            }
+            Some(MidiAction::PickSoundFont) => self.pick(ui.ctx(), shared, Pick::SoundFont),
+            Some(MidiAction::DefaultSoundFont) => {
+                self.soundfont_error = shared.set_soundfont(None).err();
+            }
+            None => {}
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, view: &View) {
         group_tabs(ui, &mut self.group);
         ui.add_space(12.0);
@@ -312,6 +519,7 @@ impl SettingsPanel {
                     divider(ui, 16.0);
                     self.model_section(ui, view);
                 }
+                Group::Midi => self.midi_sections(ui, view),
                 Group::Lyrics => {
                     lyric_font_section(ui, view);
                     divider(ui, 16.0);
@@ -512,7 +720,7 @@ mod tests {
         };
         frame(vec![], &mut group);
         for (index, wanted) in Group::ALL.into_iter().enumerate().rev() {
-            let pos = Pos2::new(WIDTH / 4.0 * (index as f32 + 0.5), 20.0);
+            let pos = Pos2::new(WIDTH / Group::ALL.len() as f32 * (index as f32 + 0.5), 20.0);
             let button = |pressed| Event::PointerButton {
                 pos,
                 button: PointerButton::Primary,
@@ -524,6 +732,78 @@ mod tests {
             frame(vec![button(false)], &mut group);
             assert_eq!(group, wanted);
         }
+    }
+
+    /// Draw something in the panel's width. Returns the texts with their places.
+    fn drawn(mut contents: impl FnMut(&mut Ui)) -> Vec<(String, egui::Rect)> {
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        let mut texts = Vec::new();
+        for _ in 0..2 {
+            let input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, [320.0, 700.0].into())),
+                ..RawInput::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| contents(ui));
+            out.textures_delta.clear();
+            texts = out
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(t) => {
+                        Some((t.galley.text().to_string(), t.visual_bounding_rect()))
+                    }
+                    _ => None,
+                })
+                .filter(|(text, _)| !text.is_empty())
+                .collect();
+        }
+        for (i, (text, rect)) in texts.iter().enumerate() {
+            assert!(
+                rect.min.x >= -1.0 && rect.max.x <= 321.0,
+                "{text} at {rect}"
+            );
+            for (other, place) in &texts[..i] {
+                let shared = rect.intersect(*place);
+                let overlap = shared.width() > 0.5 && shared.height() > 0.5;
+                assert!(!overlap, "“{text}” at {rect} covers “{other}” at {place}");
+            }
+        }
+        texts
+    }
+
+    #[test]
+    fn names_of_the_tabs_do_not_touch() {
+        drawn(|ui| group_tabs(ui, &mut Group::default()));
+    }
+
+    #[test]
+    fn midi_sections_fit_and_say_what_was_found() {
+        let long = PathBuf::from(format!("/Users/{}", "เพลงคาราโอเกะ".repeat(20)));
+        let shown = |library: &MidiStatus, font: Option<&Path>| {
+            let texts = drawn(|ui| {
+                library_section(ui, library, false);
+                soundfont_section(ui, font, false);
+            });
+            texts.into_iter().map(|(text, _)| text).collect::<Vec<_>>()
+        };
+        let empty = shown(&MidiStatus::default(), None);
+        assert!(empty.contains(&"ยังไม่ได้เลือกโฟลเดอร์".to_string()));
+        assert!(!empty.contains(&"เลิกใช้".to_string()));
+        let mut library = MidiStatus {
+            folder: Some(long.clone()),
+            songs: 1200,
+            skipped: 3,
+            ..MidiStatus::default()
+        };
+        let found = shown(&library, Some(&long.join("Thai.sf2")));
+        assert!(found.contains(&"พบ 1200 เพลง · อ่านไม่ได้ 3 ไฟล์".to_string()));
+        assert!(found.contains(&"เลิกใช้".to_string()) && found.contains(&"Thai.sf2".to_string()));
+        library.scanning = true;
+        assert!(shown(&library, None).contains(&"กำลังสแกนเพลง...".to_string()));
+        library.scanning = false;
+        library.error = Some("เปิดโฟลเดอร์ไม่ได้ ".repeat(10));
+        shown(&library, None);
     }
 
     #[test]

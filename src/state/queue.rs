@@ -184,8 +184,13 @@ impl Shared {
         if owner_name.is_empty() {
             return Err("กรุณาตั้งชื่อเล่นก่อนเพิ่มเพลง".to_string());
         }
+        let meta = if mode == PlayMode::Midi {
+            self.midi_song(meta.video_id.trim())?
+        } else {
+            meta
+        };
         let video_id = meta.video_id.trim().to_string();
-        if !youtube::is_valid_video_id(&video_id) {
+        if mode != PlayMode::Midi && !youtube::is_valid_video_id(&video_id) {
             return Err("รหัสวิดีโอ YouTube ไม่ถูกต้อง".to_string());
         }
         if let Some(error) = youtube::too_long_error(meta.duration_secs) {
@@ -196,10 +201,21 @@ impl Shared {
         let mut song = Song {
             workdir: self.config.cache_root.join(&id),
             id: id.clone(),
-            url: format!("https://www.youtube.com/watch?v={video_id}"),
+            url: match mode {
+                PlayMode::Midi => video_id.clone(),
+                _ => format!("https://www.youtube.com/watch?v={video_id}"),
+            },
             video_id,
             title: clip_or(&meta.title, MAX_TITLE_CHARS, "ไม่ทราบชื่อเพลง"),
-            artist: clip_or(&meta.artist, MAX_ARTIST_CHARS, "YouTube"),
+            artist: clip_or(
+                &meta.artist,
+                MAX_ARTIST_CHARS,
+                if mode == PlayMode::Midi {
+                    ""
+                } else {
+                    "YouTube"
+                },
+            ),
             duration_secs: meta.duration_secs.filter(|d| d.is_finite() && *d > 0.0),
             owner_id: client_id.to_string(),
             owner_name,

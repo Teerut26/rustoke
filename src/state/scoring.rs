@@ -10,7 +10,7 @@ use crate::audio::{EngineHandle, EngineSnapshot, Mic, TapeReader, TapeSample};
 use crate::config;
 use crate::model::Song;
 use crate::score::{Judge, Outcome, ScoreCard, Singing};
-use crate::sing::Stems;
+use crate::sing::{Guide, Stems};
 
 const POLL: Duration = Duration::from_millis(50);
 /// A microphone that could not be opened is tried again after this long.
@@ -279,7 +279,7 @@ pub fn score_loop(shared: &Arc<Shared>) {
 }
 
 /// The song being played, if it can be scored: only songs whose vocal is taken
-/// out have a singer to compare with.
+/// out, or that bring a guide melody, have something to compare with.
 fn scorable(shared: &Shared) -> Option<(String, Arc<Stems>)> {
     if !shared.scoring() {
         return None;
@@ -287,6 +287,9 @@ fn scorable(shared: &Shared) -> Option<(String, Arc<Stems>)> {
     let inner = shared.inner.lock().unwrap();
     let song = inner.current.as_ref()?;
     let stems = song.stems.clone()?;
+    if stems.guide() == Some(Guide::Missing) {
+        return None;
+    }
     // Not while its video is still being opened.
     let snapshot = shared.engine.snapshot();
     (snapshot.has_track && !snapshot.ended).then(|| (song.id.clone(), stems))

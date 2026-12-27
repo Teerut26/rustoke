@@ -183,6 +183,9 @@ async fn api_queue(
     let client_id = req.client_id.unwrap_or_default();
     let name = req.name.unwrap_or_default();
     let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
+    if mode == PlayMode::Midi && req.url.is_some() {
+        return Err(bad_request("โหมด MIDI เพิ่มได้เฉพาะเพลงในคลังของเครื่องหลัก"));
+    }
     let (meta, exact) =
         if let Some(url) = req.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
             (shared.resolve_link(url).await.map_err(bad_request)?, true)

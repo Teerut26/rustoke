@@ -525,6 +525,83 @@ mod tests {
         }
     }
 
+    /// Whether the guide melody of real MIDI songs is good enough to sing against.
+    #[test]
+    #[ignore = "needs a SoundFont and real songs"]
+    fn real_songs_score_against_their_guide_melody() {
+        use crate::midi::{self, Files, SoundFont};
+        let var = |name| std::path::PathBuf::from(std::env::var_os(name).expect(name));
+        let mut font = std::fs::File::open(var("RUSTOKE_TEST_SF2")).unwrap();
+        let font = std::sync::Arc::new(SoundFont::new(&mut font).unwrap());
+        let mut songs: Vec<_> = std::fs::read_dir(var("RUSTOKE_TEST_MIDI"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|kind| kind == "emk"))
+            .collect();
+        songs.sort();
+        let secs = |secs: usize| secs * SONG_RATE as usize;
+        for path in songs.into_iter().step_by(5) {
+            let song = midi::read(&Files::Emk(path.clone())).unwrap();
+            let notes = song.melody_notes();
+            let sound = midi::render(&song, &font, SONG_RATE, &|| false).unwrap();
+            let Some(melody) = sound.melody else { continue };
+            let start = 40;
+            let part = secs(start)..secs(start + SECS);
+            // Someone else's voice, an octave down: a copy of the melody would be taken for
+            // the speakers.
+            let sung = |late: f32, shift: f32| {
+                sing(SONG_RATE, 1.6, |t| {
+                    let t = f64::from(start as f32 + t - late);
+                    let note = notes
+                        .iter()
+                        .rfind(|(from, to, _)| (*from..*to).contains(&t))?;
+                    Some(f32::from(note.2) - 69.0 - 12.0 + shift)
+                })
+            };
+            let mono = |sound: &[crate::audio::StereoFrame]| -> Vec<f32> {
+                sound.iter().map(|[l, r]| (l + r) / 2.0).collect()
+            };
+            let (song, guide) = (mono(&sound.mix), mono(&melody));
+            // The song from the speakers, and the voice.
+            let score = |voice: Vec<f32>| {
+                let mut judge = Judge::new(SONG_RATE, SONG_RATE);
+                let mut noise = Noise(3);
+                for from in part.clone().step_by(2205) {
+                    let at = from..(from + 2205).min(part.end);
+                    let mic: Vec<f32> = at
+                        .clone()
+                        .map(|i| {
+                            let speakers = song[i - secs(1) / 8] * 0.3;
+                            let heard = (i - part.start).checked_sub(secs(1) / 8);
+                            let voice = heard.and_then(|i| voice.get(i)).unwrap_or(&0.0);
+                            speakers + voice + noise.next() * 0.001
+                        })
+                        .collect();
+                    judge.hear(mic.into_iter());
+                    let played: Vec<_> = (song[at.clone()].iter())
+                        .map(|v| TapeSample {
+                            sound: *v,
+                            position: 0.0,
+                        })
+                        .collect();
+                    let vocal: Vec<_> = guide[at].iter().map(|v| Some(*v)).collect();
+                    judge.play(&played, &vocal, 0.0);
+                    judge.count_full_blocks();
+                }
+                judge.finish()
+            };
+            let right = score(sung(0.05, 0.2));
+            let wrong = score(sung(0.05, 4.0));
+            let silent = score(Vec::new());
+            println!("{}: {right:?} {wrong:?} {silent:?}", path.display());
+            let (Outcome::Points(right), Outcome::Points(wrong)) = (right, wrong) else {
+                panic!("{right:?} {wrong:?}");
+            };
+            assert!(right >= 75 && wrong + 20 < right, "{right} {wrong}");
+            assert!(!matches!(silent, Outcome::Points(_)), "{silent:?}");
+        }
+    }
+
     /// A little late and not quite in tune, in a voice of its own.
     fn good_singer(t: f32) -> Option<f32> {
         melody((t - 0.05).max(0.0)).map(|n| n + 0.3 * (t * 1.7).sin())

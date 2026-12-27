@@ -10,7 +10,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
 use super::client::Planar;
 use super::{MODEL_RATE, Model, SEGMENT};
@@ -22,6 +22,8 @@ const OVERLAP: f64 = 0.25;
 const MIX_SCALE: f32 = i16::MAX as f32;
 const VOCAL_SCALE: f32 = MIX_SCALE / 2.0;
 const FRAME_BYTES: usize = 4;
+/// Stands for the model where the vocal came with the song.
+const GUIDE_MODEL: &str = "guide";
 /// Playback can start once this much of the song is there.
 const START_SECS: f64 = 3.0;
 
@@ -38,6 +40,16 @@ pub struct Stems {
     position: AtomicUsize,
     /// Separation gave up on this song.
     failed: AtomicBool,
+    /// The vocal came with the song, so nothing is to be separated.
+    guide: OnceLock<Guide>,
+}
+
+/// The guide melody of a MIDI song, kept as its vocal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guide {
+    Melody,
+    /// The song has none: its vocal is silent.
+    Missing,
 }
 
 #[derive(Default)]
@@ -91,6 +103,7 @@ impl Stems {
             file: Mutex::new(()),
             position: AtomicUsize::new(0),
             failed: AtomicBool::new(false),
+            guide: OnceLock::new(),
         }
     }
 
@@ -137,6 +150,30 @@ impl Stems {
         state.resize(frames, self.step);
         state.complete = true;
         Ok(())
+    }
+
+    /// Take `melody`, which is part of the finished song, as its vocal. There is nothing to
+    /// separate then.
+    pub fn set_guide(&self, melody: Option<&[StereoFrame]>) -> Result<(), String> {
+        let _file = self.file.lock().unwrap();
+        let mut state = self.state.write().unwrap();
+        let mut vocal = melody.unwrap_or_default().to_vec();
+        vocal.resize(state.frames, StereoFrame::default());
+        write_frames(&self.vocals, 0, &vocal, VOCAL_SCALE)
+            .map_err(|e| format!("บันทึกเสียงทำนองไม่สำเร็จ: {e}"))?;
+        state.made.fill(Some(GUIDE_MODEL));
+        let guide = if melody.is_some() {
+            Guide::Melody
+        } else {
+            Guide::Missing
+        };
+        let _ = self.guide.set(guide);
+        Ok(())
+    }
+
+    /// Set for MIDI songs only.
+    pub fn guide(&self) -> Option<Guide> {
+        self.guide.get().copied()
     }
 
     pub fn length(&self) -> Length {
@@ -196,7 +233,7 @@ impl Stems {
 
     /// Only regions whose whole segment has been downloaded count.
     fn first_missing(&self, model: &Model, regions: Range<usize>) -> Option<usize> {
-        if self.failed() {
+        if self.failed() || self.guide().is_some() {
             return None;
         }
         let state = self.state.read().unwrap();
@@ -416,6 +453,28 @@ pub fn test_song(secs: f32) -> (Stems, PathBuf) {
 mod tests {
     use super::super::MODELS;
     use super::*;
+
+    #[test]
+    fn a_guide_melody_is_the_vocal_and_leaves_nothing_to_separate() {
+        let (stems, dir) = test_song(20.0);
+        // Shorter than the song: silent from there on.
+        stems.set_guide(Some(&vec![[0.25; 2]; 1000])).unwrap();
+        assert_eq!(stems.guide(), Some(Guide::Melody));
+        assert_eq!(stems.percent(), 100);
+        assert!(MODELS.iter().all(|m| stems.next(m, 0.0).is_none()));
+        stems.load().unwrap();
+        stems.with_sound(990, 20, |mix, vocal, ahead| {
+            assert_eq!(ahead, usize::MAX);
+            assert!((mix[0][0] - 0.5).abs() < 0.001);
+            assert!((vocal[0][0] - 0.25).abs() < 0.001 && vocal[15] == [0.0; 2]);
+        });
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let (stems, dir) = test_song(1.0);
+        stems.set_guide(None).unwrap();
+        assert_eq!(stems.guide(), Some(Guide::Missing));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn regions_are_made_from_the_playing_position_on() {

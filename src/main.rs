@@ -12,6 +12,7 @@ mod lyric_style;
 mod lyrics;
 mod media;
 mod media_session;
+mod midi;
 mod model;
 mod score;
 mod server;
@@ -152,6 +153,7 @@ async fn run_services(
     };
     tokio::spawn(server::serve(shared.clone(), listener));
     tokio::spawn(state::dependency_check_task(shared.clone()));
+    shared.scan_midi();
     tokio::spawn(tunnel::tunnel_loop(shared.clone()));
     tokio::spawn(state::director_loop(shared.clone(), commands));
     if shared.config.headless {

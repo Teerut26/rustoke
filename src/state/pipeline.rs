@@ -188,7 +188,7 @@ pub(super) async fn prepare_song(shared: Arc<Shared>, song_id: String, cancel: C
             song_log(
                 &song_id,
                 format!(
-                    "✓ ดาวน์โหลด \"{}\" ครบแล้ว (ใช้เวลารวม {elapsed} · ความยาว {:.1}s)",
+                    "✓ เตรียม \"{}\" ครบแล้ว (ใช้เวลารวม {elapsed} · ความยาว {:.1}s)",
                     song.title,
                     stems.duration_secs()
                 ),
@@ -248,6 +248,17 @@ async fn run_pipeline(
         if song.duration_secs.is_some() {
             spawn_lyrics(shared, song, song.duration_secs);
         }
+    }
+    if song.mode == PlayMode::Midi {
+        song_log(&song.id, "สร้างเสียงจากไฟล์ MIDI…");
+        // As heavy on the computer as a download is on the network.
+        let _permit = acquire(
+            shared.download_sem.acquire(),
+            cancel,
+            "ระบบเตรียมเพลงหยุดทำงาน",
+        )
+        .await?;
+        return shared.prepare_midi(song, cancel).await;
     }
     song_log(&song.id, "ดาวน์โหลดเสียงจาก YouTube…");
     let started = Instant::now();

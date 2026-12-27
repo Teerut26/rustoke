@@ -89,6 +89,8 @@ pub struct ServerDto {
     pub separation_error: Option<String>,
     pub deps: Deps,
     pub install: InstallDto,
+    /// Songs in the MIDI library; phones offer that mode only when there are some.
+    pub midi_songs: usize,
 }
 
 /// One queue row in the desktop UI.
@@ -213,7 +215,7 @@ impl Shared {
             key: snap.pitch_semitones.round() as i32,
             speed: (snap.speed * 100.0).round() / 100.0,
             vocal_percent: (snap.vocal_gain * 100.0).clamp(0.0, 100.0).round() as u8,
-            cuts_vocals: s.mode.cuts_vocals(),
+            cuts_vocals: s.has_vocal_level(),
             vocal_pending: snap.vocal_pending,
             synced_lyrics: !s.lyrics.synced.is_empty(),
             lyrics_offset_ms: s.lyrics_offset_ms,
@@ -264,6 +266,7 @@ impl Shared {
             separation_error: self.separation_error(),
             deps: self.deps.lock().unwrap().clone(),
             install: self.install.lock().unwrap().to_dto(),
+            midi_songs: self.midi_status().songs,
         }
     }
 

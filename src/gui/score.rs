@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use super::View;
 use super::theme::*;
-use super::widgets::artist_or_default;
 use crate::score::{Outcome, ScoreCard};
 
 const COUNT_SECS: f32 = 1.2;
@@ -121,11 +120,7 @@ fn paint(
             pal().text,
         ),
         line(&card.title, bold(size * 1.3), pal().text),
-        line(
-            artist_or_default(&card.artist),
-            FontId::proportional(size),
-            pal().muted,
-        ),
+        line(&card.artist, FontId::proportional(size), pal().muted),
     ];
     let hint = line("คลิกเพื่อไปต่อ", FontId::proportional(size), pal().dim);
 

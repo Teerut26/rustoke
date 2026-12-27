@@ -1,6 +1,7 @@
-//! "Add song" dialog: YouTube search or pasted link.
+//! "Add song" dialog: YouTube search, pasted link, or the library of MIDI songs.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -12,7 +13,7 @@ use super::widgets::*;
 use crate::model::{
     Collection, MAX_KEY, PlayMode, Playlist, SearchKind, SearchPage, SearchResult, Spelling,
 };
-use crate::state::{DESKTOP_OWNER_NAME, Shared};
+use crate::state::{DESKTOP_OWNER_NAME, MidiStatus, Shared};
 use crate::util::truncate_chars;
 use crate::youtube::{is_youtube_url, playlist_id_from_url, video_id_from_url};
 
@@ -59,6 +60,27 @@ enum Action {
     },
 }
 
+/// What a search lists. Results of one kind must not be added in the mode of another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Listing {
+    Music(SearchKind),
+    Videos,
+    /// The library as it was, because its songs change when it is read again.
+    Midi {
+        folder: Option<PathBuf>,
+        songs: usize,
+        scanning: bool,
+    },
+}
+
+/// What has to happen to the results after the mode, the tab or the library changed.
+#[derive(Debug, PartialEq, Eq)]
+enum Refresh {
+    Keep,
+    Clear,
+    Search(String),
+}
+
 pub struct AddDialog {
     open: bool,
     focus_input: bool,
@@ -87,8 +109,9 @@ pub struct AddDialog {
     playlist: Option<(String, bool)>,
     /// A link that is both a song and a playlist, waiting for a choice.
     link_choice: Option<String>,
-    /// The text search behind the results, and what it listed (`None`: videos).
-    searched: Option<(String, Option<SearchKind>)>,
+    /// The text search behind the results, and what it listed.
+    searched: Option<(String, Listing)>,
+    library: MidiStatus,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -116,6 +139,7 @@ impl AddDialog {
             playlist: None,
             link_choice: None,
             searched: None,
+            library: MidiStatus::default(),
             tx,
             rx,
         }
@@ -170,9 +194,15 @@ impl AddDialog {
             match msg {
                 Msg::More { .. } => {}
                 Msg::Search(Ok(page)) => {
-                    let message = if page.collections.is_empty() {
+                    let midi = self.mode == PlayMode::Midi;
+                    let everything = matches!(&self.searched, Some((query, _)) if query.is_empty());
+                    let message = if midi && everything {
+                        "เพลงทั้งหมดในคลัง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”".to_string()
+                    } else if page.collections.is_empty() {
                         let count = page.results.len();
-                        format!("พบ {count} เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”")
+                        // The library says how many there are, so a page must not look like all.
+                        let more = if midi && page.more.is_some() { "+" } else { "" };
+                        format!("พบ {count}{more} เพลง — เลือกเพลงที่ต้องการแล้วกด “+ เข้าคิว”")
                     } else {
                         let count = page.collections.len();
                         format!("พบ {count} รายการ — กด “ดูเพลง” เพื่อเลือกเพลงข้างใน")
@@ -212,6 +242,7 @@ impl AddDialog {
                         PlayMode::Karaoke => "เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงร้อง",
                         PlayMode::Video => "เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: พร้อมสตรีมวิดีโอ",
                         PlayMode::VideoKaraoke => "เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: กำลังแยกเสียงร้อง",
+                        PlayMode::Midi => "เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงดนตรี",
                     };
                     self.set_status(message, StatusKind::Ok);
                 }
@@ -299,10 +330,11 @@ impl AddDialog {
     }
 
     fn load_more(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
-        let (Some(token), Some((_, Some(kind)))) = (self.more.clone(), &self.searched) else {
+        let Some(token) = self.more.clone() else {
             return;
         };
-        let (hub, kind, search) = (shared.clone(), *kind, self.search_id);
+        // Only searches on YouTube Music have a kind; the library ignores it.
+        let (hub, kind, search) = (shared.clone(), self.kind, self.search_id);
         self.loading_more = true;
         self.more_failed = false;
         self.send(ctx, shared, async move {
@@ -324,6 +356,15 @@ impl AddDialog {
 
     fn submit(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
         let query = self.query.trim().to_string();
+        if self.mode == PlayMode::Midi {
+            if is_youtube_url(&query) {
+                let message = "ลิงก์ YouTube ใช้ในโหมด MIDI ไม่ได้ — เปลี่ยนเป็นโหมดคาราโอเกะหรือวิดีโอก่อน";
+                self.set_status(message, StatusKind::Error);
+            } else {
+                self.search(ctx, shared, query);
+            }
+            return;
+        }
         if query.is_empty() {
             self.set_status("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube ก่อนนะ", StatusKind::Error);
             return;
@@ -350,25 +391,62 @@ impl AddDialog {
         let (mode, kind) = (self.mode, self.kind);
         let hub = shared.clone();
         self.clear_results();
-        self.searched = Some((query.clone(), self.listed_kind()));
-        self.set_status("กำลังค้นหา YouTube...", StatusKind::Info);
+        self.searched = Some((query.clone(), self.listing()));
+        let message = if mode == PlayMode::Midi {
+            "กำลังค้นหาในคลัง MIDI..."
+        } else {
+            "กำลังค้นหา YouTube..."
+        };
+        self.set_status(message, StatusKind::Info);
         self.spawn(ctx, shared, async move {
             Msg::Search(hub.search(&query, mode, kind).await)
         });
     }
 
-    /// What a search lists now (`None`: videos).
-    fn listed_kind(&self) -> Option<SearchKind> {
-        (self.mode == PlayMode::Karaoke).then_some(self.kind)
+    /// What a search lists now.
+    fn listing(&self) -> Listing {
+        match self.mode {
+            PlayMode::Karaoke => Listing::Music(self.kind),
+            PlayMode::Video | PlayMode::VideoKaraoke => Listing::Videos,
+            PlayMode::Midi => Listing::Midi {
+                folder: self.library.folder.clone(),
+                songs: self.library.songs,
+                scanning: self.library.scanning,
+            },
+        }
     }
 
-    /// Search again when the mode or tab now lists another kind of result.
+    fn needed_refresh(&self) -> Refresh {
+        let midi = self.mode == PlayMode::Midi;
+        match &self.searched {
+            Some((_, listed)) if *listed == self.listing() => Refresh::Keep,
+            // The whole library was listed, and YouTube has nothing like that.
+            Some((query, _)) if query.is_empty() && !midi => Refresh::Clear,
+            Some((query, _)) => Refresh::Search(query.clone()),
+            // Songs of a pasted playlist, or a question about one.
+            None if midi && (self.playlist.is_some() || self.link_choice.is_some()) => {
+                Refresh::Clear
+            }
+            None if midi && self.query.trim().is_empty() && self.library.songs > 0 => {
+                Refresh::Search(String::new())
+            }
+            None => Refresh::Keep,
+        }
+    }
+
+    /// Search again, or forget the results, when they no longer fit the mode or tab.
     fn refresh_search(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
-        if !self.busy
-            && let Some((query, listed)) = &self.searched
-            && *listed != self.listed_kind()
-        {
-            self.search(ctx, shared, query.clone());
+        if self.busy {
+            return;
+        }
+        match self.needed_refresh() {
+            Refresh::Keep => {}
+            Refresh::Clear => {
+                self.clear_results();
+                self.link_choice = None;
+                self.status = None;
+            }
+            Refresh::Search(query) => self.search(ctx, shared, query),
         }
     }
 
@@ -398,6 +476,10 @@ impl AddDialog {
 
     /// Queue the listed playlist songs not added from this list yet, in order.
     fn add_all(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
+        // Playlists come from YouTube only.
+        if self.mode == PlayMode::Midi {
+            return;
+        }
         let (mode, key) = (self.mode, self.key);
         let songs: Vec<SearchResult> = self
             .results
@@ -471,6 +553,7 @@ impl AddDialog {
         if !self.open {
             return;
         }
+        self.library = shared.midi_status();
         let mut action = None;
         let close = modal(
             ctx,
@@ -524,14 +607,19 @@ impl AddDialog {
         ui.add_space(10.0);
         let playlist_only =
             playlist_id_from_url(&self.query).is_some() && video_id_from_url(&self.query).is_none();
-        let label = match (self.busy, is_youtube_url(&self.query)) {
+        let midi = self.mode == PlayMode::Midi;
+        let label = match (self.busy, !midi && is_youtube_url(&self.query)) {
             (true, true) => "กำลังโหลด...",
             (true, false) => "กำลังค้นหา...",
             (false, true) if playlist_only => "ดู playlist",
             (false, true) => "เพิ่มจากลิงก์",
             (false, false) => "ค้นหา",
         };
-        let hint = "ค้นหาชื่อเพลง หรือวางลิงก์ YouTube";
+        let hint = if midi {
+            "ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง"
+        } else {
+            "ค้นหาชื่อเพลง หรือวางลิงก์ YouTube"
+        };
         let (input, submitted) = search_row(ui, &mut self.query, hint, label, !self.busy);
         if std::mem::take(&mut self.focus_input) {
             input.request_focus();
@@ -612,6 +700,10 @@ impl AddDialog {
         let nothing = self.results.is_empty() && collections.is_empty();
         let placeholder = match (nothing, self.busy) {
             (true, true) => Some("กำลังค้นหาเพลง..."),
+            (true, false) if midi && self.library.folder.is_none() => {
+                Some("เลือกโฟลเดอร์เพลง NCN / EMK ได้ที่ “ตั้งค่า” แท็บ “MIDI”")
+            }
+            (true, false) if midi => Some("พิมพ์ชื่อเพลง ศิลปิน หรือรหัสเพลง แล้วกดค้นหา"),
             (true, false) => Some("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube แล้วกดค้นหา"),
             _ => None,
         };
@@ -640,10 +732,11 @@ impl AddDialog {
     }
 
     fn mode_selector(&mut self, ui: &mut Ui) {
-        const MODES: [(&str, PlayMode); 3] = [
+        const MODES: [(&str, PlayMode); 4] = [
             ("คาราโอเกะ", PlayMode::Karaoke),
             ("วิดีโอ", PlayMode::Video),
             ("วิดีโอ + ตัดเสียงร้อง", PlayMode::VideoKaraoke),
+            ("MIDI", PlayMode::Midi),
         ];
         let options = MODES.map(|(label, mode)| (label, mode.label()));
         let selected = MODES.iter().position(|(_, mode)| *mode == self.mode);
@@ -651,10 +744,12 @@ impl AddDialog {
             self.mode = MODES[index].1;
         }
         // Always one line, so the results do not jump when the mode changes.
-        let hint = if self.mode.is_video() {
-            "สตรีมวิดีโอคาราโอเกะจาก YouTube (เติมคำว่า “karaoke” ให้อัตโนมัติ ไม่มีเนื้อเพลง)"
-        } else {
-            "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ"
+        let hint = match self.mode {
+            PlayMode::Karaoke => "ตัดเสียงร้องออก และแสดงเนื้อเพลงตามจังหวะ".to_string(),
+            PlayMode::Video | PlayMode::VideoKaraoke => {
+                "สตรีมวิดีโอคาราโอเกะจาก YouTube (เติมคำว่า “karaoke” ให้อัตโนมัติ ไม่มีเนื้อเพลง)".to_string()
+            }
+            PlayMode::Midi => library_hint(&self.library),
         };
         truncated(ui, text(hint, 12.0, pal().muted));
     }
@@ -762,7 +857,7 @@ impl AddDialog {
             42.0,
             |ui| {
                 truncated(ui, text(&song.title, 13.5, pal().text));
-                let artist = artist_or_default(&song.artist).to_string();
+                let artist = artist_or_default(&song.artist, self.mode).to_string();
                 truncated(
                     ui,
                     text(with_duration(artist, song.duration_secs), 12.0, pal().muted),
@@ -790,6 +885,19 @@ impl AddDialog {
     }
 }
 
+/// What the MIDI mode searches, or why it cannot yet.
+fn library_hint(library: &MidiStatus) -> String {
+    const WHERE: &str = "ค้นหาจากคลังเพลง NCN / EMK ในเครื่องนี้";
+    match library {
+        MidiStatus { folder: None, .. } => {
+            format!("{WHERE} · ยังไม่ได้เลือกโฟลเดอร์ เลือกได้ที่ “ตั้งค่า”")
+        }
+        MidiStatus { scanning: true, .. } => format!("{WHERE} · กำลังสแกนเพลง..."),
+        MidiStatus { songs: 0, .. } => format!("{WHERE} · ไม่พบเพลงในโฟลเดอร์ที่เลือก"),
+        MidiStatus { songs, .. } => format!("{WHERE} · มี {songs} เพลง"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -810,7 +918,7 @@ mod tests {
             setup(&ctx);
             let mut dialog = AddDialog::new();
             dialog.kind = SearchKind::Albums;
-            dialog.searched = Some(("palmy".to_string(), Some(SearchKind::Albums)));
+            dialog.searched = Some(("palmy".to_string(), Listing::Music(SearchKind::Albums)));
             dialog.collections = (0..found).map(album).collect();
             dialog.more = Some("next".to_string());
             let mut screen = Self {
@@ -884,6 +992,89 @@ mod tests {
         let mut screen = Screen::new(1);
         screen.dialog.loading_more = true;
         assert!(screen.frame(vec![]).0.is_none());
+    }
+
+    fn library(songs: usize) -> MidiStatus {
+        MidiStatus {
+            folder: Some("/songs".into()),
+            songs,
+            ..MidiStatus::default()
+        }
+    }
+
+    #[test]
+    fn results_of_one_mode_do_not_stay_in_another() {
+        let mut dialog = AddDialog::new();
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+        dialog.searched = Some(("palmy".to_string(), dialog.listing()));
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+        let again = || Refresh::Search("palmy".to_string());
+        for mode in [PlayMode::Video, PlayMode::Midi] {
+            dialog.mode = mode;
+            assert_eq!(dialog.needed_refresh(), again());
+        }
+        dialog.searched = Some(("palmy".to_string(), Listing::Videos));
+        assert_eq!(dialog.needed_refresh(), again());
+        dialog.mode = PlayMode::VideoKaraoke;
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+
+        // A pasted playlist can be added in the modes of YouTube only.
+        dialog.searched = None;
+        dialog.playlist = Some(("mix".to_string(), false));
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+        dialog.mode = PlayMode::Midi;
+        assert_eq!(dialog.needed_refresh(), Refresh::Clear);
+    }
+
+    #[test]
+    fn midi_mode_lists_the_library_by_itself() {
+        let everything = || Refresh::Search(String::new());
+        let mut dialog = AddDialog::new();
+        dialog.mode = PlayMode::Midi;
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep, "no songs yet");
+        dialog.library = library(20);
+        assert_eq!(dialog.needed_refresh(), everything());
+        dialog.query = "typing".to_string();
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+
+        dialog.searched = Some((String::new(), dialog.listing()));
+        assert_eq!(dialog.needed_refresh(), Refresh::Keep);
+        dialog.library = library(21);
+        assert_eq!(dialog.needed_refresh(), everything(), "read again");
+        dialog.mode = PlayMode::Karaoke;
+        assert_eq!(dialog.needed_refresh(), Refresh::Clear);
+    }
+
+    #[test]
+    fn midi_mode_fits_and_shows_no_youtube() {
+        let mut screen = Screen::new(0);
+        screen.dialog.more = None;
+        screen.click("MIDI");
+        assert_eq!(screen.dialog.mode, PlayMode::Midi);
+        screen.dialog.library = library(1200);
+        screen.dialog.results = vec![SearchResult {
+            video_id: "midi".to_string(),
+            title: "ชื่อเพลงยาวมาก ".repeat(20),
+            artist: String::new(),
+            duration_secs: None,
+            song: true,
+        }];
+        let texts = screen.frame(vec![]).1;
+        for (i, (text, rect)) in texts.iter().enumerate() {
+            assert!(!text.contains("YouTube"), "{text}");
+            assert!(rect.min.x >= 0.0 && rect.max.x <= WIDTH, "{text} at {rect}");
+            for (other, place) in &texts[..i] {
+                let shared = rect.intersect(*place);
+                let overlap = shared.width() > 0.5 && shared.height() > 0.5;
+                assert!(!overlap, "“{text}” at {rect} covers “{other}” at {place}");
+            }
+        }
+        assert!(texts.iter().any(|(text, _)| text.contains("มี 1200 เพลง")));
+        assert!(texts.iter().all(|(text, _)| text != "อัลบั้ม"));
+        assert!(matches!(screen.click("+ เข้าคิว"), Some(Action::Add(_))));
+        // A link is not offered to be added here.
+        screen.dialog.query = "https://youtu.be/dQw4w9WgXcQ".to_string();
+        assert!(matches!(screen.click("ค้นหา"), Some(Action::Submit)));
     }
 
     #[test]

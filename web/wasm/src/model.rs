@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::api::{Collection, SearchPage, SearchResult, Spelling, State};
+use crate::text::{MIDI, MIDI_LINK, looks_like_url};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -33,7 +34,7 @@ pub struct Model {
     /// Wait for a tap before trying the next page again.
     pub more_failed: bool,
     pub spelling: Option<Spelling>,
-    /// Counts searches, to drop pages of an older one.
+    /// Counts searches, to drop answers for an older one.
     pub search_id: u32,
     pub added: HashSet<String>,
     pub playlist: Option<PlaylistInfo>,
@@ -101,15 +102,59 @@ impl Model {
 
     /// What a search lists now.
     pub fn listed(&self) -> &str {
-        if self.mode == "karaoke" {
-            &self.kind
-        } else {
-            "videos"
+        match self.mode.as_str() {
+            "karaoke" => &self.kind,
+            MIDI => MIDI,
+            _ => "videos",
         }
     }
 
-    /// Forget the last search or list, and any page of it still on its way.
+    pub fn is_midi(&self) -> bool {
+        self.mode == MIDI
+    }
+
+    pub fn midi_songs(&self) -> usize {
+        self.data.as_ref().map_or(0, |d| d.server.midi_songs)
+    }
+
+    /// Select a mode. Between YouTube and the MIDI library nothing listed is valid any more, so
+    /// it is dropped at once; the answer is then the query to search the new source for, if any.
+    pub fn set_mode(&mut self, mode: String) -> Option<String> {
+        let was_midi = self.is_midi();
+        self.mode = mode;
+        if self.is_midi() == was_midi {
+            return None;
+        }
+        let had_search = self.searched.is_some();
+        self.clear_results();
+        self.added.clear();
+        self.link_choice = None;
+        self.search_status = None;
+        let query = self.query.trim().to_string();
+        if looks_like_url(&query) {
+            if self.is_midi() {
+                self.set_status(MIDI_LINK, Tone::Error);
+            }
+            return None;
+        }
+        // A blank query lists the whole library, but finds nothing on YouTube.
+        (self.is_midi() || (had_search && !query.is_empty())).then_some(query)
+    }
+
+    /// Take over a new state from the app.
+    pub fn set_state(&mut self, state: State) {
+        self.data = Some(state);
+        self.offline = false;
+        if self.is_midi() && self.midi_songs() == 0 {
+            // The host removed the library, and with it the button of this mode.
+            self.set_mode("karaoke".to_string());
+            self.set_status("ตอนนี้ไม่มีเพลง MIDI ให้เลือก กลับมาโหมดคาราโอเกะแล้ว", Tone::Info);
+        }
+    }
+
+    /// Forget the last search or list, and any answer for it still on its way.
     pub fn clear_results(&mut self) {
+        self.searching = false;
         self.searched = None;
         self.playlist = None;
         self.results.clear();

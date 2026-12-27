@@ -9,6 +9,7 @@ mod dto;
 mod history;
 mod lyrics;
 mod microphone;
+mod midi;
 mod pipeline;
 mod queue;
 mod reactions;
@@ -45,6 +46,7 @@ pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
 use history::History;
 pub use history::HistoryEntry;
 pub use microphone::{Hearing, MicTest};
+pub use midi::MidiStatus;
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
@@ -117,6 +119,7 @@ pub struct Shared {
     stage_qr: AtomicBool,
     scoring: scoring::Scoring,
     microphone: microphone::Microphone,
+    midi: midi::Midi,
     equalizer: Mutex<EqSetting>,
     translation: Mutex<TranslationSetting>,
     translation_error: Mutex<Option<String>>,
@@ -191,6 +194,10 @@ impl Shared {
                 config::load_saved_score_secs(),
             ),
             microphone: microphone::Microphone::new(config::load_saved_microphone()),
+            midi: midi::Midi::new(
+                config::load_saved_midi_folder(),
+                config::load_saved_soundfont(),
+            ),
             translation: Mutex::new(config::load_saved_translation()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),

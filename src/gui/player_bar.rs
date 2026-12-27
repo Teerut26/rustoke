@@ -13,7 +13,8 @@ use egui_phosphor::regular as icons;
 use super::theme::*;
 use super::widgets::*;
 use super::{View, lyric_controls, sound_controls};
-use crate::model::MAX_KEY;
+use crate::audio::EngineSnapshot;
+use crate::model::{MAX_KEY, PlayMode, Song};
 
 const ROW_HEIGHT: f32 = 32.0;
 const ROW_GAP: f32 = 8.0;
@@ -121,28 +122,20 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
     ui.add_space(ROW_GAP);
 
     if !cuts_vocals(view) {
-        ui.vertical_centered(|ui| ui.label(text("เสียงต้นฉบับจากวิดีโอ", 12.0, pal().muted)));
+        let note = if plays_midi(view) {
+            "เพลงนี้ไม่มีทำนองนำ"
+        } else {
+            "เสียงต้นฉบับจากวิดีโอ"
+        };
+        ui.vertical_centered(|ui| ui.label(text(note, 12.0, pal().muted)));
         return;
     }
-    let karaoke = view.engine.vocal_gain < 0.01;
-    // The singer is still heard until this part is separated.
+    let muted = view.engine.vocal_gain < 0.01;
     let error = view.server.separation_error.as_deref();
-    let (karaoke_label, karaoke_hint) = match (karaoke && view.engine.vocal_pending, error) {
-        (false, _) => ("คาราโอเกะ", "ตัดเสียงร้องออก"),
-        (true, None) => ("กำลังตัดเสียง…", "เสียงร้องจะหายไปเมื่อแยกช่วงนี้เสร็จ"),
-        (true, Some(error)) => ("ตัดเสียงไม่ได้", error),
-    };
+    let [off, on] = vocal_choices(plays_midi(view), &view.engine, error);
     let width = SOUND_BTN[0] * 2.0 + gap;
     centered_row(ui, Vec2::new(width, SOUND_BTN[1]), |ui| {
-        for (label, hint, selected, gain) in [
-            (karaoke_label, karaoke_hint, karaoke, 0.0),
-            ("เสียงต้นฉบับ", "เปิดเสียงร้องต้นฉบับ", !karaoke, 1.0),
-        ] {
-            let (label, hint) = if selected && view.engine.buffering {
-                ("กำลังโหลด…", "เล่นต่อเมื่อดาวน์โหลดช่วงนี้แล้ว")
-            } else {
-                (label, hint)
-            };
+        for ((label, hint), selected, gain) in [(off, muted, 0.0), (on, !muted, 1.0)] {
             let button = choice_btn(label, selected && enabled).min_size(SOUND_BTN.into());
             if ui
                 .add_enabled(enabled, button)
@@ -155,10 +148,43 @@ fn transport(ui: &mut Ui, view: &View, enabled: bool) {
     });
 }
 
-/// False only for videos that play their original sound.
+/// Label and hint of the buttons that silence the vocal and bring it back.
+fn vocal_choices<'a>(
+    midi: bool,
+    engine: &EngineSnapshot,
+    error: Option<&'a str>,
+) -> [(&'a str, &'a str); 2] {
+    // All of a MIDI song is there before it starts, so it never has to wait.
+    if midi {
+        return [
+            ("ปิดทำนองนำ", "ปิดเสียงทำนองนำร้อง เหลือแต่ดนตรี"),
+            ("เปิดทำนองนำ", "เปิดเสียงทำนองนำร้องไปพร้อมดนตรี"),
+        ];
+    }
+    let muted = engine.vocal_gain < 0.01;
+    // The singer is still heard until this part is separated.
+    let karaoke = match (muted && engine.vocal_pending, error) {
+        (false, _) => ("คาราโอเกะ", "ตัดเสียงร้องออก"),
+        (true, None) => ("กำลังตัดเสียง…", "เสียงร้องจะหายไปเมื่อแยกช่วงนี้เสร็จ"),
+        (true, Some(error)) => ("ตัดเสียงไม่ได้", error),
+    };
+    let mut choices = [karaoke, ("เสียงต้นฉบับ", "เปิดเสียงร้องต้นฉบับ")];
+    if engine.buffering {
+        choices[usize::from(!muted)] = ("กำลังโหลด…", "เล่นต่อเมื่อดาวน์โหลดช่วงนี้แล้ว");
+    }
+    choices
+}
+
+/// The vocal is a guide melody.
+fn plays_midi(view: &View) -> bool {
+    let current = view.songs.current.as_ref();
+    current.is_some_and(|song| song.mode == PlayMode::Midi)
+}
+
+/// False for videos that play their original sound and MIDI songs without a melody.
 fn cuts_vocals(view: &View) -> bool {
     let current = view.songs.current.as_ref();
-    current.is_none_or(|song| song.mode.cuts_vocals())
+    current.is_none_or(Song::has_vocal_level)
 }
 
 fn tempo_controls(ui: &mut Ui, view: &View, enabled: bool) {
@@ -190,7 +216,11 @@ fn volume_controls(ui: &mut Ui, view: &View, enabled: bool) {
     let (gain, button) = gain_slider(
         ui,
         vocals,
-        "เสียงร้อง",
+        if plays_midi(view) {
+            "ทำนองนำ"
+        } else {
+            "เสียงร้อง"
+        },
         view.engine.vocal_gain,
         popup_btn(icons::SLIDERS, color),
     );
@@ -389,6 +419,40 @@ mod tests {
             self.frame(vec![button(false)]);
             self.frame(vec![])
         }
+    }
+
+    #[test]
+    fn a_guide_melody_is_never_being_removed() {
+        let engine = EngineSnapshot {
+            has_track: true,
+            playing: true,
+            paused: false,
+            ended: false,
+            position_secs: 1.0,
+            duration_secs: 200.0,
+            pitch_semitones: 0.0,
+            speed: 1.0,
+            vocal_gain: 0.0,
+            vocal_pending: true,
+            buffering: false,
+            volume: 1.0,
+            device_error: None,
+            null_output: false,
+        };
+        let labels = |midi, engine: &EngineSnapshot, error| {
+            vocal_choices(midi, engine, error).map(|(label, _)| label)
+        };
+        let guide = ["ปิดทำนองนำ", "เปิดทำนองนำ"];
+        assert_eq!(labels(true, &engine, Some("error")), guide);
+        assert_eq!(labels(false, &engine, None), ["กำลังตัดเสียง…", "เสียงต้นฉบับ"]);
+        assert_eq!(labels(false, &engine, Some("error"))[0], "ตัดเสียงไม่ได้");
+        let loading = EngineSnapshot {
+            vocal_gain: 1.0,
+            buffering: true,
+            ..engine
+        };
+        assert_eq!(labels(true, &loading, None), guide);
+        assert_eq!(labels(false, &loading, None), ["คาราโอเกะ", "กำลังโหลด…"]);
     }
 
     #[test]

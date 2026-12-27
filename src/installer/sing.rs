@@ -128,7 +128,7 @@ fn sha256(path: &Path) -> std::io::Result<String> {
     Ok(format!("{:x}", sha.finalize()))
 }
 
-async fn hash(path: PathBuf) -> Result<String, InstallError> {
+pub(super) async fn hash(path: PathBuf) -> Result<String, InstallError> {
     tokio::task::spawn_blocking(move || sha256(&path))
         .await
         .map_err(failed("ตรวจไฟล์ไม่สำเร็จ"))?

@@ -11,7 +11,7 @@ use wasm_bindgen_futures::spawn_local;
 use crate::api::{Playlist, SearchPage, SearchResult, State};
 use crate::browser;
 use crate::model::{Model, PlaylistInfo, Tone};
-use crate::text::{LinkKind, added_message, link_kind, looks_like_url, signed};
+use crate::text::{LinkKind, MIDI, MIDI_LINK, added_message, link_kind, looks_like_url, signed};
 use crate::view::view;
 
 const CID_KEY: &str = "rustoke_cid";
@@ -95,8 +95,15 @@ impl Remote {
     }
 
     pub fn set_mode(&self, mode: String) {
-        self.0.update(|m| m.mode = mode);
-        self.0.refresh_search();
+        let mut query = None;
+        self.0.update(|m| query = m.set_mode(mode));
+        match query {
+            Some(query) => {
+                let app = self.0.clone();
+                spawn_local(async move { app.search(query).await });
+            }
+            None => self.0.refresh_search(),
+        }
     }
 
     /// What a karaoke search lists.
@@ -170,11 +177,17 @@ impl Remote {
 
     /// The search box was submitted: add a pasted link, or search.
     pub fn submit(&self) {
-        let (query, busy) = {
+        let (query, busy, midi) = {
             let m = self.0.model.borrow();
-            (m.query.trim().to_string(), m.adding || m.searching)
+            let busy = m.adding || m.searching;
+            (m.query.trim().to_string(), busy, m.is_midi())
         };
-        if query.is_empty() {
+        if midi && looks_like_url(&query) {
+            self.0.update(|m| m.set_status(MIDI_LINK, Tone::Error));
+            return;
+        }
+        // A blank query lists the whole MIDI library.
+        if query.is_empty() && !midi {
             self.0.toast("พิมพ์ชื่อเพลงหรือวางลิงก์ YouTube ก่อนนะ", false);
             return;
         }
@@ -485,10 +498,7 @@ impl App {
         };
         if current {
             self.update(|m| match answer {
-                Ok(state) => {
-                    m.data = Some(state);
-                    m.offline = false;
-                }
+                Ok(state) => m.set_state(state),
                 Err(_) => m.offline = true,
             });
         }
@@ -545,11 +555,20 @@ impl App {
             m.searching = true;
             m.searched = Some(listed);
             m.last_query.clone_from(&query);
-            m.set_status("กำลังค้นหา YouTube...", Tone::Info);
+            let source = if m.is_midi() {
+                "คลัง MIDI"
+            } else {
+                " YouTube"
+            };
+            m.set_status(format!("กำลังค้นหา{source}..."), Tone::Info);
         });
+        let search_id = self.model.borrow().search_id;
         let body = json!({ "q": query, "mode": mode, "kind": kind });
         let answer = browser::post::<SearchPage>("/search", &body).await;
         self.update(|m| {
+            if m.search_id != search_id {
+                return;
+            }
             m.searching = false;
             match answer {
                 Ok(mut found) => {
@@ -557,6 +576,10 @@ impl App {
                     m.add_page(found);
                     match (m.results.len(), m.collections.len()) {
                         (0, 0) => m.set_status("ไม่พบผลการค้นหา ลองคำอื่นดูนะ", Tone::Error),
+                        // Only the first page of a long list, so its length says little.
+                        _ if m.is_midi() && m.more.is_some() => {
+                            m.set_status("เลือกเพลงที่ต้องการแล้วกด “เข้าคิว”", Tone::Info)
+                        }
                         (0, n) => m.set_status(
                             format!("พบ {n} รายการ — กด “ดูเพลง” เพื่อเลือกเพลงข้างใน"),
                             Tone::Info,
@@ -580,12 +603,19 @@ impl App {
     }
 
     async fn load_more(self: Rc<Self>, token: String, kind: String) {
-        let search_id = self.model.borrow().search_id;
+        let (search_id, mode) = {
+            let m = self.model.borrow();
+            (m.search_id, m.mode.clone())
+        };
         self.update(|m| {
             m.loading_more = true;
             m.more_failed = false;
         });
-        let body = json!({ "more": token, "kind": kind });
+        let mut body = json!({ "more": token, "mode": mode });
+        // Only karaoke lists kinds; the app knows no others.
+        if !["videos", MIDI].contains(&kind.as_str()) {
+            body["kind"] = kind.into();
+        }
         let answer = browser::post::<SearchPage>("/search", &body).await;
         self.update(|m| {
             if m.search_id != search_id {
@@ -608,8 +638,12 @@ impl App {
             m.searching = true;
             m.set_status("กำลังโหลดเพลง...", Tone::Info);
         });
+        let search_id = self.model.borrow().search_id;
         let answer = browser::post::<Playlist>(path, &body).await;
         self.update(|m| {
+            if m.search_id != search_id {
+                return;
+            }
             m.searching = false;
             match answer {
                 Ok(found) => {
@@ -687,7 +721,13 @@ impl App {
 
     async fn add_url(self: Rc<Self>, url: String) {
         self.update(|m| m.set_status("กำลังตรวจสอบลิงก์ YouTube...", Tone::Info));
-        match self.submit_song(json!({ "url": url })).await {
+        let search_id = self.model.borrow().search_id;
+        let answer = self.submit_song(json!({ "url": url })).await;
+        if self.model.borrow().search_id != search_id {
+            // Something else is listed by now; the toast has told how it went.
+            return;
+        }
+        match answer {
             Ok(()) => {
                 const DONE: &str = "เพิ่มเข้าคิวแล้ว! กำลังเตรียมเพลง...";
                 self.update(|m| {

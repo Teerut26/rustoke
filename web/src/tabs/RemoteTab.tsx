@@ -76,7 +76,7 @@ function Controls({ controls, paused }: { controls: RemoteControls; paused: bool
       <Stepper label="คีย์" value={controls.key} onStep={step('key')} disabled={off} />
       <Stepper label="ความเร็ว" value={controls.speed} onStep={step('speed')} disabled={off} />
       {controls.vocal !== null && (
-        <Stepper label="เสียงร้องนำ" value={controls.vocal} onStep={step('vocal')} disabled={off} />
+        <Stepper label={controls.vocal_label} value={controls.vocal} onStep={step('vocal')} disabled={off} />
       )}
       {controls.lyrics !== null && (
         <Stepper

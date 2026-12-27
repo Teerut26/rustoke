@@ -38,7 +38,9 @@ struct SearchView {
     busy: bool,
     is_url: bool,
     mode: String,
-    mode_hint: &'static str,
+    mode_hint: String,
+    /// The host has a MIDI library to offer.
+    has_midi: bool,
     key: String,
     quota_left: Option<usize>,
     quota_limit: Option<usize>,
@@ -106,6 +108,7 @@ struct RemoteView {
     key: String,
     speed: String,
     vocal: Option<String>,
+    vocal_label: &'static str,
     lyrics: Option<String>,
 }
 
@@ -186,7 +189,7 @@ pub fn view(m: &Model) -> View {
             .map(|song| HistoryView {
                 title: song.title.clone(),
                 meta: parts([
-                    or_youtube(&song.artist),
+                    artist_text(&song.artist, &song.mode),
                     song.owner_name.clone(),
                     mode_text(&song.mode),
                     key_text(song.key),
@@ -255,7 +258,7 @@ fn install(server: &Server, busy: bool) -> Option<InstallView> {
 
 fn search(m: &Model) -> SearchView {
     let in_results = m.playlist.is_none();
-    let is_url = looks_like_url(&m.query);
+    let is_url = !m.is_midi() && looks_like_url(&m.query);
     let left = m.pending_left();
     SearchView {
         query: m.query.clone(),
@@ -273,7 +276,8 @@ fn search(m: &Model) -> SearchView {
         busy: m.adding || m.searching,
         is_url,
         mode: m.mode.clone(),
-        mode_hint: mode_hint(&m.mode),
+        mode_hint: mode_hint(&m.mode, m.midi_songs()),
+        has_midi: m.midi_songs() > 0,
         key: signed(m.key),
         quota_left: left,
         quota_limit: m.data.as_ref().map(|d| d.me.limit),
@@ -332,7 +336,7 @@ fn search(m: &Model) -> SearchView {
                 video_id: r.video_id.clone(),
                 title: r.title.clone(),
                 meta: parts([
-                    or_youtube(&r.artist),
+                    artist_text(&r.artist, &m.mode),
                     r.duration_secs
                         .filter(|d| *d > 0.0)
                         .map(fmt_time)
@@ -353,10 +357,14 @@ fn search(m: &Model) -> SearchView {
 }
 
 fn now(np: &NowPlaying) -> NowView {
+    let midi = np.mode == MIDI;
     NowView {
         id: np.id.clone(),
         title: np.title.clone(),
-        meta: vec![or_youtube(&np.artist), owner_text(&np.owner_name)],
+        meta: parts([
+            artist_text(&np.artist, &np.mode),
+            owner_text(&np.owner_name),
+        ]),
         is_mine: np.is_mine,
         mode: mode_text(&np.mode),
         duration: if np.duration_secs > 0.0 {
@@ -369,12 +377,18 @@ fn now(np: &NowPlaying) -> NowView {
             ready: np.ready,
             key: signed(np.key),
             speed: format!("{:.2}x", np.speed),
-            vocal: np
-                .cuts_vocals
-                .then(|| match np.vocal_pending && np.vocal_percent == 0 {
+            vocal: np.cuts_vocals.then(|| {
+                match np.vocal_pending && np.vocal_percent == 0 && !midi {
                     true => "กำลังตัด…".to_string(),
                     false => format!("{}%", np.vocal_percent),
-                }),
+                }
+            }),
+            // A MIDI file has no singer; the control is for its guide melody.
+            vocal_label: if midi {
+                "ทำนองนำ"
+            } else {
+                "เสียงร้องนำ"
+            },
             lyrics: np
                 .synced_lyrics
                 .then(|| format!("{} วิ", signed(np.lyrics_offset_ms as f64 / 1000.0))),
@@ -383,8 +397,10 @@ fn now(np: &NowPlaying) -> NowView {
 }
 
 fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
+    let midi = item.mode == MIDI;
     let (label, tone) = match item.status.as_str() {
         "ready" => ("พร้อมเล่น", "ready"),
+        "downloading" if midi => ("กำลังเตรียมเสียง", "working"),
         "downloading" => ("กำลังโหลด", "working"),
         "queued" | "" => ("รอคิว", "queued"),
         other => (other, "queued"),
@@ -395,7 +411,10 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
     if let Some(pct) = progress {
         status.push_str(&format!(" {pct}%"));
     }
-    if let Some(pct) = item.progress_pct.filter(|_| item.status == "ready") {
+    if let Some(pct) = item
+        .progress_pct
+        .filter(|_| item.status == "ready" && !midi)
+    {
         status.push_str(&format!(" · ตัดเสียงร้อง {pct}%"));
     }
     if let Some(secs) = item.elapsed_secs.filter(|_| working) {
@@ -405,7 +424,7 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
         id: item.id.clone(),
         title: item.title.clone(),
         meta: parts([
-            or_youtube(&item.artist),
+            artist_text(&item.artist, &item.mode),
             owner_text(&item.owner_name),
             mode_text(&item.mode),
             item.duration_secs

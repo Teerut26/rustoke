@@ -1,5 +1,11 @@
 //! Wording and formatting.
 
+/// The mode that plays songs of the host's MIDI library instead of YouTube.
+pub const MIDI: &str = "midi";
+
+/// Said when a YouTube link is in the search box of the MIDI library.
+pub const MIDI_LINK: &str = "โหมด MIDI ใช้ลิงก์ YouTube ไม่ได้ เลือกโหมดอื่นก่อนนะ";
+
 pub fn fmt_time(secs: f64) -> String {
     if !secs.is_finite() {
         return String::new();
@@ -73,6 +79,7 @@ fn mode_label(mode: &str) -> &str {
         "karaoke" => "คาราโอเกะ",
         "video" => "วิดีโอ",
         "video_karaoke" => "วิดีโอ · ตัดเสียง",
+        MIDI => "MIDI",
         other => other,
     }
 }
@@ -85,8 +92,13 @@ pub fn mode_text(mode: &str) -> String {
     }
 }
 
-pub fn mode_hint(mode: &str) -> &'static str {
-    match mode {
+pub fn mode_hint(mode: &str, midi_songs: usize) -> String {
+    let hint = match mode {
+        MIDI => {
+            return format!(
+                "โหมด MIDI: ค้นหาจากคลังเพลง MIDI (NCN/EMK) ของเครื่องหลัก มี {midi_songs} เพลง"
+            );
+        }
         "video" => {
             "โหมดวิดีโอ: ค้นหาแบบเติมคำว่า “karaoke” ต่อท้ายอัตโนมัติ แล้วสตรีมวิดีโอ (ไม่ตัดเสียง ไม่มีเนื้อเพลง)"
         }
@@ -94,13 +106,15 @@ pub fn mode_hint(mode: &str) -> &'static str {
             "โหมดวิดีโอ + ตัดเสียงร้อง: ค้นหาแบบเติมคำว่า “karaoke” ต่อท้าย แล้วสตรีมวิดีโอพร้อมเสียงดนตรีที่ตัดเสียงร้อง"
         }
         _ => "โหมดคาราโอเกะ: ตัดเสียงร้อง + แสดงเนื้อเพลง",
-    }
+    };
+    hint.to_string()
 }
 
 pub fn added_message(mode: &str) -> &'static str {
     match mode {
         "video" => "เพิ่มเข้าคิวแล้ว โหมดวิดีโอ: พร้อมสตรีมวิดีโอ",
         "video_karaoke" => "เพิ่มเข้าคิวแล้ว โหมดวิดีโอ: กำลังแยกเสียงร้อง",
+        MIDI => "เพิ่มเข้าคิวแล้ว กำลังเตรียมเสียงดนตรี",
         _ => "เพิ่มเข้าคิวแล้ว กำลังเตรียมเสียงร้อง",
     }
 }
@@ -114,8 +128,13 @@ pub fn owner_text(name: &str) -> String {
     format!("เพิ่มโดย {name}")
 }
 
-pub fn or_youtube(artist: &str) -> String {
-    if artist.is_empty() { "YouTube" } else { artist }.to_string()
+/// The artist, or where the song is from. Empty for a MIDI file that names none.
+pub fn artist_text(artist: &str, mode: &str) -> String {
+    match artist {
+        "" if mode != MIDI => "YouTube",
+        artist => artist,
+    }
+    .to_string()
 }
 
 /// Drop the empty parts of a "a • b • c" line.

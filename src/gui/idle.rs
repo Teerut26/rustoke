@@ -60,7 +60,7 @@ pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
     ui.spacing_mut().item_spacing.y = 8.0 * scale;
     ui.label(text("เพลงถัดไป", 16.0 * scale, pal().accent));
     truncated(ui, heading(&song.title, 32.0 * scale));
-    let artist = artist_or_default(&song.artist);
+    let artist = artist_or_default(&song.artist, song.mode);
     truncated(ui, text(artist, 16.0 * scale, pal().muted));
     truncated(
         ui,
@@ -79,7 +79,7 @@ pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
             .desired_height(6.0 * scale),
     );
     let status = match song.progress_pct {
-        Some(percent) => format!("กำลังโหลด {percent}%"),
+        Some(percent) => format!("{} {percent}%", preparing_label(song.mode)),
         None => "กำลังเตรียมเพลง...".to_string(),
     };
     ui.label(text(status, 13.0 * scale, pal().muted));
@@ -105,7 +105,11 @@ fn add_here(ui: &mut Ui, requests: &mut Requests) {
     ui.label(text(icons::MAGNIFYING_GLASS, 36.0, pal().accent));
     ui.add_space(6.0);
     ui.label(heading("เพิ่มจากเครื่องนี้", 16.0));
-    ui.label(text("ค้นหา YouTube หรือวางลิงก์", 13.0, pal().muted));
+    ui.label(text(
+        "ค้นหา YouTube วางลิงก์ หรือเลือกเพลง MIDI",
+        13.0,
+        pal().muted,
+    ));
     ui.add_space(12.0);
     let label = format!("{}  เพิ่มเพลง", icons::PLUS);
     if ui.add(primary_btn(label, 14.0, [160.0, 40.0])).clicked() {

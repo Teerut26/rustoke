@@ -11,7 +11,7 @@ use super::pipeline::song_log;
 use super::queue::{Inner, rr_order};
 use crate::config;
 use crate::installer;
-use crate::model::{Song, SongStatus};
+use crate::model::{PlayMode, Song, SongStatus};
 use crate::sing::client::Client;
 use crate::sing::{MODELS, Model, Stems, files};
 
@@ -68,7 +68,10 @@ fn next_job(inner: &Inner, model: &Model, lead: f64) -> Option<Job> {
 /// A song that will need separating is being downloaded.
 fn work_is_coming(inner: &Inner) -> bool {
     inner.pending.iter().any(|song| {
-        song.mode.cuts_vocals() && song.stems.is_none() && song.status == SongStatus::Downloading
+        song.mode.cuts_vocals()
+            && song.mode != PlayMode::Midi
+            && song.stems.is_none()
+            && song.status == SongStatus::Downloading
     })
 }
 

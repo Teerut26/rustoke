@@ -11,6 +11,9 @@ const MODES: [Mode, string][] = [
   ['video_karaoke', 'วิดีโอ + ตัดเสียงร้อง'],
 ]
 
+// Offered only when the host has a MIDI library.
+const MODES_WITH_MIDI: [Mode, string][] = [...MODES, ['midi', 'MIDI']]
+
 const KINDS: [Kind, string][] = [
   ['songs', 'เพลง'],
   ['albums', 'อัลบั้ม'],
@@ -34,6 +37,9 @@ export function SearchTab({ search }: { search: Search }) {
   }
   const SubmitIcon = search.busy ? LoaderCircle : search.is_url ? Link : SearchIcon
 
+  const modes = search.has_midi ? MODES_WITH_MIDI : MODES
+  const midi = search.mode === 'midi'
+
   return (
     <>
       <section className="card">
@@ -43,8 +49,8 @@ export function SearchTab({ search }: { search: Search }) {
             type="search"
             enterKeyHint="search"
             maxLength={300}
-            placeholder="ค้นหาชื่อเพลง หรือวางลิงก์ YouTube"
-            aria-label="ค้นหาชื่อเพลงหรือลิงก์ YouTube"
+            placeholder={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลง หรือวางลิงก์ YouTube'}
+            aria-label={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลงหรือลิงก์ YouTube'}
             value={search.query}
             onChange={(e) => remote.set_query(e.target.value)}
           />
@@ -54,8 +60,8 @@ export function SearchTab({ search }: { search: Search }) {
           </button>
         </form>
 
-        <div className="modes" role="radiogroup" aria-label="โหมดการเล่น">
-          {MODES.map(([mode, label]) => (
+        <div className={search.has_midi ? 'modes four' : 'modes'} role="radiogroup" aria-label="โหมดการเล่น">
+          {modes.map(([mode, label]) => (
             <label key={mode}>
               <input type="radio" name="mode" checked={search.mode === mode} onChange={() => remote.set_mode(mode)} />
               <span>{label}</span>

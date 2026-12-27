@@ -7,7 +7,7 @@ use super::lyrics_dialog::LyricsTarget;
 use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
-use crate::model::SongStatus;
+use crate::model::{PlayMode, SongStatus};
 use crate::state::{DESKTOP_CLIENT_ID, GuiQueueItem};
 
 pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
@@ -122,7 +122,7 @@ fn queue_row(
 /// Title, artist and owner, then the status (or why the song failed).
 fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     truncated(ui, text(&item.title, 13.5, pal().text)).on_hover_text(&item.title);
-    let artist = artist_or_default(&item.artist);
+    let artist = artist_or_default(&item.artist, item.mode);
     let meta = with_duration(
         format!("{artist} · {}", item.owner_name),
         item.duration_secs,
@@ -136,7 +136,7 @@ fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         badge(ui, &status, color);
-        if item.mode.is_video() {
+        if item.mode != PlayMode::Karaoke {
             badge(ui, item.mode.short_label(), pal().muted);
         }
         if item.key != 0 {
@@ -180,13 +180,15 @@ fn status_label(item: &GuiQueueItem) -> (String, Color32) {
     };
     match item.status {
         SongStatus::Ready => match item.progress_pct {
-            Some(pct) => (format!("พร้อมเล่น · ตัดเสียงร้อง {pct}%"), pal().accent),
-            None => ("พร้อมเล่น".to_string(), pal().accent),
+            Some(pct) if item.mode != PlayMode::Midi => {
+                (format!("พร้อมเล่น · ตัดเสียงร้อง {pct}%"), pal().accent)
+            }
+            _ => ("พร้อมเล่น".to_string(), pal().accent),
         },
         SongStatus::Queued => ("รอคิว".to_string(), pal().muted),
         SongStatus::Downloading => match item.progress_pct {
-            Some(pct) => working(&format!("กำลังโหลด {pct}%")),
-            None => working("กำลังโหลด"),
+            Some(pct) => working(&format!("{} {pct}%", preparing_label(item.mode))),
+            None => working(preparing_label(item.mode)),
         },
         SongStatus::Failed(_) => ("ล้มเหลว".to_string(), pal().red),
     }

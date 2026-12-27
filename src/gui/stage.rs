@@ -99,7 +99,7 @@ pub fn show_display(
 }
 
 fn song_meta(song: &Song) -> String {
-    let artist = artist_or_default(&song.artist);
+    let artist = artist_or_default(&song.artist, song.mode);
     format!("{artist} · เพิ่มโดย {}", song.owner_name)
 }
 

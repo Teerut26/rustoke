@@ -6,6 +6,7 @@ mod ffmpeg;
 mod paths;
 mod process;
 mod sing;
+mod soundfont;
 
 use std::sync::Arc;
 
@@ -19,6 +20,7 @@ pub use ffmpeg::ensure_ffmpeg_ready;
 pub use paths::{app_data_dir, resolve_cloudflared, resolve_ffmpeg};
 use process::or_cancelled;
 pub use sing::{ensure_beat_ready, ensure_separation_ready, remove_damaged};
+pub use soundfont::ensure_soundfont_ready;
 
 /// Something the installer can set up.
 #[derive(Clone, Copy, Debug)]
@@ -26,6 +28,7 @@ enum Tool {
     Cloudflared,
     Ffmpeg,
     Separation,
+    SoundFont,
 }
 
 impl Tool {
@@ -34,6 +37,7 @@ impl Tool {
             Tool::Cloudflared => "cloudflared",
             Tool::Ffmpeg => "ffmpeg",
             Tool::Separation => "separation",
+            Tool::SoundFont => "soundfont",
         }
     }
 
@@ -42,6 +46,7 @@ impl Tool {
             Tool::Cloudflared => "cloudflared",
             Tool::Ffmpeg => "ffmpeg",
             Tool::Separation => "ตัวตัดเสียงร้อง",
+            Tool::SoundFont => "ชุดเสียงดนตรี",
         }
     }
 }
@@ -244,5 +249,6 @@ async fn install_tool(
         Tool::Cloudflared => cloudflared::install(shared, cancel).await,
         Tool::Ffmpeg => ffmpeg::install(shared, cancel).await,
         Tool::Separation => sing::install(shared, model, cancel).await,
+        Tool::SoundFont => soundfont::install(shared, cancel).await.map(drop),
     }
 }

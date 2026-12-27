@@ -199,6 +199,8 @@ pub(super) struct EngineState {
     pub(super) vocal_gain: f32,
     /// Vocal level last chosen on the desktop; every separated song starts at it.
     chosen_vocal_gain: f32,
+    /// The same for the guide melody of MIDI songs, which is heard unless turned down.
+    chosen_guide_gain: f32,
     pub(super) pitch_semitones: f32,
     pub(super) speed: f32,
     pub(super) volume: f32,
@@ -231,6 +233,7 @@ impl EngineState {
             paused: true,
             vocal_gain: 0.0, // karaoke mode by default
             chosen_vocal_gain: 0.0,
+            chosen_guide_gain: 1.0,
             pitch_semitones: 0.0,
             speed: 1.0,
             volume: DEFAULT_VOLUME,
@@ -246,6 +249,12 @@ impl EngineState {
 
     pub(super) fn has_track(&self) -> bool {
         self.track.is_some()
+    }
+
+    /// The vocal of the track is a guide melody.
+    fn has_guide(&self) -> bool {
+        let sound = self.track.as_ref().map(|t| &t.sound);
+        matches!(sound, Some(Sound::Separated(vocal)) if vocal.stems.guide().is_some())
     }
 
     /// The singer is still heard because this part is not separated yet.
@@ -264,8 +273,9 @@ impl EngineState {
         self.total_frames = sound.length().frames;
         self.pitch_semitones = 0.0;
         self.speed = 1.0;
-        self.vocal_gain = match sound {
+        self.vocal_gain = match &sound {
             Sound::Original(_) => 1.0,
+            Sound::Separated(vocal) if vocal.stems.guide().is_some() => self.chosen_guide_gain,
             Sound::Separated(_) => self.chosen_vocal_gain,
         };
         self.track = Some(LoadedTrack {
@@ -646,11 +656,15 @@ impl EngineHandle {
         self.update(|st| st.speed = speed.clamp(MIN_SPEED, MAX_SPEED));
     }
 
-    /// Set the vocal level of this song and the ones after it.
+    /// Set the vocal level of this song and the ones after it. MIDI songs keep one of their own.
     pub fn set_vocal_gain(&self, gain: f32) {
         self.update(|st| {
             st.vocal_gain = gain.clamp(0.0, MAX_GAIN);
-            st.chosen_vocal_gain = st.vocal_gain;
+            if st.has_guide() {
+                st.chosen_guide_gain = st.vocal_gain;
+            } else {
+                st.chosen_vocal_gain = st.vocal_gain;
+            }
         });
     }
 
@@ -752,6 +766,34 @@ mod tests {
             stretcher: make_stretcher(44100, 1.0, 0.0),
         };
         (track, dir)
+    }
+
+    #[test]
+    fn the_guide_melody_has_a_level_of_its_own() {
+        let mut dirs = Vec::new();
+        let mut sound = |guide: bool| {
+            let (stems, dir) = crate::sing::stems::test_song(3.0);
+            dirs.push(dir);
+            if guide {
+                stems.set_guide(Some(&vec![[0.2; 2]; 44_100])).unwrap();
+            }
+            stems.load().unwrap();
+            Sound::Separated(VocalTrack::new(Arc::new(stems)))
+        };
+        let engine = EngineHandle::new(44_100, true);
+        let start = |sound| {
+            engine.restart_stream(|st| st.load(sound));
+            engine.snapshot().vocal_gain
+        };
+        assert_eq!(start(sound(true)), 1.0, "heard from the start");
+        engine.set_vocal_gain(0.4);
+        assert_eq!(start(sound(false)), 0.0, "singers stay out");
+        engine.set_vocal_gain(0.1);
+        assert_eq!(start(sound(true)), 0.4);
+        engine.stop();
+        for dir in dirs {
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 
     fn vocal(track: &mut LoadedTrack) -> &mut VocalTrack {

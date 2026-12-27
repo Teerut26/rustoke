@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::beat;
 use crate::lyrics::Translation;
-use crate::sing::Stems;
+use crate::sing::{Guide, Stems};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SongStatus {
@@ -210,6 +210,9 @@ pub enum PlayMode {
     /// Mode 3: like mode 2 but audio is separated and vocals are removed while
     /// the video picture keeps playing.
     VideoKaraoke,
+    /// A MIDI karaoke file from the host's library, with its own lyrics. Its guide melody
+    /// takes the place of the vocal.
+    Midi,
 }
 
 impl PlayMode {
@@ -223,6 +226,7 @@ impl PlayMode {
             "" | "karaoke" | "1" | "mode1" => Ok(PlayMode::Karaoke),
             "video" | "2" | "video_original" | "mode2" => Ok(PlayMode::Video),
             "video_karaoke" | "3" | "videokaraoke" | "mode3" => Ok(PlayMode::VideoKaraoke),
+            "midi" => Ok(PlayMode::Midi),
             other => Err(format!("ไม่รู้จักโหมดการเล่น: {other}")),
         }
     }
@@ -232,6 +236,7 @@ impl PlayMode {
             PlayMode::Karaoke => "karaoke",
             PlayMode::Video => "video",
             PlayMode::VideoKaraoke => "video_karaoke",
+            PlayMode::Midi => "midi",
         }
     }
 
@@ -240,6 +245,7 @@ impl PlayMode {
             PlayMode::Karaoke => "คาราโอเกะ (ตัดเสียง + เนื้อเพลง)",
             PlayMode::Video => "วิดีโอ (ไม่ตัดเสียง)",
             PlayMode::VideoKaraoke => "วิดีโอ (ตัดเสียงร้อง)",
+            PlayMode::Midi => "MIDI คาราโอเกะ (NCN / EMK)",
         }
     }
 
@@ -248,6 +254,7 @@ impl PlayMode {
             PlayMode::Karaoke => "คาราโอเกะ",
             PlayMode::Video => "วิดีโอ",
             PlayMode::VideoKaraoke => "วิดีโอ · ตัดเสียง",
+            PlayMode::Midi => "MIDI",
         }
     }
 
@@ -255,8 +262,9 @@ impl PlayMode {
         matches!(self, PlayMode::Video | PlayMode::VideoKaraoke)
     }
 
+    /// The vocal, or the guide melody, has a level of its own.
     pub fn cuts_vocals(self) -> bool {
-        matches!(self, PlayMode::Karaoke | PlayMode::VideoKaraoke)
+        !matches!(self, PlayMode::Video)
     }
 }
 
@@ -302,6 +310,12 @@ pub struct Song {
 }
 
 impl Song {
+    /// Its vocal can be turned up and down. Not in a MIDI song without a guide melody.
+    pub fn has_vocal_level(&self) -> bool {
+        let guide = self.stems.as_ref().and_then(|stems| stems.guide());
+        self.mode.cuts_vocals() && guide != Some(Guide::Missing)
+    }
+
     pub fn lyrics_offset_secs(&self) -> f64 {
         self.lyrics_offset_ms as f64 / 1000.0
     }
