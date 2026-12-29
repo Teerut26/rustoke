@@ -13,8 +13,9 @@ use souvlaki::{
 };
 
 use crate::audio::EngineSnapshot;
-use crate::model::{PlayMode, Song};
+use crate::model::Song;
 use crate::state::Shared;
+use crate::youtube::thumbnail_url;
 
 const POLL: Duration = Duration::from_millis(200);
 /// How far the clock shown by the system may be off, in seconds.
@@ -191,8 +192,7 @@ impl Track {
             title: song.title.clone(),
             artist: song.artist.clone(),
             // The largest size that every video has without black bars.
-            cover_url: (song.mode != PlayMode::Midi)
-                .then(|| format!("https://i.ytimg.com/vi/{}/mqdefault.jpg", song.video_id)),
+            cover_url: thumbnail_url(&song.video_id, "mqdefault"),
             duration: secs
                 .filter(|secs| *secs > 0.0)
                 .map(|secs| Duration::from_secs(secs.round() as u64)),

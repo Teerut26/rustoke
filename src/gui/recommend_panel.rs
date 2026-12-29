@@ -164,6 +164,7 @@ pub fn row(ui: &mut Ui, song: &SearchResult, busy: bool, added: bool) -> bool {
     let mut clicked = false;
     result_row(
         ui,
+        Some(&song.video_id),
         40.0,
         36.0,
         |ui| {

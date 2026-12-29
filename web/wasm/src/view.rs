@@ -100,6 +100,7 @@ struct PlaylistView {
 #[derive(Serialize)]
 struct ResultView {
     video_id: String,
+    cover: Option<String>,
     title: String,
     meta: Vec<String>,
     /// "add", "added" (can be added again), "full" or "adding".
@@ -109,6 +110,7 @@ struct ResultView {
 #[derive(Serialize)]
 struct NowView {
     id: String,
+    cover: Option<String>,
     title: String,
     meta: Vec<String>,
     is_mine: bool,
@@ -132,6 +134,7 @@ struct RemoteView {
 #[derive(Serialize)]
 struct QueueView {
     id: String,
+    cover: Option<String>,
     title: String,
     meta: Vec<String>,
     status: String,
@@ -155,6 +158,7 @@ struct FailedView {
 
 #[derive(Serialize)]
 struct HistoryView {
+    cover: Option<String>,
     title: String,
     meta: Vec<String>,
 }
@@ -204,6 +208,7 @@ pub fn view(m: &Model) -> View {
             .history
             .iter()
             .map(|song| HistoryView {
+                cover: cover_url(&song.video_id),
                 title: song.title.clone(),
                 meta: parts([
                     artist_text(&song.artist, &song.mode),
@@ -355,6 +360,7 @@ fn search(m: &Model) -> SearchView {
 fn result(m: &Model, r: &SearchResult, mode: &str) -> ResultView {
     ResultView {
         video_id: r.video_id.clone(),
+        cover: cover_url(&r.video_id),
         title: r.title.clone(),
         meta: parts([
             artist_text(&r.artist, mode),
@@ -401,6 +407,7 @@ fn now(np: &NowPlaying) -> NowView {
     let midi = np.mode == MIDI;
     NowView {
         id: np.id.clone(),
+        cover: cover_url(&np.video_id),
         title: np.title.clone(),
         meta: parts([
             artist_text(&np.artist, &np.mode),
@@ -463,6 +470,7 @@ fn queue_item(m: &Model, item: &QueueItem) -> QueueView {
     }
     QueueView {
         id: item.id.clone(),
+        cover: cover_url(&item.video_id),
         title: item.title.clone(),
         meta: parts([
             artist_text(&item.artist, &item.mode),

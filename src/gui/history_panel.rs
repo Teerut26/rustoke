@@ -76,6 +76,7 @@ fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
     let mut clicked = false;
     result_row(
         ui,
+        Some(&entry.video_id),
         40.0,
         52.0,
         |ui| {

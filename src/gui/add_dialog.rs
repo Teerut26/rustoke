@@ -939,6 +939,7 @@ impl AddDialog {
         let mut clicked = false;
         result_row(
             ui,
+            None,
             108.0,
             42.0,
             |ui| {
@@ -981,6 +982,7 @@ impl AddDialog {
         let mut clicked = false;
         result_row(
             ui,
+            Some(&song.video_id),
             108.0,
             42.0,
             |ui| {

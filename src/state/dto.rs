@@ -29,6 +29,7 @@ pub struct StateDto {
 #[derive(Serialize, Clone, Debug)]
 struct NowPlayingDto {
     id: String,
+    video_id: String,
     title: String,
     artist: String,
     owner_name: String,
@@ -51,6 +52,7 @@ struct NowPlayingDto {
 #[derive(Serialize, Clone, Debug)]
 struct QueueItemDto {
     id: String,
+    video_id: String,
     title: String,
     artist: String,
     owner_name: String,
@@ -99,6 +101,7 @@ pub struct ServerDto {
 #[derive(Clone, Debug)]
 pub struct GuiQueueItem {
     pub id: String,
+    pub video_id: String,
     pub title: String,
     pub artist: String,
     pub owner_name: String,
@@ -159,6 +162,7 @@ impl From<&Song> for GuiQueueItem {
         let (progress_pct, elapsed_secs) = progress_view(s);
         Self {
             id: s.id.clone(),
+            video_id: s.video_id.clone(),
             title: s.title.clone(),
             artist: s.artist.clone(),
             owner_name: s.owner_name.clone(),
@@ -191,6 +195,7 @@ impl QueueItemDto {
         let (progress_pct, elapsed_secs) = progress_view(s);
         Self {
             id: s.id.clone(),
+            video_id: s.video_id.clone(),
             title: s.title.clone(),
             artist: s.artist.clone(),
             owner_name: s.owner_name.clone(),
@@ -216,6 +221,7 @@ impl Shared {
         let snap = self.engine.snapshot();
         let now_playing = inner.on_stage().map(|s| NowPlayingDto {
             id: s.id.clone(),
+            video_id: s.video_id.clone(),
             title: s.title.clone(),
             artist: s.artist.clone(),
             owner_name: s.owner_name.clone(),

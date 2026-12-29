@@ -278,6 +278,7 @@ fn candidate_row(ui: &mut Ui, candidate: &LyricsCandidate, enabled: bool) -> boo
     };
     result_row(
         ui,
+        None,
         190.0,
         62.0,
         |ui| {

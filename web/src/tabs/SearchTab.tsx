@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, Link, ListPlus, LoaderCircle, Search as SearchIcon, Shuffle } from 'lucide-react'
 import { type FormEvent, Fragment, useEffect, useRef } from 'react'
+import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
 import { Stepper } from '../components/Stepper'
 import { remote } from '../store'
@@ -258,6 +259,7 @@ function ResultRow({ result, onAdd }: { result: Result; onAdd: () => void }) {
   const { label, Icon } = RESULT_BUTTONS[result.button]
   return (
     <div className="item">
+      <Cover url={result.cover} size={48} />
       <div className="item-main">
         <div className="item-title">{result.title}</div>
         <Meta parts={result.meta} />

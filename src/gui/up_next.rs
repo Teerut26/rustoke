@@ -2,9 +2,10 @@
 //! shortly before the current one ends.
 
 use eframe::egui::text::{LayoutJob, TextWrapping};
-use eframe::egui::{Color32, CornerRadius, FontId, Rect, Stroke, StrokeKind, Ui, Vec2, vec2};
+use eframe::egui::{Color32, CornerRadius, FontId, Rect, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 use super::View;
+use super::cover::{self, Quality};
 use super::theme::*;
 use super::widgets::{artist_or_default, singer_line};
 use crate::audio::EngineSnapshot;
@@ -43,7 +44,9 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
     let pad = size;
     let gap = size * 0.3;
     // Leaves room for the beat counter in the other corner.
-    let widest = (area.width() * 0.45).min(size * 22.0) - pad * 2.0;
+    let widest = (area.width() * 0.45).min(size * 28.0) - pad * 2.0;
+    let cover = size * 5.0;
+    let widest = widest - cover - pad;
 
     let mut painter = ui.painter().clone();
     painter.multiply_opacity(opacity);
@@ -68,7 +71,8 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
     ];
     let width = lines.iter().map(|l| l.size().x).fold(0.0, f32::max);
     let height: f32 = lines.iter().map(|l| l.size().y).sum();
-    let content = vec2(width, height + gap * (lines.len() - 1) as f32);
+    let height = height + gap * (lines.len() - 1) as f32;
+    let content = vec2(cover + pad + width, height.max(cover));
     let card = content + Vec2::splat(pad * 2.0);
     let card = Rect::from_min_size(area.right_bottom() - card, card);
 
@@ -80,7 +84,13 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
         Stroke::new(1.0, pal().border_strong),
         StrokeKind::Inside,
     );
-    let mut at = card.min + Vec2::splat(pad);
+    let inside = card.shrink(pad);
+    let square = Rect::from_center_size(
+        pos2(inside.left() + cover / 2.0, inside.center().y),
+        Vec2::splat(cover),
+    );
+    cover::paint(&painter, square, &song.video_id, Quality::Large);
+    let mut at = pos2(square.right() + pad, inside.center().y - height / 2.0);
     for galley in lines {
         let height = galley.size().y;
         painter.galley(at, galley, pal().text);
@@ -93,7 +103,7 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
 mod tests {
     use super::*;
     use crate::model::{PlayMode, SongStatus};
-    use eframe::egui::{Context, RawInput, pos2};
+    use eframe::egui::{Context, RawInput};
 
     fn engine(position_secs: f64, speed: f32) -> EngineSnapshot {
         EngineSnapshot {
@@ -138,6 +148,7 @@ mod tests {
         setup(&ctx);
         let song = GuiQueueItem {
             id: "a".into(),
+            video_id: "a".into(),
             title: "ชื่อเพลงที่ยาวมาก ๆ ".repeat(20),
             artist: "Artist ".repeat(40),
             owner_name: "สมชาย".into(),

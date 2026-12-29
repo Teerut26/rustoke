@@ -4,6 +4,7 @@ mod add_dialog;
 mod beat_counter;
 mod blur;
 mod cheers;
+mod cover;
 mod fade;
 mod history_panel;
 mod idle;
@@ -128,6 +129,7 @@ impl RustokeApp {
     fn new(cc: &eframe::CreationContext, shared: Arc<Shared>, audio: AudioHost) -> Self {
         let ctx = &cc.egui_ctx;
         theme::setup(ctx);
+        cover::install(ctx, &shared);
         let waker = ctx.clone();
         // An immediate request would draw every video frame twice.
         shared.video.set_frame_waker(move || {

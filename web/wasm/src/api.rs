@@ -20,6 +20,7 @@ pub struct State {
 #[serde(default)]
 pub struct NowPlaying {
     pub id: String,
+    pub video_id: String,
     pub title: String,
     pub artist: String,
     pub owner_name: String,
@@ -41,6 +42,7 @@ pub struct NowPlaying {
 #[serde(default)]
 pub struct QueueItem {
     pub id: String,
+    pub video_id: String,
     pub title: String,
     pub artist: String,
     pub owner_name: String,

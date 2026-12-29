@@ -1,14 +1,17 @@
 //! Side panel: upcoming and failed songs.
 
-use eframe::egui::{self, Color32, Ui};
+use eframe::egui::{self, Color32, CornerRadius, Rect, Ui, Vec2, vec2};
 use egui_phosphor::regular as icons;
 
+use super::cover::{self, Quality};
 use super::lyrics_dialog::LyricsTarget;
 use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
 use crate::model::{PlayMode, SongStatus};
 use crate::state::{AUTO_QUEUE_SIZE, DESKTOP_CLIENT_ID, GuiQueueItem};
+
+const COVER_SIZE: f32 = 44.0;
 
 pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
     let queue = &view.songs.queue;
@@ -81,23 +84,23 @@ fn queue_row(
     requests: &mut Requests,
 ) {
     let has_lyrics = number.is_some() && !item.mode.is_video();
-    let actions_width = match (number, has_lyrics) {
-        (Some(_), true) => 124.0,
-        (Some(_), false) => 82.0,
-        (None, _) => 40.0,
+    let buttons = match (number, has_lyrics) {
+        (Some(_), true) => 3.0,
+        (Some(_), false) => 2.0,
+        (None, _) => 1.0,
     };
     row_frame().show(ui, |ui| {
-        ui.horizontal(|ui| {
-            let marker = match number {
-                Some(number) => heading(number.to_string(), 13.0).color(pal().dim),
-                None => text(icons::WARNING, 14.0, pal().red),
-            };
-            centered_label(ui, 20.0, marker);
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.horizontal_top(|ui| {
+            // Buttons must not outgrow the space kept for them.
+            ui.spacing_mut().button_padding = Vec2::splat(4.0);
+            let cover = cover::show(ui, &item.video_id, COVER_SIZE, Quality::Small);
+            place_tag(ui, cover.rect, number);
             split_row(
                 ui,
-                actions_width,
-                64.0,
-                |ui| song_details(ui, view, item),
+                buttons * 32.0 + 8.0,
+                COVER_SIZE,
+                |ui| song_names(ui, item),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     let size = [30.0, 30.0];
@@ -138,11 +141,26 @@ fn queue_row(
                 },
             );
         });
+        song_status(ui, view, item);
     });
 }
 
-/// Title, artist and owner, then the status (or why the song failed).
-fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
+/// The place in the queue, or a warning, on the corner of the cover.
+fn place_tag(ui: &Ui, cover: Rect, number: Option<usize>) {
+    let (label, color) = match number {
+        Some(number) => (number.to_string(), pal().text),
+        None => (icons::WARNING.to_string(), pal().red),
+    };
+    let painter = ui.painter();
+    let galley = painter.layout_no_wrap(label, bold(11.0), color);
+    let size = vec2((galley.size().x + 8.0).max(18.0), 18.0);
+    let tag = Rect::from_min_size(cover.min, size);
+    painter.rect_filled(tag, CornerRadius::same(5), alpha(pal().bg, 215));
+    painter.galley(tag.center() - galley.size() / 2.0, galley, color);
+}
+
+/// Title, artist and owner.
+fn song_names(ui: &mut Ui, item: &GuiQueueItem) {
     truncated(ui, text(&item.title, 13.5, pal().text)).on_hover_text(&item.title);
     let artist = artist_or_default(&item.artist, item.mode);
     // A long artist cuts off the rest, and these songs have to stand out.
@@ -153,13 +171,17 @@ fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     };
     let meta = with_duration(names, item.duration_secs);
     truncated(ui, text(meta, 12.0, pal().muted));
+}
+
+/// How far the song is and how it will be played, or why it failed.
+fn song_status(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     if let Some(error) = item.status.error() {
         truncated(ui, text(error, 12.0, pal().red)).on_hover_text(error);
         return;
     }
     let (status, color) = status_label(item);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(6.0);
         badge(ui, &status, color);
         if item.mode != PlayMode::Karaoke {
             badge(ui, item.mode.short_label(), pal().muted);
@@ -223,11 +245,12 @@ fn status_label(item: &GuiQueueItem) -> (String, Color32) {
 mod tests {
     use super::*;
     use crate::state::Shared;
-    use eframe::egui::{Pos2, RawInput, Rect, Shape};
+    use eframe::egui::{Pos2, RawInput, Shape};
 
     fn item(number: usize, is_auto: bool) -> GuiQueueItem {
         GuiQueueItem {
             id: number.to_string(),
+            video_id: number.to_string(),
             title: format!("เพลงที่ {number}"),
             artist: "ศิลปินที่มีชื่อยาวมาก ".repeat(4),
             owner_name: if is_auto {

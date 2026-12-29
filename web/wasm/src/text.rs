@@ -31,6 +31,13 @@ pub fn key_text(key: i32) -> String {
     }
 }
 
+/// The picture of a song; none for a MIDI file, whose id has another form.
+pub fn cover_url(video_id: &str) -> Option<String> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    (video_id.len() == 11 && video_id.chars().all(allowed))
+        .then(|| format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"))
+}
+
 pub fn looks_like_url(value: &str) -> bool {
     let lower = value.trim().to_ascii_lowercase();
     let rest = lower

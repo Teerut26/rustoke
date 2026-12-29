@@ -43,6 +43,8 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 # from reqwest, where the system's TLS would replace rustls for every other connection.
 ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
 uuid = { version = "1", features = ["v4"] }
+# Song covers.
+zune-jpeg = "0.5"
 
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }

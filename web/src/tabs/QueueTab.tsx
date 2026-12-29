@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, LoaderCircle, Repeat, TriangleAlert, X } from 'lucide-react'
+import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
 import { remote } from '../store'
 import type { QueueSong, View } from '../types'
@@ -40,6 +41,7 @@ export function QueueTab({ view }: { view: View }) {
           <section className="card list">
             {history.map((song, index) => (
               <div key={index} className="item">
+                <Cover url={song.cover} size={48} />
                 <div className="item-main">
                   <div className="item-title">{song.title}</div>
                   <Meta parts={song.meta} />
@@ -61,6 +63,7 @@ function QueueRow({ song, number }: { song: QueueSong; number: number }) {
   return (
     <div className={song.is_mine ? 'item mine' : 'item'}>
       <span className="number">{number}</span>
+      <Cover url={song.cover} size={48} />
       <div className="item-main">
         <div className="item-title">{song.title}</div>
         <Meta parts={song.meta} />

@@ -7,6 +7,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icons;
 
+use super::cover::{self, Quality};
 use super::theme::*;
 use crate::model::PlayMode;
 
@@ -610,15 +611,26 @@ pub fn split_row(
     });
 }
 
-/// A `split_row` on its own card, for result lists.
+/// A `split_row` on its own card, for result lists. Songs have a cover in front,
+/// found by their video id.
 pub fn result_row(
     ui: &mut Ui,
+    cover: Option<&str>,
     side_width: f32,
     height: f32,
     main: impl FnOnce(&mut Ui),
     side: impl FnOnce(&mut Ui),
 ) {
-    row_frame().show(ui, |ui| split_row(ui, side_width, height, main, side));
+    row_frame().show(ui, |ui| {
+        let Some(video_id) = cover else {
+            return split_row(ui, side_width, height, main, side);
+        };
+        let size = height.clamp(40.0, 48.0);
+        ui.horizontal_top(|ui| {
+            cover::show(ui, video_id, size, Quality::Small);
+            split_row(ui, side_width, height, main, side);
+        });
+    });
 }
 
 #[cfg(test)]

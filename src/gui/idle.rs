@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align, Frame, Layout, Sense, Stroke, Ui, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
 
+use super::cover::{self, Quality};
 use super::qr_panel::QrPanel;
 use super::recommend_panel::RecommendPanel;
 use super::theme::*;
@@ -68,6 +69,9 @@ pub fn show_next(ui: &mut Ui, view: &View, song: &GuiQueueItem) {
 pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
     ui.spacing_mut().item_spacing.y = 8.0 * scale;
     ui.label(text("เพลงถัดไป", 16.0 * scale, pal().accent));
+    // Smaller in a low window, so that the progress stays in view.
+    let size = (150.0 * scale).min(ui.ctx().content_rect().height() * 0.28);
+    cover::show(ui, &song.video_id, size, Quality::Large);
     truncated(ui, heading(&song.title, 32.0 * scale));
     let artist = artist_or_default(&song.artist, song.mode);
     truncated(ui, text(artist, 16.0 * scale, pal().muted));

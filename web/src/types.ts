@@ -12,6 +12,7 @@ export interface Install {
 
 export interface Result {
   video_id: string
+  cover: string | null
   title: string
   meta: string[]
   button: 'add' | 'added' | 'full' | 'adding'
@@ -59,6 +60,7 @@ export interface RemoteControls {
 
 export interface NowPlaying {
   id: string
+  cover: string | null
   title: string
   meta: string[]
   is_mine: boolean
@@ -70,6 +72,7 @@ export interface NowPlaying {
 
 export interface QueueSong {
   id: string
+  cover: string | null
   title: string
   meta: string[]
   status: string
@@ -93,7 +96,7 @@ export interface View {
   cheers: boolean
   queue: QueueSong[]
   failed: { id: string; title: string; error: string; removing: boolean }[]
-  history: { title: string; meta: string[] }[]
+  history: { cover: string | null; title: string; meta: string[] }[]
   name_dialog: { title: string; initial: string; error: string; can_cancel: boolean } | null
   toast: { id: number; message: string; error: boolean } | null
 }

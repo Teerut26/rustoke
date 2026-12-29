@@ -1,4 +1,5 @@
 import { Music, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
 import { Stepper } from '../components/Stepper'
 import { remote } from '../store'
@@ -30,9 +31,14 @@ export function RemoteTab({ now, cheers }: { now: NowPlaying | null; cheers: boo
           {now.is_mine && <span className="badge accent">ของฉัน</span>}
           {now.mode && <span className="badge">{now.mode}</span>}
         </div>
-        <h1 className="now-title">{now.title}</h1>
-        <Meta parts={now.meta} />
-        {now.duration && <div className="meta">ความยาว {now.duration}</div>}
+        <div className="now">
+          <Cover url={now.cover} size={88} eager />
+          <div className="item-main">
+            <h1 className="now-title">{now.title}</h1>
+            <Meta parts={now.meta} />
+            {now.duration && <div className="meta">ความยาว {now.duration}</div>}
+          </div>
+        </div>
       </section>
 
       {now.remote ? (

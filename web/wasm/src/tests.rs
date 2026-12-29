@@ -379,3 +379,20 @@ fn recommended_songs_are_fetched_only_when_they_changed() {
     m.set_state(state(0));
     assert!(!m.recommend_is_stale() && !m.has_recommend());
 }
+
+#[test]
+fn songs_from_youtube_have_covers() {
+    let id = "dQw4w9WgXcQ";
+    let song = json!({ "video_id": id, "title": "T" });
+    let mut m = model(json!({ "now_playing": song, "queue": [song], "history": [song] }));
+    m.results = vec![serde_json::from_value(song).unwrap()];
+    let view = render(&m);
+    let url = "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg";
+    assert_eq!(view["now"]["cover"], url);
+    assert_eq!(view["queue"][0]["cover"], url);
+    assert_eq!(view["history"][0]["cover"], url);
+    assert_eq!(view["search"]["results"][0]["cover"], url);
+    for id in ["", "midi-0123456789abcdef", "../../etc/p"] {
+        assert_eq!(cover_url(id), None, "{id}");
+    }
+}

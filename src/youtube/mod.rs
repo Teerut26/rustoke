@@ -102,6 +102,13 @@ pub fn is_valid_video_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// A picture of a video; none if the id is not one of YouTube's. `name` is one of
+/// the files YouTube makes for every video, such as `mqdefault`.
+pub fn thumbnail_url(video_id: &str, name: &str) -> Option<String> {
+    (video_id.len() == 11 && is_valid_video_id(video_id))
+        .then(|| format!("https://i.ytimg.com/vi/{video_id}/{name}.jpg"))
+}
+
 /// Error for songs over the length limit, `None` when the duration is fine.
 pub fn too_long_error(duration_secs: Option<f64>) -> Option<String> {
     duration_secs

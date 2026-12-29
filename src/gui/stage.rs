@@ -7,6 +7,7 @@ use eframe::egui_wgpu::RenderState;
 use egui_phosphor::regular as icons;
 
 use super::beat_counter;
+use super::cover::{self, Quality};
 use super::karaoke::{self, Timeline};
 use super::lyrics_dialog::LyricsTarget;
 use super::qr_panel::QrPanel;
@@ -27,6 +28,8 @@ const VIDEO_ASPECT: f32 = 16.0 / 9.0;
 /// which is often shown much bigger.
 const MAIN_MAX_LINE: f32 = 72.0;
 const DISPLAY_MAX_LINE: f32 = 160.0;
+/// Beside the title of the song.
+const COVER_SIZE: f32 = 48.0;
 
 pub fn show(
     ui: &mut Ui,
@@ -103,12 +106,30 @@ fn song_meta(song: &Song) -> String {
     format!("{artist} · เพิ่มโดย {}", song.owner_name)
 }
 
-/// Song title and artist, with the lyrics button or video mode on the right.
+/// Song cover, title and artist, with the lyrics button or video mode on the right.
 fn header(ui: &mut Ui, view: &View, song: &Song, requests: &mut Requests) {
     let timing = !song.mode.is_video() && !song.lyrics.synced.is_empty();
+    let side_width = if timing { 470.0 } else { 180.0 };
+    ui.horizontal_top(|ui| {
+        // In a small window beside an open panel, the title needs the space.
+        if ui.available_width() - side_width - COVER_SIZE > 140.0 {
+            cover::show(ui, &song.video_id, COVER_SIZE, Quality::Small);
+        }
+        title_and_buttons(ui, view, song, requests, timing, side_width);
+    });
+}
+
+fn title_and_buttons(
+    ui: &mut Ui,
+    view: &View,
+    song: &Song,
+    requests: &mut Requests,
+    timing: bool,
+    side_width: f32,
+) {
     split_row(
         ui,
-        if timing { 470.0 } else { 180.0 },
+        side_width,
         46.0,
         |ui| {
             truncated(ui, heading(&song.title, 18.0));
