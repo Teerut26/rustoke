@@ -466,7 +466,7 @@ fn radio(radio: &Radio) -> RadioView {
         title: radio.title.clone(),
         meta: parts([
             radio.artist.clone(),
-            format!("สร้างโดย {}", radio.owner_name),
+            format!("เลือกโดย {}", radio.owner_name),
         ]),
         hint: if radio.failed {
             "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง"

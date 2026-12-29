@@ -18,7 +18,6 @@ pub fn show(ui: &mut Ui, view: &View, radio: &mut RadioPanel, requests: &mut Req
     let queue = &view.songs.queue;
     let failed = &view.songs.failed;
     auto_queue_switch(ui, view);
-    ui.add_space(6.0);
     radio.show(ui, view, requests);
     divider(ui, 6.0);
     let summary = format!("{} เพลง · สลับรอบละ 1 เพลงต่อคน", queue.len());
@@ -56,7 +55,8 @@ fn auto_queue_switch(ui: &mut Ui, view: &View) {
     let hint = if !on {
         format!("เปิดเพื่อเติมเพลงแนวเดียวกับในคิว ให้มีรอครบ {AUTO_QUEUE_SIZE} เพลงเสมอ")
     } else if view.shared.radio("").is_some() {
-        "ตอนนี้เรดิโอเติมเพลงให้อยู่ คิวอัตโนมัติจะทำงานต่อเมื่อหยุดเรดิโอ".to_string()
+        // The song it follows is shown below instead.
+        return;
     } else if view.shared.auto_queue_failed() {
         "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง".to_string()
     } else if nothing_picked {

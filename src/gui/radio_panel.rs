@@ -1,5 +1,5 @@
-//! The radio on the queue panel: what it was made from, its styles, and a button
-//! to make one from the playing song. Also the button for that on other rows.
+//! The song the auto queue follows, below its switch: its styles, and a button to
+//! follow the playing song. Also the button for that on other rows.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -13,7 +13,7 @@ use super::{Requests, View};
 use crate::model::{PlayMode, SearchResult};
 use crate::state::{GuiQueueItem, HistoryEntry, RadioDto, Shared};
 
-const MAKE: &str = "สร้างเรดิโอจากเพลงนี้";
+const MAKE: &str = "เติมคิวตามเพลงนี้";
 
 /// A song to make a radio from.
 pub struct RadioSeed {
@@ -152,11 +152,11 @@ impl RadioPanel {
             }
         }
         if self.making {
-            spinner_line(ui, "กำลังสร้างเรดิโอ...");
+            spinner_line(ui, "กำลังหาเพลงแนวเดียวกัน...");
         } else if let Some(song) = &view.songs.current
             && radio.is_none_or(|radio| radio.video_id != song.video_id)
         {
-            let label = format!("{}  สร้างเรดิโอจากเพลงที่กำลังเล่น", icons::RADIO);
+            let label = format!("{}  เติมคิวตามเพลงที่กำลังเล่น", icons::RADIO);
             if ui.add(small_btn(label)).clicked() {
                 requests.radio = Some((&GuiQueueItem::from(song)).into());
             }
@@ -172,14 +172,14 @@ fn card(ui: &mut Ui, radio: &RadioDto) -> Option<Action> {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
         right_aligned(ui, |ui| {
-            let stop = small_btn(format!("{}  หยุด", icons::STOP));
-            let hint = "หยุดเรดิโอ และนำเพลงที่เติมไว้แต่ยังไม่ได้เล่นออก";
+            let stop = icon_btn(icons::X, 14.0, pal().muted, [28.0, 28.0]);
+            let hint = "ยกเลิก แล้วกลับไปเติมตามเพลงในคิว";
             if ui.add(stop).on_hover_text(hint).clicked() {
                 action = Some(Action::Stop);
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.label(text(icons::RADIO, 16.0, pal().accent));
-                let title = format!("เรดิโอ: {}", radio.title);
+                let title = format!("เติมตาม: {}", radio.title);
                 truncated(ui, heading(title, 14.0)).on_hover_text(&radio.title);
             });
         });
@@ -187,7 +187,7 @@ fn card(ui: &mut Ui, radio: &RadioDto) -> Option<Action> {
     let hint = if radio.failed {
         "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง".to_string()
     } else {
-        format!("สร้างโดย {} · เพลงที่คนเลือกได้เล่นก่อนเสมอ", radio.owner_name)
+        format!("เลือกโดย {} · เพลงที่คนเลือกได้เล่นก่อนเสมอ", radio.owner_name)
     };
     wrapped(ui, text(hint, 12.0, pal().muted));
     if radio.styles.len() > 1 {
@@ -271,7 +271,7 @@ mod tests {
             let found = texts.iter().find(|(text, _)| text.contains(label));
             found.unwrap_or_else(|| panic!("no “{label}”")).1
         };
-        let (title, stop) = (find("เรดิโอ:"), find("หยุด"));
+        let (title, stop) = (find("เติมตาม:"), find(icons::X));
         assert!(title.max.x < stop.min.x && stop.max.x <= 320.0);
         let click = |label: &str| {
             let pos = find(label).center();
@@ -285,7 +285,7 @@ mod tests {
             frame(&ctx, &radio, vec![button(true)]);
             frame(&ctx, &radio, vec![button(false)]).0
         };
-        assert!(matches!(click("หยุด"), Some(Action::Stop)));
+        assert!(matches!(click(icons::X), Some(Action::Stop)));
         assert!(matches!(click("ยอดนิยม"), Some(Action::Pick(1))));
     }
 }

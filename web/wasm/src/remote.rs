@@ -653,12 +653,12 @@ impl App {
         body["client_id"] = self.client_id.clone().into();
         body["name"] = self.model.borrow().name.clone().into();
         self.update(|m| m.starting_radio = true);
-        self.toast("กำลังสร้างเรดิโอ...", false);
+        self.toast("กำลังหาเพลงแนวเดียวกัน...", false);
         let app = self.clone();
         spawn_local(async move {
             match browser::post::<Value>("/radio", &body).await {
                 Ok(_) => {
-                    app.toast("เริ่มเรดิโอแล้ว ปรับแนวเพลงได้ที่แท็บคิว", false);
+                    app.toast("เติมคิวตามเพลงนี้แล้ว ปรับแนวเพลงได้ที่แท็บคิว", false);
                     app.refresh().await;
                 }
                 Err(message) => app.toast(message, true),

@@ -1,5 +1,5 @@
-//! Radio: while one is on, songs like the one it was made from keep the queue
-//! filled, until somebody stops it. People's own songs always go first. The task
+//! The song the auto queue follows, if somebody chose one: its radio on YouTube
+//! Music fills the queue, instead of songs like all those in the queue. The task
 //! of the auto queue adds the songs (`auto_queue::Filler`); this is what people
 //! asked for.
 //!
@@ -18,8 +18,8 @@ use crate::model::{PlayMode, SearchResult};
 use crate::youtube;
 use crate::ytm::{RadioPage, RadioStyle};
 
-const NO_SONGS: &str = "ไม่พบเพลงแนวเดียวกับเพลงนี้ เลยสร้างเรดิโอไม่ได้";
-const GONE: &str = "เรดิโอนี้หยุดหรือเปลี่ยนไปแล้ว";
+const NO_SONGS: &str = "ไม่พบเพลงแนวเดียวกับเพลงนี้ เลยเติมคิวตามเพลงนี้ไม่ได้";
+const GONE: &str = "คิวอัตโนมัติไม่ได้เติมตามเพลงนี้แล้ว";
 
 /// The radio that is on.
 #[derive(Clone)]
@@ -151,8 +151,8 @@ impl Shared {
         })
     }
 
-    /// Make a radio from a song, in place of the one that is on. The song is
-    /// queued for the person first, unless it plays or waits already.
+    /// Have the auto queue follow a song, and turn it on. The song is queued for
+    /// the person first, unless it plays or waits already.
     pub async fn start_radio(
         self: &Arc<Self>,
         client_id: &str,
@@ -194,14 +194,14 @@ impl Shared {
             return Err(NO_SONGS.to_string());
         }
         if self.radio.asks.load(Ordering::Relaxed) != id {
-            return Err("มีคนสร้างเรดิโออื่นพร้อมกันพอดี ระบบใช้อันล่าสุด".to_string());
+            return Err("คิวอัตโนมัติถูกเปลี่ยนพร้อมกันพอดี ระบบใช้ครั้งล่าสุด".to_string());
         }
         if !is_queued(&self.inner.lock().unwrap(), &seed) {
             let how = (mode, key);
             self.enqueue_with_limit(client_id, raw_name, seed.clone(), how, limit)?;
         }
         let styles = start.styles.clone();
-        self.set_station(Some(Station {
+        self.set_station(Station {
             id,
             seed,
             song_id,
@@ -212,7 +212,7 @@ impl Shared {
             picking: None,
             start,
             rev: self.next_rev(),
-        }));
+        });
         Ok(())
     }
 
@@ -220,9 +220,15 @@ impl Shared {
         self.radio.revs.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    fn set_station(&self, station: Option<Station>) {
-        *self.radio.station.lock().unwrap() = station;
-        self.wake_auto_queue();
+    fn set_station(&self, station: Station) {
+        *self.radio.station.lock().unwrap() = Some(station);
+        self.switch_auto_queue(true);
+    }
+
+    /// Also drops one that is still being looked up.
+    pub(super) fn forget_station(&self) {
+        self.radio.asks.fetch_add(1, Ordering::Relaxed);
+        *self.radio.station.lock().unwrap() = None;
     }
 
     /// Change radio `id`, if it is still on and `client_id` may: the one who made
@@ -238,12 +244,13 @@ impl Shared {
         let station = slot.as_ref().filter(|s| s.id == id);
         let station = station.ok_or_else(|| GONE.to_string())?;
         if !admin && (client_id.is_empty() || station.owner_id != client_id) {
-            return Err("ปรับหรือหยุดเรดิโอได้เฉพาะคนที่สร้างและเครื่องหลัก".to_string());
+            return Err("ปรับหรือยกเลิกได้เฉพาะคนที่เลือกเพลงนี้และเครื่องหลัก".to_string());
         }
         Ok(change(&mut slot))
     }
 
-    /// Stop it. The songs it added and that did not play yet are taken out.
+    /// Let the auto queue follow the songs in the queue again. It stays on, but
+    /// the songs it added and that did not play yet are replaced.
     pub fn stop_radio(&self, client_id: &str, id: u64, admin: bool) -> Result<(), String> {
         self.with_station(client_id, id, admin, |slot| *slot = None)?;
         self.wake_auto_queue();
@@ -346,7 +353,8 @@ pub(super) mod tests {
     async fn only_its_maker_and_the_host_control_it() {
         let shared = shared();
         assert!(shared.radio("p").is_none());
-        shared.set_station(Some(station(1, RadioPage::default())));
+        shared.set_station(station(1, RadioPage::default()));
+        assert!(shared.auto_queue(), "a guest can turn it on like this");
         assert!(shared.radio("p").unwrap().is_mine);
         assert!(!shared.radio("q").unwrap().is_mine && !shared.radio("").unwrap().is_mine);
         assert!(shared.stop_radio("q", 1, false).is_err());
@@ -356,7 +364,11 @@ pub(super) mod tests {
         assert!(shared.pick_radio_style("p", 1, 9, false).await.is_err());
         shared.stop_radio("p", 1, false).unwrap();
         assert!(shared.radio("p").is_none());
-        shared.set_station(Some(station(2, RadioPage::default())));
+        assert!(
+            shared.auto_queue(),
+            "it goes on with the songs in the queue"
+        );
+        shared.set_station(station(2, RadioPage::default()));
         shared.stop_radio("", 1, true).unwrap();
         assert!(shared.radio("p").is_none());
     }

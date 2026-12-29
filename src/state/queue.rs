@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::auto_queue::AUTO_OWNER_ID;
+use super::auto_queue::{AUTO_OWNER_ID, AUTO_OWNER_NAME};
 use super::pipeline::{prepare_song, song_log};
 use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
 use crate::model::{MAX_KEY, PlayMode, SearchResult, Song, SongStatus};
@@ -195,14 +195,10 @@ impl Shared {
         )
     }
 
-    /// Add a song the auto queue or the radio (`name`) found.
-    pub(super) fn enqueue_auto(
-        self: &Arc<Self>,
-        name: &str,
-        meta: SearchResult,
-    ) -> Result<String, String> {
+    /// Add a song the auto queue found.
+    pub(super) fn enqueue_auto(self: &Arc<Self>, meta: SearchResult) -> Result<String, String> {
         let how = (PlayMode::Karaoke, 0);
-        self.enqueue_with_limit(AUTO_OWNER_ID, name, meta, how, None)
+        self.enqueue_with_limit(AUTO_OWNER_ID, AUTO_OWNER_NAME, meta, how, None)
     }
 
     pub(super) fn enqueue_with_limit(

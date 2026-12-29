@@ -412,7 +412,7 @@ fn a_radio_is_shown_and_controlled_by_its_maker() {
     assert!(render(&model(json!({})))["radio"].is_null());
     let view = render(&radio(true, false))["radio"].clone();
     assert_eq!(view["is_mine"], true);
-    assert_eq!(view["meta"], json!(["A", "สร้างโดย B"]));
+    assert_eq!(view["meta"], json!(["A", "เลือกโดย B"]));
     assert_eq!(view["styles"][1]["loading"], true);
     assert!(view["cover"].is_string());
     let failed = render(&radio(false, true))["radio"].clone();

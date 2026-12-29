@@ -41,7 +41,7 @@ export function RemoteTab({ now, cheers, canStartRadio }: { now: NowPlaying | nu
         </div>
         <button type="button" className="btn soft" disabled={!canStartRadio} onClick={() => remote.radio_from_now()}>
           <Radio size={16} aria-hidden />
-          สร้างเรดิโอจากเพลงนี้
+          เติมคิวตามเพลงนี้
         </button>
       </section>
 

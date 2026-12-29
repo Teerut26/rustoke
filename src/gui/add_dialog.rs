@@ -298,7 +298,7 @@ impl AddDialog {
                 } => self.set_status_in(tab, err, StatusKind::Error),
                 Msg::Radio(tab, Ok(())) => {
                     self.key = 0;
-                    let message = "เริ่มเรดิโอแล้ว ✓ ปรับแนวเพลงหรือหยุดได้ที่แผงคิว";
+                    let message = "เติมคิวตามเพลงนี้แล้ว ✓ ปรับแนวเพลงได้ที่แผงคิว";
                     self.set_status_in(tab, message, StatusKind::Ok);
                 }
                 Msg::Radio(tab, Err(err)) => self.set_status_in(tab, err, StatusKind::Error),
@@ -615,7 +615,7 @@ impl AddDialog {
         let title = truncate_chars(&song.title, 48);
         self.set_status_in(
             tab,
-            format!("กำลังสร้างเรดิโอจาก “{title}”..."),
+            format!("กำลังหาเพลงแนวเดียวกับ “{title}”..."),
             StatusKind::Info,
         );
         let made = RadioSeed::found(song, self.key).start(shared.clone());

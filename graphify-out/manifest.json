@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798552966.5778522,
-    "seen": 1798553586.221665,
-    "ast_hash": "278d06baf83bc537da3fb6e0abb8c2a8",
+    "mtime": 1798556346.9540772,
+    "seen": 1798556606.086345,
+    "ast_hash": "83c98f80118eda2462f6cde6ff12a3c0",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "src/gui/add_dialog.rs": {
-    "mtime": 1798552966.5768256,
-    "seen": 1798553586.221523,
-    "ast_hash": "39e44111f70c0a72ff81fc1f45c4bb3b",
+    "mtime": 1798556346.9500866,
+    "seen": 1798556606.0861409,
+    "ast_hash": "e1d171841874307429d8d505f9dfe0c3",
     "semantic_hash": ""
   },
   "src/gui/idle.rs": {
@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "src/gui/queue_panel.rs": {
-    "mtime": 1798552851.7272127,
-    "seen": 1798553586.221537,
-    "ast_hash": "368bd8498d553d03f6c46f95ca4ee40f",
+    "mtime": 1798556346.94893,
+    "seen": 1798556606.086163,
+    "ast_hash": "08556c54367bdd74aa0c846b31f25280",
     "semantic_hash": ""
   },
   "src/gui/settings_panel.rs": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/gui/widgets.rs": {
-    "mtime": 1798552675.1008132,
-    "seen": 1798553586.221549,
-    "ast_hash": "a216287e70bb81102f39fb0e8350c0c2",
+    "mtime": 1798556346.9493325,
+    "seen": 1798556606.086179,
+    "ast_hash": "2a115192e3d809eb387b766ec4c8c5ab",
     "semantic_hash": ""
   },
   "src/installer/cloudflared.rs": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/state/queue.rs": {
-    "mtime": 1798552675.0984192,
-    "seen": 1798553586.2216132,
-    "ast_hash": "d7b66ba8b33e2e107950d2e593b1e47b",
+    "mtime": 1798556358.526822,
+    "seen": 1798556606.086272,
+    "ast_hash": "89fcf0146069b398067c087fd1280e5c",
     "semantic_hash": ""
   },
   "src/state/youtube.rs": {
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "web/src/tabs/RemoteTab.tsx": {
-    "mtime": 1798552844.5153105,
-    "seen": 1798553586.22165,
-    "ast_hash": "d447880478a4aab13cf20e76990f2d1f",
+    "mtime": 1798556346.9529068,
+    "seen": 1798556606.086324,
+    "ast_hash": "5b013283c7968b67fef412d8eb9fca1b",
     "semantic_hash": ""
   },
   "web/src/tabs/SearchTab.tsx": {
@@ -498,15 +498,15 @@
     "semantic_hash": ""
   },
   "web/wasm/src/remote.rs": {
-    "mtime": 1798552844.5132945,
-    "seen": 1798553586.22166,
-    "ast_hash": "ab6cdf715ba5e5da35f4128566134a55",
+    "mtime": 1798556346.9513261,
+    "seen": 1798556606.086338,
+    "ast_hash": "d6b9ccac71f43e4e8c7ecb303d602bcc",
     "semantic_hash": ""
   },
   "web/wasm/src/tests.rs": {
-    "mtime": 1798552844.5140011,
-    "seen": 1798553586.2216609,
-    "ast_hash": "276391adec0c60636518e834bfdcbc3b",
+    "mtime": 1798556346.9521039,
+    "seen": 1798556606.086339,
+    "ast_hash": "9c4ccc318f514c2a4bfe45e871b376a4",
     "semantic_hash": ""
   },
   "web/wasm/src/text.rs": {
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "web/wasm/src/view.rs": {
-    "mtime": 1798552844.5139177,
-    "seen": 1798553586.221663,
-    "ast_hash": "8bcdf2bf9a713356881467f9a844a8c6",
+    "mtime": 1798556346.9517286,
+    "seen": 1798556606.0863419,
+    "ast_hash": "fdf50aa9519c641ce0cd634e4087e582",
     "semantic_hash": ""
   },
   "src/gui/window.rs": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "src/state/auto_queue.rs": {
-    "mtime": 1798552852.041337,
-    "seen": 1798553586.221601,
-    "ast_hash": "a64a9b5e3f718006925734c78aea3eb8",
+    "mtime": 1798556357.975222,
+    "seen": 1798556606.086255,
+    "ast_hash": "60316744132df8f13ea97ec2b8ec33da",
     "semantic_hash": ""
   },
   "src/gui/cover.rs": {
@@ -966,27 +966,27 @@
     "semantic_hash": ""
   },
   "src/gui/radio_panel.rs": {
-    "mtime": 1798553373.8464882,
-    "seen": 1798553586.221539,
-    "ast_hash": "39fab592c83ae5fbe1be81dccd28e161",
+    "mtime": 1798556346.9508774,
+    "seen": 1798556606.086164,
+    "ast_hash": "5d5225a9debd472170503e8e972efd56",
     "semantic_hash": ""
   },
   "src/state/radio.rs": {
-    "mtime": 1798552728.8922815,
-    "seen": 1798553586.2216141,
-    "ast_hash": "5f866c78d806f6fe0cfeea69969412be",
+    "mtime": 1798556347.8638601,
+    "seen": 1798556606.086273,
+    "ast_hash": "736335c6bcccfe0a2a7751bcf7b14bc3",
     "semantic_hash": ""
   },
   "web/src/components/RadioButton.tsx": {
-    "mtime": 1798552844.5144062,
-    "seen": 1798553586.221643,
-    "ast_hash": "dd8a0c5848e68a1b41775898e495a77d",
+    "mtime": 1798556346.9524314,
+    "seen": 1798556606.086314,
+    "ast_hash": "754292277a328b71e074664a630966cd",
     "semantic_hash": ""
   },
   "web/src/components/RadioCard.tsx": {
-    "mtime": 1798552844.514506,
-    "seen": 1798553586.221644,
-    "ast_hash": "69b2a2a72ebab7376cc38c2110f40e8c",
+    "mtime": 1798556346.9531012,
+    "seen": 1798556606.086315,
+    "ast_hash": "d181a286053a535056f86b5934a719e7",
     "semantic_hash": ""
   }
 }

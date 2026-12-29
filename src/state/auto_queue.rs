@@ -1,6 +1,6 @@
 //! Auto queue: while it is on, songs in the style of those people picked keep
-//! the queue filled. People's own songs always go first (`queue::rr_order`). The
-//! same task adds the songs of a radio (`radio.rs`), which take their place.
+//! the queue filled, or songs like one that somebody chose for it (`radio.rs`).
+//! People's own songs always go first (`queue::rr_order`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,8 +20,7 @@ use crate::ytm::RadioPage;
 /// Songs kept waiting, those of people included.
 pub const AUTO_QUEUE_SIZE: usize = 10;
 pub(super) const AUTO_OWNER_ID: &str = "auto";
-const AUTO_OWNER_NAME: &str = "คิวอัตโนมัติ";
-const RADIO_OWNER_NAME: &str = "เรดิโอ";
+pub(super) const AUTO_OWNER_NAME: &str = "คิวอัตโนมัติ";
 /// Pages of a radio asked for at once when they bring nothing new.
 const RADIO_PAGES: usize = 4;
 /// How often to look at the queue.
@@ -237,12 +236,9 @@ impl Filler {
         {
             return;
         }
-        let (name, found) = match station {
-            Some(station) => {
-                let found = self.find_radio(shared, station, missing).await;
-                (RADIO_OWNER_NAME, found)
-            }
-            None => (AUTO_OWNER_NAME, self.find(shared, missing).await),
+        let found = match station {
+            Some(station) => self.find_radio(shared, station, missing).await,
+            None => self.find(shared, missing).await,
         };
         let songs = match found {
             Ok(songs) => songs,
@@ -260,7 +256,7 @@ impl Filler {
                 mode: PlayMode::Karaoke,
                 meta: song.clone(),
             });
-            if let Err(e) = shared.enqueue_auto(name, song) {
+            if let Err(e) = shared.enqueue_auto(song) {
                 eprintln!("[auto] เติมเพลงไม่สำเร็จ: {e}");
             }
         }
@@ -281,9 +277,17 @@ impl Shared {
     /// one that is playing or that the host moved to the front.
     pub fn set_auto_queue(&self, on: bool) -> Result<(), String> {
         config::save_auto_queue(on)?;
-        self.auto_queue.on.store(on, Ordering::Relaxed);
-        self.wake_auto_queue();
+        self.switch_auto_queue(on);
         Ok(())
+    }
+
+    /// Until the app is closed. Turning it off also forgets the song it follows.
+    pub(super) fn switch_auto_queue(&self, on: bool) {
+        self.auto_queue.on.store(on, Ordering::Relaxed);
+        if !on {
+            self.forget_station();
+        }
+        self.wake_auto_queue();
     }
 
     /// Have the task look at its settings and the radio again, at once.
@@ -296,7 +300,7 @@ impl Shared {
         let station = self.station();
         let station = station.as_ref();
         let unwanted = filler.observe(&self.inner.lock().unwrap());
-        let on = self.auto_queue() || station.is_some();
+        let on = self.auto_queue();
         let other_radio = station.map_or(0, |s| s.rev) != filler.station;
         if !on || other_radio {
             let added: Vec<Song> = {
@@ -445,8 +449,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_radio_takes_the_place_of_the_auto_queue_until_it_stops() {
-        let shared = shared(false);
+    async fn it_follows_a_chosen_song_until_it_is_turned_off() {
+        let shared = shared(true);
         // Nothing is downloaded.
         let _all = shared.download_sem.acquire_many(2).await.unwrap();
         let ids = |shared: &Shared| -> Vec<String> {
@@ -471,11 +475,6 @@ mod tests {
         assert_eq!(first.len(), AUTO_QUEUE_SIZE);
         assert_eq!(first[0], "vid000001", "the picked song stays, and first");
         assert!(first[1..].iter().all(|id| id.starts_with('a')));
-        {
-            let inner = shared.inner.lock().unwrap();
-            let names = inner.pending.iter().filter(|s| s.is_auto());
-            assert!(names.map(|s| &s.owner_name).all(|n| n == RADIO_OWNER_NAME));
-        }
 
         // Nothing changes until a song has gone.
         shared.auto_queue_round(&mut filler).await;
@@ -493,7 +492,8 @@ mod tests {
         assert_eq!((other.len(), &other[0][..]), (AUTO_QUEUE_SIZE, "vid000001"));
         assert!(other[1..].iter().all(|id| id.starts_with('b')));
 
-        *shared.radio.station.lock().unwrap() = None;
+        shared.switch_auto_queue(false);
+        assert!(shared.radio("").is_none());
         shared.auto_queue_round(&mut filler).await;
         assert_eq!(ids(&shared), ["vid000001"]);
         shared.request_shutdown();

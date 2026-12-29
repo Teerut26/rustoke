@@ -1,14 +1,14 @@
-import { LoaderCircle, Square } from 'lucide-react'
+import { LoaderCircle, X } from 'lucide-react'
 import { remote } from '../store'
 import type { Radio } from '../types'
 import { Cover } from './Cover'
 import { Meta } from './Meta'
 
-/** The radio that is on. Only the one who made it can change or stop it here. */
+/** The song the auto queue follows. Only the one who chose it can change that here. */
 export function RadioCard({ radio }: { radio: Radio }) {
   return (
     <>
-      <h2>เรดิโอ</h2>
+      <h2>คิวอัตโนมัติ · เติมตามเพลงนี้</h2>
       <section className="card">
         <div className="now">
           <Cover url={radio.cover} size={48} />
@@ -17,14 +17,14 @@ export function RadioCard({ radio }: { radio: Radio }) {
             <Meta parts={radio.meta} />
           </div>
           {radio.is_mine && (
-            <button type="button" className="btn soft" onClick={() => remote.stop_radio()}>
-              <Square size={16} aria-hidden />
-              หยุด
+            <button type="button" className="btn soft" title="กลับไปเติมตามเพลงในคิว" onClick={() => remote.stop_radio()}>
+              <X size={16} aria-hidden />
+              ยกเลิก
             </button>
           )}
         </div>
         {radio.is_mine && radio.styles.length > 1 && (
-          <div className="styles" role="group" aria-label="แนวเพลงของเรดิโอ">
+          <div className="styles" role="group" aria-label="แนวเพลงที่เติม">
             {radio.styles.map((style, index) => (
               <button
                 key={index}

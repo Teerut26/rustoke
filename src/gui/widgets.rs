@@ -62,7 +62,7 @@ pub fn artist_or_default(artist: &str, mode: PlayMode) -> &str {
 pub fn singer_line(singer: Option<&str>) -> String {
     match singer {
         Some(name) => format!("ร้องโดย {name}"),
-        None => "เพลงที่เติมให้อัตโนมัติ".to_string(),
+        None => "เพลงจากคิวอัตโนมัติ".to_string(),
     }
 }
 
