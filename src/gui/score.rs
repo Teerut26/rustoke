@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use super::View;
 use super::theme::*;
+use super::widgets::singer_line;
 use crate::score::{Outcome, ScoreCard};
 
 const COUNT_SECS: f32 = 1.2;
@@ -115,7 +116,7 @@ fn paint(
     let praise = line(compliment(points), bold(size * 1.9), pal().text);
     let names = [
         line(
-            &format!("ร้องโดย {}", card.singer),
+            &singer_line(card.singer.as_deref()),
             FontId::proportional(size * 1.3),
             pal().text,
         ),
@@ -216,7 +217,7 @@ mod tests {
             song_id: "a".into(),
             title: "ชื่อเพลงที่ยาวมาก ๆ\n".repeat(20),
             artist: "Artist ".repeat(60),
-            singer: "สมชายสายร้องเพลง".repeat(20),
+            singer: Some("สมชายสายร้องเพลง".repeat(20)),
             outcome,
             since: Instant::now(),
         }

@@ -8,11 +8,13 @@ use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
 use crate::model::{PlayMode, SongStatus};
-use crate::state::{DESKTOP_CLIENT_ID, GuiQueueItem};
+use crate::state::{AUTO_QUEUE_SIZE, DESKTOP_CLIENT_ID, GuiQueueItem};
 
 pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
     let queue = &view.songs.queue;
     let failed = &view.songs.failed;
+    auto_queue_switch(ui, view);
+    divider(ui, 6.0);
     let summary = format!("{} เพลง · สลับรอบละ 1 เพลงต่อคน", queue.len());
     ui.label(text(summary, 12.5, pal().muted));
     ui.add_space(6.0);
@@ -35,6 +37,26 @@ pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
                 }
             }
         });
+}
+
+fn auto_queue_switch(ui: &mut Ui, view: &View) {
+    let on = view.shared.auto_queue();
+    if switch_row(ui, on, "คิวอัตโนมัติ")
+        && let Err(error) = view.shared.set_auto_queue(!on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    let nothing_picked = view.songs.current.is_none() && view.songs.queue.is_empty();
+    let hint = if !on {
+        format!("เปิดเพื่อเติมเพลงแนวเดียวกับในคิว ให้มีรอครบ {AUTO_QUEUE_SIZE} เพลงเสมอ")
+    } else if view.shared.auto_queue_failed() {
+        "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง".to_string()
+    } else if nothing_picked {
+        "เพิ่มเพลงแรกก่อน แล้วจะเติมเพลงแนวเดียวกันให้".to_string()
+    } else {
+        "เติมเพลงแนวเดียวกันให้เรื่อย ๆ · เพลงที่คนเลือกได้เล่นก่อนเสมอ".to_string()
+    };
+    wrapped(ui, text(hint, 12.0, pal().muted));
 }
 
 fn empty_queue(ui: &mut Ui, requests: &mut Requests) {
@@ -60,8 +82,8 @@ fn queue_row(
 ) {
     let has_lyrics = number.is_some() && !item.mode.is_video();
     let actions_width = match (number, has_lyrics) {
-        (Some(_), true) => 104.0,
-        (Some(_), false) => 72.0,
+        (Some(_), true) => 124.0,
+        (Some(_), false) => 82.0,
         (None, _) => 40.0,
     };
     row_frame().show(ui, |ui| {
@@ -123,10 +145,13 @@ fn queue_row(
 fn song_details(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
     truncated(ui, text(&item.title, 13.5, pal().text)).on_hover_text(&item.title);
     let artist = artist_or_default(&item.artist, item.mode);
-    let meta = with_duration(
-        format!("{artist} · {}", item.owner_name),
-        item.duration_secs,
-    );
+    // A long artist cuts off the rest, and these songs have to stand out.
+    let names = if item.is_auto {
+        format!("{} · {artist}", item.owner_name)
+    } else {
+        format!("{artist} · {}", item.owner_name)
+    };
+    let meta = with_duration(names, item.duration_secs);
     truncated(ui, text(meta, 12.0, pal().muted));
     if let Some(error) = item.status.error() {
         truncated(ui, text(error, 12.0, pal().red)).on_hover_text(error);
@@ -191,5 +216,111 @@ fn status_label(item: &GuiQueueItem) -> (String, Color32) {
             None => working(preparing_label(item.mode)),
         },
         SongStatus::Failed(_) => ("ล้มเหลว".to_string(), pal().red),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Shared;
+    use eframe::egui::{Pos2, RawInput, Rect, Shape};
+
+    fn item(number: usize, is_auto: bool) -> GuiQueueItem {
+        GuiQueueItem {
+            id: number.to_string(),
+            title: format!("เพลงที่ {number}"),
+            artist: "ศิลปินที่มีชื่อยาวมาก ".repeat(4),
+            owner_name: if is_auto {
+                "คิวอัตโนมัติ"
+            } else {
+                "สมชาย"
+            }
+            .into(),
+            mode: PlayMode::Karaoke,
+            status: SongStatus::Queued,
+            duration_secs: Some(215.0),
+            progress_pct: None,
+            elapsed_secs: None,
+            key: 0,
+            play_next: false,
+            is_desktop: false,
+            is_auto,
+            can_up: false,
+            can_down: false,
+        }
+    }
+
+    #[test]
+    fn the_switch_and_the_songs_fit_the_panel() {
+        let (engine, audio) = crate::audio::init_null_audio(None);
+        let commands = tokio::sync::mpsc::unbounded_channel().0;
+        let shared = Shared::new(Default::default(), engine, commands);
+        for count in [0, 5] {
+            let mut songs = shared.queue_snapshot();
+            songs.queue = (1..=count).map(|n| item(n, n > 2)).collect();
+            let view = View {
+                shared: &shared,
+                audio: &audio,
+                engine: songs.engine.clone(),
+                server: shared.server_dto(),
+                songs,
+            };
+            let ctx = egui::Context::default();
+            setup(&ctx);
+            let mut texts = Vec::new();
+            for _ in 0..2 {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, [320.0, 640.0].into())),
+                    ..RawInput::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| show(ui, &view, &mut Requests::default()));
+                out.textures_delta.clear();
+                let shapes = out.shapes.iter().filter_map(|c| match &c.shape {
+                    Shape::Text(t) if !t.galley.text().is_empty() => {
+                        Some((t.galley.text().to_string(), t.visual_bounding_rect()))
+                    }
+                    _ => None,
+                });
+                texts = shapes.collect();
+            }
+            assert!(texts.iter().any(|(t, _)| t == "คิวอัตโนมัติ"));
+            for (i, (text, rect)) in texts.iter().enumerate() {
+                assert!(
+                    rect.min.x >= -1.0 && rect.max.x <= 321.0,
+                    "{text} at {rect}"
+                );
+                for (other, place) in &texts[..i] {
+                    let shared = rect.intersect(*place);
+                    let overlap = shared.width() > 0.5 && shared.height() > 0.5;
+                    assert!(!overlap, "“{text}” at {rect} covers “{other}” at {place}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_switch_can_be_clicked_anywhere() {
+        let ctx = egui::Context::default();
+        setup(&ctx);
+        for x in [10.0, 160.0, 310.0] {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: Pos2::new(x, 14.0),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::default(),
+            };
+            let mut clicked = false;
+            let moved = egui::Event::PointerMoved(Pos2::new(x, 14.0));
+            for event in [moved, button(true), button(false)] {
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, [320.0, 100.0].into())),
+                    events: vec![event],
+                    ..RawInput::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| clicked |= switch_row(ui, false, "คิว"));
+                out.textures_delta.clear();
+            }
+            assert!(clicked, "at {x}");
+        }
     }
 }

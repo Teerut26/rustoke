@@ -57,6 +57,14 @@ pub fn artist_or_default(artist: &str, mode: PlayMode) -> &str {
     }
 }
 
+/// Whose turn it is with a song; none for one of the auto queue.
+pub fn singer_line(singer: Option<&str>) -> String {
+    match singer {
+        Some(name) => format!("ร้องโดย {name}"),
+        None => "เพลงจากคิวอัตโนมัติ".to_string(),
+    }
+}
+
 /// What is being done to a song that cannot start yet.
 pub fn preparing_label(mode: PlayMode) -> &'static str {
     // Nothing of a MIDI song is downloaded: its sound is made here.
@@ -169,6 +177,38 @@ pub fn choice_btn(label: impl Into<String>, selected: bool) -> Button<'static> {
         .fill(fill)
         .stroke(Stroke::new(1.0, border))
         .corner_radius(CornerRadius::same(7))
+}
+
+/// A switch with its label on the left, filling the row. All of it can be clicked.
+/// Returns whether it was.
+pub fn switch_row(ui: &mut Ui, on: bool, label: &str) -> bool {
+    const TRACK: Vec2 = Vec2::new(36.0, 20.0);
+    let size = Vec2::new(ui.available_width(), 28.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| WidgetInfo::selected(Role::Switch, ui.is_enabled(), on, label));
+    let painter = ui.painter();
+    painter.text(
+        rect.left_center(),
+        Align2::LEFT_CENTER,
+        label,
+        bold(14.0),
+        pal().text,
+    );
+    let track =
+        egui::Rect::from_center_size(rect.right_center() - Vec2::new(TRACK.x / 2.0, 0.0), TRACK);
+    let slide = ui.ctx().animate_bool_responsive(response.id, on);
+    let fill = pal().border_strong.lerp_to_gamma(pal().accent, slide);
+    let radius = TRACK.y / 2.0;
+    painter.rect_filled(track, radius, fill);
+    let x = egui::lerp(track.left() + radius..=track.right() - radius, slide);
+    painter.circle_filled(egui::pos2(x, track.center().y), radius - 3.0, pal().bg);
+    if response.has_focus() || response.hovered() {
+        let stroke = Stroke::new(1.0, pal().muted);
+        painter.rect_stroke(track, radius, stroke, StrokeKind::Outside);
+    }
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }
 
 /// Top bar toggle.

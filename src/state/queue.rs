@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
+use super::auto_queue::{AUTO_OWNER_ID, AUTO_OWNER_NAME};
 use super::pipeline::{prepare_song, song_log};
 use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
 use crate::model::{MAX_KEY, PlayMode, SearchResult, Song, SongStatus};
@@ -99,6 +100,19 @@ impl Inner {
     }
 }
 
+impl Song {
+    /// Added by the auto queue, not by a person.
+    pub fn is_auto(&self) -> bool {
+        self.owner_id == AUTO_OWNER_ID
+    }
+
+    /// Plays only when nobody's song is waiting. The host moving it to the front
+    /// makes it a choice like any other.
+    pub(super) fn is_filler(&self) -> bool {
+        self.is_auto() && self.boost.is_none()
+    }
+}
+
 /// Trimmed text limited to `max` characters, or `fallback` when blank.
 fn clip_or(raw: &str, max: usize, fallback: &str) -> String {
     match raw.trim() {
@@ -166,6 +180,12 @@ impl Shared {
             (mode, key),
             None,
         )
+    }
+
+    /// Add a song the auto queue found.
+    pub(super) fn enqueue_auto(self: &Arc<Self>, meta: SearchResult) -> Result<String, String> {
+        let how = (PlayMode::Karaoke, 0);
+        self.enqueue_with_limit(AUTO_OWNER_ID, AUTO_OWNER_NAME, meta, how, None)
     }
 
     fn enqueue_with_limit(
@@ -305,7 +325,7 @@ pub fn owner_order(inner: &Inner, owner_id: &str) -> Vec<usize> {
 
 /// Non-failed pending songs in playing order: the host's "play next" songs, then
 /// fair round-robin (owners take turns; FIFO within owner), then the songs
-/// YouTube refused.
+/// YouTube refused, and last those of the auto queue.
 pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     let (mut out, mut remaining): (Vec<&Song>, Vec<&Song>) = inner
         .pending
@@ -322,6 +342,7 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     while let Some(next) = (0..remaining.len()).min_by_key(|&i| {
         let song = remaining[i];
         (
+            song.is_filler(),
             song.deferred,
             last.get(song.owner_id.as_str()).copied().unwrap_or(0),
             song.added_seq,
@@ -350,16 +371,21 @@ pub fn is_prep_turn(inner: &Inner, song_id: &str) -> bool {
 }
 
 /// Index of the ready song to start: a "play next" song if there is one,
-/// otherwise the one whose owner has waited longest.
+/// otherwise the one whose owner has waited longest. A song of the auto queue
+/// does not overtake one somebody picked that is still being prepared, unless
+/// YouTube refused that one.
 pub fn pick_candidate(inner: &Inner) -> Option<usize> {
+    let is_coming = |s: &Song| !s.is_filler() && !s.status.is_failed() && s.deferred.is_none();
+    let someone_waits = inner.pending.iter().any(is_coming);
     inner
         .pending
         .iter()
         .enumerate()
-        .filter(|(_, s)| s.status.is_ready())
+        .filter(|(_, s)| s.status.is_ready() && !(s.is_filler() && someone_waits))
         .min_by_key(|(_, s)| {
             (
                 std::cmp::Reverse(s.boost),
+                s.is_filler(),
                 s.deferred,
                 inner.last_played_seq(&s.owner_id),
                 s.added_seq,
@@ -406,6 +432,32 @@ pub(super) mod tests {
             pending: songs,
             ..Inner::default()
         }
+    }
+
+    #[test]
+    fn songs_of_the_auto_queue_wait_for_everyone() {
+        let mut inner = inner_with(vec![
+            song(1, AUTO_OWNER_ID, SongStatus::Ready),
+            song(2, AUTO_OWNER_ID, SongStatus::Ready),
+            song(3, "a", SongStatus::Downloading),
+            song(4, "a", SongStatus::Queued),
+        ]);
+        let order =
+            |inner: &Inner| -> Vec<u64> { rr_order(inner).iter().map(|s| s.added_seq).collect() };
+        assert_eq!(order(&inner), [3, 4, 1, 2]);
+        assert_eq!(pick_candidate(&inner), None);
+        inner.pending[2].status = SongStatus::Ready;
+        assert_eq!(pick_candidate(&inner), Some(2));
+        // Refused or failed songs do not hold up the music.
+        inner.pending[2].status = SongStatus::Failed("x".into());
+        inner.pending[3].deferred = Some(1);
+        assert_eq!(pick_candidate(&inner), Some(0));
+        inner.pending[3].status = SongStatus::Ready;
+        assert_eq!(pick_candidate(&inner), Some(3));
+        // The host asked for this one.
+        inner.pending[1].boost = Some(1);
+        assert_eq!(pick_candidate(&inner), Some(1));
+        assert_eq!(order(&inner), [2, 4, 1]);
     }
 
     #[test]

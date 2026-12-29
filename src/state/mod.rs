@@ -1,6 +1,7 @@
 //! Application hub: everything the web server, desktop UI and background tasks
 //! share, plus the queue, preparation pipeline and playback scheduler.
 
+mod auto_queue;
 mod beats;
 mod control;
 mod deps;
@@ -39,6 +40,7 @@ use crate::video::{VideoPlayer, VideoQuality};
 use crate::youtube_auth;
 use crate::ytm::Ytm;
 
+pub use auto_queue::{AUTO_QUEUE_SIZE, auto_queue_loop};
 pub use beats::beat_loop;
 pub use control::Control;
 pub use deps::{dependency_check_task, refresh_dependencies};
@@ -58,6 +60,9 @@ pub use translation::{TranslationSetting, translation_loop};
 use youtube::SearchCacheEntry;
 
 const TUNNEL_DISABLED_STATUS: &str = "ปิด Cloudflare Tunnel — ใช้ผ่าน Wi-Fi/localhost";
+
+/// Pause before YouTube Music is asked for songs again after a failure.
+const RETRY: Duration = Duration::from_secs(120);
 
 pub const DESKTOP_CLIENT_ID: &str = "desktop";
 pub const DESKTOP_OWNER_NAME: &str = "เครื่องหลัก";
@@ -93,6 +98,7 @@ pub struct Shared {
     inner: Mutex<Inner>,
     history: Mutex<History>,
     recommend: recommend::Recommend,
+    auto_queue: auto_queue::AutoQueue,
     reactions: Mutex<Reactions>,
     pub engine: EngineHandle,
     pub http: reqwest::Client,
@@ -172,6 +178,7 @@ impl Shared {
                 installer::app_data_dir().join("history.json"),
             )),
             recommend: recommend::Recommend::default(),
+            auto_queue: auto_queue::AutoQueue::new(config::load_saved_auto_queue()),
             reactions: Mutex::new(Reactions::new(!config::load_saved_reactions_off())),
             engine,
             http,

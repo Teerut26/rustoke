@@ -73,11 +73,7 @@ pub fn next_song(ui: &mut Ui, song: &GuiQueueItem, scale: f32) {
     truncated(ui, text(artist, 16.0 * scale, pal().muted));
     truncated(
         ui,
-        text(
-            format!("ร้องโดย {}", song.owner_name),
-            16.0 * scale,
-            pal().text,
-        ),
+        text(singer_line(song.singer()), 16.0 * scale, pal().text),
     );
     ui.add_space(12.0 * scale);
     let percent = song.progress_pct.unwrap_or(0);

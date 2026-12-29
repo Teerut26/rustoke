@@ -157,6 +157,7 @@ async fn run_services(
     tokio::spawn(tunnel::tunnel_loop(shared.clone()));
     tokio::spawn(state::director_loop(shared.clone(), commands));
     tokio::spawn(state::recommend_loop(shared.clone()));
+    tokio::spawn(state::auto_queue_loop(shared.clone()));
     if shared.config.headless {
         let shared = shared.clone();
         tokio::spawn(async move {

@@ -111,8 +111,17 @@ pub struct GuiQueueItem {
     pub play_next: bool,
     /// Added on this machine, so its order can be changed here.
     pub is_desktop: bool,
+    /// Added by the auto queue.
+    pub is_auto: bool,
     pub can_up: bool,
     pub can_down: bool,
+}
+
+impl GuiQueueItem {
+    /// The person who picked the song; none for one of the auto queue.
+    pub fn singer(&self) -> Option<&str> {
+        (!self.is_auto).then_some(&self.owner_name)
+    }
 }
 
 /// Queue contents for the desktop UI.
@@ -161,6 +170,7 @@ impl From<&Song> for GuiQueueItem {
             key: s.key,
             play_next: s.boost.is_some(),
             is_desktop: s.owner_id == DESKTOP_CLIENT_ID,
+            is_auto: s.is_auto(),
             can_up: false,
             can_down: false,
         }

@@ -6,7 +6,7 @@ use eframe::egui::{Color32, CornerRadius, FontId, Rect, Stroke, StrokeKind, Ui, 
 
 use super::View;
 use super::theme::*;
-use super::widgets::artist_or_default;
+use super::widgets::{artist_or_default, singer_line};
 use crate::audio::EngineSnapshot;
 use crate::state::GuiQueueItem;
 
@@ -61,7 +61,7 @@ fn paint(ui: &Ui, area: Rect, song: &GuiQueueItem, opacity: f32) -> Rect {
             pal().muted,
         ),
         line(
-            &format!("ร้องโดย {}", song.owner_name),
+            &singer_line(song.singer()),
             FontId::proportional(size),
             pal().text,
         ),
@@ -149,6 +149,7 @@ mod tests {
             key: 0,
             play_next: false,
             is_desktop: false,
+            is_auto: false,
             can_up: false,
             can_down: false,
         };

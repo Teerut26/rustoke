@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798537075.012152,
-    "seen": 1798537308.822887,
-    "ast_hash": "3fe23087abf9086848952c60ef9b0328",
+    "mtime": 1798540974.43246,
+    "seen": 1798541094.938165,
+    "ast_hash": "4774bacc40d0cb8f52d27406dcd9b09a",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "src/gui/add_dialog.rs": {
-    "mtime": 1798537225.3510706,
-    "seen": 1798537308.822782,
-    "ast_hash": "517b3daa74a6119eb96c5c918603a534",
+    "mtime": 1798541028.892414,
+    "seen": 1798541094.938059,
+    "ast_hash": "a127763d9eb0dc0c21d01eba0e49bfe5",
     "semantic_hash": ""
   },
   "src/gui/idle.rs": {

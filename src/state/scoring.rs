@@ -126,7 +126,7 @@ impl Shared {
                 song_id: song.id.clone(),
                 title: song.title.clone(),
                 artist: song.artist.clone(),
-                singer: song.owner_name.clone(),
+                singer: (!song.is_auto()).then(|| song.owner_name.clone()),
                 outcome: None,
                 since: Instant::now(),
             });
@@ -307,7 +307,11 @@ fn finish(shared: &Shared, session: &mut Session) {
     }
     let mut board = shared.scoring.board.lock().unwrap();
     if let Some(card) = board.card.as_mut().filter(|c| c.song_id == session.song_id) {
-        eprintln!("[score] \"{}\" — {}: {outcome:?}", card.title, card.singer);
+        eprintln!(
+            "[score] \"{}\" — {}: {outcome:?}",
+            card.title,
+            card.singer.as_deref().unwrap_or("-")
+        );
         card.outcome = Some(outcome);
         card.since = Instant::now();
     }

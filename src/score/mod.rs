@@ -57,7 +57,8 @@ pub struct ScoreCard {
     pub song_id: String,
     pub title: String,
     pub artist: String,
-    pub singer: String,
+    /// None for a song nobody picked.
+    pub singer: Option<String>,
     /// None while the points are still being counted, which takes a moment.
     pub outcome: Option<Outcome>,
     /// When the card came up, and again when its outcome did.

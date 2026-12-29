@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use tokio::sync::Notify;
 
-use super::{HistoryEntry, Shared};
+use super::{HistoryEntry, RETRY, Shared};
 use crate::lyrics::matching::normalize;
 use crate::model::{PlayMode, SearchResult};
 use crate::youtube::too_long_error;
@@ -21,7 +21,6 @@ const SEEDS: usize = 5;
 /// Songs of the charts looked up at the same time.
 const LOOKUPS: usize = 6;
 const HITS_TTL: Duration = Duration::from_secs(6 * 3600);
-const RETRY: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Recommendations {
@@ -61,7 +60,7 @@ impl Recommend {
 }
 
 /// Tells songs apart by name, as one song can have several videos.
-fn name_key(title: &str, artist: &str) -> String {
+pub(super) fn name_key(title: &str, artist: &str) -> String {
     format!("{}\n{}", normalize(title), normalize(artist))
 }
 
@@ -82,19 +81,43 @@ fn seeds(history: &[HistoryEntry]) -> Vec<&HistoryEntry> {
         .collect()
 }
 
-/// One song of each list in turn, leaving out repeats and what was sung already.
-fn blend(lists: &[&[SearchResult]], history: &[HistoryEntry]) -> Vec<SearchResult> {
-    let mut ids: HashSet<&str> = history.iter().map(|e| e.video_id.as_str()).collect();
-    let mut names: HashSet<String> = history
-        .iter()
-        .map(|e| name_key(&e.title, &e.artist))
-        .collect();
+/// Songs not to suggest, by video and by name.
+#[derive(Clone, Default)]
+pub(super) struct Known {
+    ids: HashSet<String>,
+    names: HashSet<String>,
+}
+
+impl Known {
+    /// Returns false when the song was known already.
+    pub(super) fn add(&mut self, video_id: &str, title: &str, artist: &str) -> bool {
+        let new_id = self.ids.insert(video_id.to_string());
+        let new_name = self.names.insert(name_key(title, artist));
+        new_id && new_name
+    }
+
+    pub(super) fn forget(&mut self, video_id: &str, title: &str, artist: &str) {
+        self.ids.remove(video_id);
+        self.names.remove(&name_key(title, artist));
+    }
+
+    fn sung(history: &[HistoryEntry]) -> Self {
+        let mut known = Self::default();
+        for e in history {
+            known.add(&e.video_id, &e.title, &e.artist);
+        }
+        known
+    }
+}
+
+/// One song of each list in turn, up to `max`, leaving out repeats and `known` ones.
+pub(super) fn blend(lists: &[&[SearchResult]], mut known: Known, max: usize) -> Vec<SearchResult> {
     let longest = lists.iter().map(|list| list.len()).max().unwrap_or(0);
     (0..longest)
         .flat_map(|i| lists.iter().filter_map(move |list| list.get(i)))
         .filter(|s| too_long_error(s.duration_secs).is_none() && !is_backing_track(&s.title))
-        .filter(|s| ids.insert(&s.video_id) && names.insert(name_key(&s.title, &s.artist)))
-        .take(MAX_SONGS)
+        .filter(|s| known.add(&s.video_id, &s.title, &s.artist))
+        .take(max)
         .cloned()
         .collect()
 }
@@ -109,16 +132,17 @@ impl Shared {
         self.recommend.failed.load(Ordering::Relaxed)
     }
 
-    /// Songs that go with `entry`. None if YouTube Music does not have it.
-    async fn songs_like(
+    /// Songs that go with a queued or sung one. None if YouTube Music does not have it.
+    pub(super) async fn songs_like(
         self: &Arc<Self>,
-        entry: &HistoryEntry,
+        mode: PlayMode,
+        meta: &SearchResult,
     ) -> Result<Vec<SearchResult>, String> {
-        let video_id = if entry.mode == PlayMode::Karaoke {
-            entry.video_id.clone()
+        let video_id = if mode == PlayMode::Karaoke {
+            meta.video_id.clone()
         } else {
             // A video or a MIDI file: go by the song it is of.
-            match self.song_for(&entry.meta()).await {
+            match self.song_for(meta).await {
                 Ok(song) => song.video_id,
                 Err(e) if e.starts_with("ไม่พบ") => return Ok(Vec::new()),
                 Err(e) => return Err(e),
@@ -140,7 +164,7 @@ impl Shared {
             if radios.contains_key(&seed.video_id) {
                 continue;
             }
-            match self.songs_like(seed).await {
+            match self.songs_like(seed.mode, &seed.meta()).await {
                 Ok(songs) => {
                     radios.insert(seed.video_id.clone(), songs);
                 }
@@ -151,7 +175,7 @@ impl Shared {
             .iter()
             .filter_map(|seed| radios.get(&seed.video_id).map(Vec::as_slice))
             .collect();
-        let similar = blend(&lists, &history);
+        let similar = blend(&lists, Known::sung(&history), MAX_SONGS);
         // The history may have been cleared meanwhile; the next round, already due, sees that.
         self.recommend.update(|lists| lists.similar = similar);
         result
@@ -160,7 +184,7 @@ impl Shared {
     /// The charts list music videos. Their songs are looked up here rather than when one is
     /// added, so that what is shown is what will be sung.
     async fn refresh_hits(self: &Arc<Self>) -> Result<(), String> {
-        let chart = blend(&[&self.ytm.hits().await?], &[]);
+        let chart = blend(&[&self.ytm.hits().await?], Known::default(), MAX_SONGS);
         let mut songs = Vec::new();
         let mut error = None;
         for videos in chart.chunks(LOOKUPS) {
@@ -183,7 +207,7 @@ impl Shared {
         if songs.is_empty() {
             return Err(error.unwrap_or_else(|| "ชาร์ตเพลงฮิตว่างเปล่า".to_string()));
         }
-        let hits = blend(&[&songs], &[]);
+        let hits = blend(&[&songs], Known::default(), MAX_SONGS);
         self.recommend.update(|lists| lists.hits = hits);
         Ok(())
     }
@@ -268,7 +292,7 @@ mod tests {
         let mut other_video = song("z");
         other_video.title = "เพลง b".to_string();
         let three = [other_video];
-        let found = blend(&[&one, &two, &three], &[sung("x")]);
+        let found = blend(&[&one, &two, &three], Known::sung(&[sung("x")]), 9);
         assert_eq!(ids(&found), ["a", "z", "c", "y"]);
     }
 
@@ -278,9 +302,13 @@ mod tests {
         long.duration_secs = Some(100_000.0);
         let mut backing = song("backing");
         backing.title = "เพลง (Karaoke Version)".to_string();
-        assert_eq!(ids(&blend(&[&[long, backing, song("a")]], &[])), ["a"]);
+        let list = [long, backing, song("a")];
+        assert_eq!(ids(&blend(&[&list], Known::default(), 9)), ["a"]);
         let many: Vec<_> = (0..90).map(|i| song(&i.to_string())).collect();
-        assert_eq!(blend(&[&many], &[]).len(), MAX_SONGS);
+        assert_eq!(
+            blend(&[&many], Known::default(), MAX_SONGS).len(),
+            MAX_SONGS
+        );
     }
 
     #[test]

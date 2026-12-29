@@ -75,6 +75,8 @@ struct SavedSettings {
     #[serde(default)]
     stage_qr: bool,
     #[serde(default)]
+    auto_queue: bool,
+    #[serde(default)]
     scoring_off: bool,
     /// Seconds; 0 waits for someone to go on.
     score_secs: Option<u32>,
@@ -252,6 +254,16 @@ fn load_stage_qr_from(path: &Path) -> bool {
 pub fn save_stage_qr(on: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "stage_qr", on.into())
         .map_err(|e| format!("บันทึกการตั้งค่า QR Code บนจอไม่สำเร็จ: {e}"))
+}
+
+/// Whether songs like the queued ones are added by themselves.
+pub fn load_saved_auto_queue() -> bool {
+    read_settings(&saved_settings_path()).is_some_and(|s| s.auto_queue)
+}
+
+pub fn save_auto_queue(on: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "auto_queue", on.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าคิวอัตโนมัติไม่สำเร็จ: {e}"))
 }
 
 /// Whether the host turned the singing score off.
