@@ -22,8 +22,9 @@ const REGISTER_TIMEOUT: Duration = Duration::from_secs(15);
 /// Pause before a new link is first opened. Looking its name up before it
 /// exists makes the system remember it as missing.
 const SETTLE_DELAY: Duration = Duration::from_secs(3);
-/// How long a new link may take to work.
-const FIRST_CHECK_LIMIT: Duration = Duration::from_secs(60);
+/// How long a new link may take to work. Longer than the minute for which DNS
+/// servers remember that its name was missing.
+const FIRST_CHECK_LIMIT: Duration = Duration::from_secs(90);
 const CHECK_INTERVAL: Duration = Duration::from_secs(30);
 const CHECK_RETRY: Duration = Duration::from_secs(3);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(8);
@@ -236,7 +237,7 @@ async fn check_link(http: &reqwest::Client, url: &str, instance_id: &str) -> Res
         if e.is_timeout() {
             "ลิงก์ Cloudflare ไม่ตอบสนองภายในเวลาที่กำหนด".to_string()
         } else {
-            "เชื่อมต่อลิงก์ Cloudflare ไม่ได้ — ตรวจสอบอินเทอร์เน็ตของเครื่องนี้".to_string()
+            "เชื่อมต่อลิงก์ Cloudflare ไม่ได้ — ลิงก์ยังไม่พร้อมหรืออินเทอร์เน็ตมีปัญหา".to_string()
         }
     })?;
     let status = response.status();
@@ -320,22 +321,21 @@ mod tests {
         assert!(closed.is_err());
     }
 
-    #[tokio::test]
-    #[ignore = "opens a live Cloudflare tunnel"]
-    async fn live_link_is_checked_and_given_up() {
-        async fn wait(shared: &Shared, secs: u64, done: impl Fn(&TunnelState) -> bool) {
-            let started = Instant::now();
-            loop {
-                let state = shared.tunnel.lock().unwrap().clone();
-                if done(&state) {
-                    println!("{:?} after {:?}", state, started.elapsed());
-                    return;
-                }
-                assert!(started.elapsed().as_secs() < secs, "{state:?}");
-                tokio::time::sleep(Duration::from_millis(100)).await;
+    async fn wait(shared: &Shared, secs: u64, done: impl Fn(&TunnelState) -> bool) {
+        let started = Instant::now();
+        loop {
+            let state = shared.tunnel.lock().unwrap().clone();
+            if done(&state) {
+                return;
             }
+            assert!(started.elapsed().as_secs() < secs, "{state:?}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
+    }
 
+    /// The app and its web server, on a runtime of its own so that open
+    /// connections stop with it.
+    fn serve() -> (Arc<Shared>, tokio::runtime::Runtime) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let config = crate::config::Config {
@@ -345,28 +345,51 @@ mod tests {
         let (engine, _host) = crate::audio::init_null_audio(None);
         let commands = tokio::sync::mpsc::unbounded_channel().0;
         let shared = Shared::new(config, engine, commands);
-
-        // A runtime of its own, so that open connections stop with the server.
         let server = tokio::runtime::Runtime::new().unwrap();
         let served = shared.clone();
         server.spawn(async move {
             let listener = tokio::net::TcpListener::from_std(listener).unwrap();
             crate::server::serve(served, listener).await;
         });
-        let tunnel = tokio::spawn(tunnel_loop(shared.clone()));
+        (shared, server)
+    }
 
-        wait(&shared, 90, |state| state.url.is_some()).await;
+    #[tokio::test]
+    async fn a_link_is_shown_while_it_works() {
+        let (shared, server) = serve();
+        let (url_tx, url_rx) = oneshot::channel();
+        url_tx.send(shared.tunnel_target()).unwrap();
+        let registered = Notify::new();
+        registered.notify_one();
+        let watched = shared.clone();
+        let watch = tokio::spawn(async move {
+            watch_link(&watched, url_rx, &registered, Some("earlier")).await
+        });
+
+        // The LAN link stays up until the new one is known to work.
+        wait(&shared, 5, |state| state.error.is_some()).await;
+        assert!(shared.tunnel.lock().unwrap().url.is_none());
+        wait(&shared, 20, |state| state.url.is_some()).await;
+        assert!(shared.tunnel.lock().unwrap().error.is_none());
+
         shared.check_tunnel();
-        wait(&shared, 15, |state| !state.checking && state.url.is_some()).await;
+        wait(&shared, 20, |state| !state.checking).await;
+        assert!(shared.tunnel.lock().unwrap().url.is_some());
 
         server.shutdown_background();
         shared.check_tunnel();
-        wait(&shared, 40, |state| {
-            state.url.is_none() && state.error.is_some()
-        })
-        .await;
+        let given_up = tokio::time::timeout(Duration::from_secs(40), watch).await;
+        assert!(!given_up.unwrap().unwrap().is_empty());
+    }
 
+    #[tokio::test]
+    #[ignore = "opens a live Cloudflare tunnel"]
+    async fn live_link_works() {
+        let (shared, server) = serve();
+        let tunnel = tokio::spawn(tunnel_loop(shared.clone()));
+        wait(&shared, 120, |state| state.url.is_some()).await;
         shared.shutdown.cancel();
         tunnel.await.unwrap();
+        server.shutdown_background();
     }
 }
