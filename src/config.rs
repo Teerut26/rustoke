@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, OutputDevice};
-use crate::lyric_style::LyricStyle;
+use crate::lyric_style::{LyricStyle, TRANSLATION_SIZE, TRANSLATION_SIZE_RANGE};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
@@ -65,6 +65,8 @@ struct SavedSettings {
     translate_lyrics: bool,
     /// Language code.
     translate_to: Option<String>,
+    /// Percent.
+    translation_size: Option<u16>,
     lyric_font: Option<String>,
     /// A `LyricStyle`, read on its own so that an unknown name in it does not
     /// lose the other settings.
@@ -429,6 +431,26 @@ fn save_translation_to(path: &Path, setting: TranslationSetting) -> std::io::Res
     write_setting(path, "translate_lyrics", setting.on.into())
 }
 
+/// Size of the translation under the lyrics, in percent.
+pub fn load_saved_translation_size() -> u16 {
+    load_translation_size_from(&saved_settings_path())
+}
+
+fn load_translation_size_from(path: &Path) -> u16 {
+    read_settings(path)
+        .and_then(|s| s.translation_size)
+        .unwrap_or(TRANSLATION_SIZE)
+        .clamp(
+            *TRANSLATION_SIZE_RANGE.start(),
+            *TRANSLATION_SIZE_RANGE.end(),
+        )
+}
+
+pub fn save_translation_size(size: u16) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "translation_size", size.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าขนาดคำแปลไม่สำเร็จ: {e}"))
+}
+
 /// Set one field of the settings file, keeping the others.
 fn write_setting(path: &Path, key: &str, value: serde_json::Value) -> std::io::Result<()> {
     let mut settings = std::fs::read_to_string(path)
@@ -670,6 +692,20 @@ mod tests {
             ..LyricStyle::default()
         };
         assert_eq!(load_lyric_style_from(&path), expected);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_translation_size_is_kept_in_range() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_translation_size_from(&path), TRANSLATION_SIZE);
+        for (saved, expected) in [(150, 150), (1, 60), (9000, 200)] {
+            write_setting(&path, "translation_size", saved.into()).unwrap();
+            assert_eq!(load_translation_size_from(&path), expected);
+        }
         let _ = std::fs::remove_file(&path);
     }
 

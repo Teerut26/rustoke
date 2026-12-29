@@ -54,8 +54,9 @@ const SHRINK_STEPS: f32 = 10.0;
 const MEASURE_SIZE: f32 = 24.0;
 /// Space above and below a line, in font sizes.
 const LINE_PADDING: f32 = 0.22;
-/// Size of a translation and the space above it, in font sizes of the stage.
+/// Usual size of a translation, as a share of the usual size of the lyrics.
 const MEANING_SIZE: f32 = 0.5;
+/// Space above a translation, in font sizes of the stage.
 const MEANING_GAP: f32 = 0.06;
 /// Strength of the translation of the line being sung.
 const MEANING_ALPHA: f32 = 0.8;
@@ -571,6 +572,7 @@ struct Laid {
     key: u64,
     /// What the line means, shown under it, and its key.
     meaning: Option<(Arc<Galley>, u64)>,
+    meaning_size: f32,
     /// From the top of the line to the top of its meaning.
     meaning_top: f32,
     /// Extra space above the block, for the dots counting down to it.
@@ -654,6 +656,7 @@ pub fn show(
         timeline,
         now: position_secs + LINE_LEAD,
         font_size: size * percent(look.style.size),
+        meaning_size: size * MEANING_SIZE * percent(look.translation_size),
         look,
     };
     match look.style.layout {
@@ -675,6 +678,8 @@ struct Stage<'a> {
     timeline: &'a Timeline,
     now: f64,
     font_size: f32,
+    /// Of the translation, unless its line is smaller.
+    meaning_size: f32,
     look: LyricLook,
 }
 
@@ -692,6 +697,7 @@ impl Stage<'_> {
             meaning,
             width,
             self.font_size,
+            self.meaning_size,
             self.look,
         );
         if self.timeline.count_from(index).is_some() {
@@ -827,12 +833,8 @@ impl Stage<'_> {
             }
             if alpha > 0.004
                 && let Some((meaning, key)) = &item.meaning
-                && let Some((texture, area)) = blurred(
-                    painter.ctx(),
-                    *key,
-                    meaning,
-                    blur * font_size * MEANING_SIZE,
-                )
+                && let Some((texture, area)) =
+                    blurred(painter.ctx(), *key, meaning, blur * item.meaning_size)
             {
                 let tint = color.gamma_multiply(alpha);
                 let area = item.meaning_place(place).rect(area);
@@ -981,6 +983,7 @@ fn layout(
     meaning: Option<&str>,
     width: f32,
     size: f32,
+    meaning_size: f32,
     look: LyricLook,
 ) -> Laid {
     let (text, font) = match line {
@@ -1007,14 +1010,16 @@ fn layout(
         (galley, key)
     };
     let (galley, key) = centered(text, font);
-    // One size for all of them, however much their lines shrink.
-    let meaning_font = lyric_bold((size * MEANING_SIZE).floor(), look.font);
+    // One size for all of them, except under lines that are smaller than that.
+    let meaning_size = meaning_size.floor().min(font_size);
+    let meaning_font = lyric_bold(meaning_size, look.font);
     let meaning = meaning.map(|text| centered(text, meaning_font));
     let mut laid = Laid {
         font_size,
         key,
         meaning_top: galley.size().y + size * MEANING_GAP,
         meaning,
+        meaning_size,
         room: 0.0,
         center: 0.0,
         height: 0.0,
@@ -1518,6 +1523,7 @@ mod tests {
                     meaning,
                     800.0,
                     40.0,
+                    20.0,
                     look,
                 )
             };
@@ -1541,6 +1547,36 @@ mod tests {
     }
 
     #[test]
+    fn a_translation_has_its_own_size_up_to_that_of_its_line() {
+        let ctx = eframe::egui::Context::default();
+        setup(&ctx);
+        let mut out = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+            let sizes = |line, size, meaning_size| {
+                let look = LyricLook::default();
+                let meaning = Some("ยืนเคียงข้างฉัน");
+                let laid = layout(
+                    ui.painter(),
+                    Some(line),
+                    meaning,
+                    800.0,
+                    size,
+                    meaning_size,
+                    look,
+                );
+                (laid.font_size, laid.meaning_size)
+            };
+            assert_eq!(sizes("Stand by me", 40.0, 20.0), (40.0, 20.0));
+            assert_eq!(sizes("Stand by me", 60.0, 20.0), (60.0, 20.0));
+            assert_eq!(sizes("Stand by me", 40.0, 50.0), (40.0, 40.0));
+            // Also under a long line, which shrinks to fit.
+            let (line, meaning) = sizes(&"Stand by me ".repeat(9), 40.0, 40.0);
+            assert!(line < 40.0);
+            assert_eq!(meaning, line);
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
     fn singing_survives_letters_without_a_glyph() {
         let ctx = eframe::egui::Context::default();
         setup(&ctx);
@@ -1555,7 +1591,7 @@ mod tests {
                     font,
                     ..LyricLook::default()
                 };
-                let item = layout(ui.painter(), Some(text), None, 800.0, 40.0, look);
+                let item = layout(ui.painter(), Some(text), None, 800.0, 40.0, 20.0, look);
                 let line = LineLook {
                     letters: letters(&item.galley, vec2(1.0, 1.0)),
                     place: Place {

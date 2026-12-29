@@ -131,6 +131,8 @@ pub struct Shared {
     midi: midi::Midi,
     equalizer: Mutex<EqSetting>,
     translation: Mutex<TranslationSetting>,
+    /// In percent.
+    translation_size: Mutex<u16>,
     translation_error: Mutex<Option<String>>,
     /// Wakes the translation task when the setting changes.
     translation_changed: Notify,
@@ -210,6 +212,7 @@ impl Shared {
                 config::load_saved_soundfont(),
             ),
             translation: Mutex::new(config::load_saved_translation()),
+            translation_size: Mutex::new(config::load_saved_translation_size()),
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),
             tools_changed: Notify::new(),
@@ -293,6 +296,7 @@ impl Shared {
         LyricLook {
             font: self.lyric_font(),
             style: self.lyric_style(),
+            translation_size: self.translation_size(),
         }
     }
 

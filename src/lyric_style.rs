@@ -79,6 +79,9 @@ pub const UNSUNG_RANGE: RangeInclusive<u16> = 25..=100;
 pub const GLOW_RANGE: RangeInclusive<u16> = 0..=160;
 pub const BLUR_RANGE: RangeInclusive<u16> = 0..=200;
 pub const MOTION_RANGE: RangeInclusive<u16> = 0..=200;
+/// Size of the translation. At the top it is as large as lyrics of the usual size.
+pub const TRANSLATION_SIZE_RANGE: RangeInclusive<u16> = 60..=200;
+pub const TRANSLATION_SIZE: u16 = 100;
 
 /// Numbers are percentages; 100 is the usual look, except for `unsung_strength`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,10 +209,23 @@ impl LyricPreset {
 }
 
 /// Everything about the look of the lyrics.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct LyricLook {
     pub font: LyricFont,
     pub style: LyricStyle,
+    /// In percent. Apart from `style`, so that neither the size of the lyrics
+    /// nor a ready-made style changes it.
+    pub translation_size: u16,
+}
+
+impl Default for LyricLook {
+    fn default() -> Self {
+        Self {
+            font: LyricFont::default(),
+            style: LyricStyle::default(),
+            translation_size: TRANSLATION_SIZE,
+        }
+    }
 }
 
 #[cfg(test)]

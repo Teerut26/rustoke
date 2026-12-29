@@ -60,6 +60,19 @@ impl Shared {
         Ok(())
     }
 
+    pub fn translation_size(&self) -> u16 {
+        *self.translation_size.lock().unwrap()
+    }
+
+    /// Apply another size. Kept only once `save_translation_size` is called.
+    pub fn set_translation_size(&self, size: u16) {
+        *self.translation_size.lock().unwrap() = size;
+    }
+
+    pub fn save_translation_size(&self) -> Result<(), String> {
+        config::save_translation_size(self.translation_size())
+    }
+
     /// Why the last translation failed, until one works again.
     pub fn translation_error(&self) -> Option<String> {
         self.translation_error.lock().unwrap().clone()

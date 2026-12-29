@@ -321,7 +321,9 @@ fn lyrics_view(
         } else {
             20.0
         };
+        let meaning_size = size * 0.7 * f32::from(look.translation_size) / 100.0;
         let size = size * f32::from(look.style.size) / 100.0;
+        let meaning_size = meaning_size.min(size);
         let color = lyric_color(look.style.unsung);
         egui::ScrollArea::vertical()
             .id_salt("plain_lyrics")
@@ -334,7 +336,7 @@ fn lyrics_view(
                         } else {
                             wrapped(ui, text(line, size, color).font(lyric(size, look.font)));
                             if let Some(meaning) = translation.and_then(|t| t.line(line)) {
-                                let size = size * 0.7;
+                                let size = meaning_size;
                                 wrapped(
                                     ui,
                                     text(meaning, size, pal().muted).font(lyric(size, look.font)),

@@ -11,7 +11,7 @@ use super::widgets::*;
 use super::{View, sound_controls::WIDTH};
 use crate::lyric_style::{
     BLUR_RANGE, GLOW_RANGE, LyricColor, LyricLayout, LyricLook, LyricPreset, LyricStyle,
-    MOTION_RANGE, SIZE_RANGE, SPACING_RANGE, UNSUNG_RANGE,
+    MOTION_RANGE, SIZE_RANGE, SPACING_RANGE, TRANSLATION_SIZE_RANGE, UNSUNG_RANGE,
 };
 
 /// Each size of a letter takes room in the font texture, so sliders move in steps.
@@ -32,7 +32,19 @@ pub fn show(ui: &mut Ui, view: &View) {
     save_when_settled(ui.ctx(), view);
 }
 
-/// Write a changed style to the settings file once the mouse is released, not on
+/// Slider for the size of the translation.
+pub fn translation_size(ui: &mut Ui, view: &View) {
+    let current = view.shared.translation_size();
+    let mut size = current;
+    percent(ui, true, "ขนาดคำแปล", &mut size, TRANSLATION_SIZE_RANGE);
+    if size != current {
+        view.shared.set_translation_size(size);
+        ui.data_mut(|data| data.insert_temp(unsaved_size_id(), true));
+    }
+    save_when_settled(ui.ctx(), view);
+}
+
+/// Write a changed look to the settings file once the mouse is released, not on
 /// every frame of a drag. The player bar calls this too, because the panel may
 /// be closed in the middle of a drag.
 pub fn save_when_settled(ctx: &Context, view: &View) {
@@ -41,6 +53,15 @@ pub fn save_when_settled(ctx: &Context, view: &View) {
     {
         eprintln!("[settings] {error}");
     }
+    if take_settled(ctx, unsaved_size_id())
+        && let Err(error) = view.shared.save_translation_size()
+    {
+        eprintln!("[settings] {error}");
+    }
+}
+
+fn unsaved_size_id() -> Id {
+    Id::unique("translation_size_unsaved")
 }
 
 fn unsaved_id() -> Id {

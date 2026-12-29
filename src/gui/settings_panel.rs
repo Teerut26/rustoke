@@ -274,6 +274,10 @@ fn translation_section(ui: &mut Ui, view: &View) {
                 ui.selectable_value(&mut wanted.language, language, language.label());
             }
         });
+        ui.add_space(4.0);
+        lyric_controls::translation_size(ui, view);
+        let hint = "ขนาดมีผลทันที แยกจากขนาดเนื้อเพลง และไม่ใหญ่เกินเนื้อเพลงบรรทัดนั้น";
+        wrapped(ui, text(hint, 12.0, pal().dim));
     }
     if wanted != current {
         change_translation(view, wanted);
