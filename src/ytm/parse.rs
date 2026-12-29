@@ -315,6 +315,56 @@ pub fn playlist_more(v: &Value) -> (Vec<SearchResult>, Option<String>) {
     (songs(arr(&shelf["contents"]), ""), shelf_token(shelf))
 }
 
+/// The songs of a radio, without the videos in it.
+pub fn radio(v: &Value) -> Vec<SearchResult> {
+    let tabs = &v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]
+        ["tabs"];
+    let queue = &tabs[0]["tabRenderer"]["content"]["musicQueueRenderer"]["content"];
+    arr(&queue["playlistPanelRenderer"]["contents"])
+        .iter()
+        .filter_map(|item| {
+            // A song that also has a video comes wrapped together with it.
+            let wrapped = &item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"];
+            let row = [item, wrapped]
+                .into_iter()
+                .map(|i| &i["playlistPanelVideoRenderer"])
+                .find(|row| !row.is_null())?;
+            let song = video_type(&row["navigationEndpoint"]) == Some("MUSIC_VIDEO_TYPE_ATV");
+            let video_id = row["videoId"].as_str().filter(|id| is_valid_video_id(id))?;
+            // "A & B • Album • 2018"
+            let line = text(&row["longBylineText"]).unwrap_or_default();
+            let artist = line.split(" • ").next().unwrap_or_default();
+            song.then_some(SearchResult {
+                video_id: video_id.to_string(),
+                title: text(&row["title"])?,
+                artist: match artist {
+                    "" => UNKNOWN_ARTIST.to_string(),
+                    _ => artist.to_string(),
+                },
+                duration_secs: text(&row["lengthText"]).as_deref().and_then(parse_duration),
+                song,
+            })
+        })
+        .collect()
+}
+
+/// Playlist id of the day's most played songs on the charts page, or of
+/// another chart if that is missing.
+pub fn chart(v: &Value) -> Option<String> {
+    let tab = &v["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"];
+    let charts: Vec<(String, &str)> = arr(&tab["content"]["sectionListRenderer"]["contents"])
+        .iter()
+        .flat_map(|section| arr(&section["musicCarouselShelfRenderer"]["contents"]))
+        .filter_map(|item| {
+            let title = &item["musicTwoRowItemRenderer"]["title"];
+            let link = &title["runs"][0]["navigationEndpoint"]["browseEndpoint"]["browseId"];
+            Some((text(title)?, link.as_str()?.strip_prefix("VL")?))
+        })
+        .collect();
+    let daily = charts.iter().find(|(title, _)| title.starts_with("Daily"));
+    daily.or(charts.first()).map(|(_, id)| id.to_string())
+}
+
 pub struct Artist {
     pub name: String,
     pub top_songs: Vec<SearchResult>,
@@ -456,6 +506,70 @@ mod tests {
                 (SearchKind::Playlists, "PL1", "Gabo · 10K views"),
             ]
         );
+    }
+
+    #[test]
+    fn a_radio_lists_its_songs_only() {
+        let row = |id: &str, kind: &str| {
+            json!({ "playlistPanelVideoRenderer": {
+                "videoId": id,
+                "title": { "runs": [{ "text": "สลักจิต" }] },
+                "longBylineText": { "runs": [
+                    { "text": "Pop" }, { "text": " & " }, { "text": "Da" },
+                    { "text": " • " }, { "text": "สลักจิต" }, { "text": " • " }, { "text": "2022" },
+                ]},
+                "lengthText": { "runs": [{ "text": "3:44" }] },
+                "navigationEndpoint": { "watchEndpoint": { "musicVideoType": kind } },
+            }})
+        };
+        let wrapped = json!({ "playlistPanelVideoWrapperRenderer": {
+            "primaryRenderer": row("bbbbbbbbbbb", "MUSIC_VIDEO_TYPE_ATV")
+        }});
+        let answer = json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": {
+            "tabbedRenderer": { "watchNextTabbedResultsRenderer": { "tabs": [{ "tabRenderer": {
+                "content": { "musicQueueRenderer": { "content": { "playlistPanelRenderer": {
+                    "contents": [
+                        row("aaaaaaaaaaa", "MUSIC_VIDEO_TYPE_ATV"),
+                        row("ccccccccccc", "MUSIC_VIDEO_TYPE_UGC"),
+                        wrapped,
+                        { "automixPreviewVideoRenderer": {} },
+                    ]
+                }}}}
+            }}]}}
+        }}});
+        let found = radio(&answer);
+        let ids: Vec<_> = found.iter().map(|s| s.video_id.as_str()).collect();
+        assert_eq!(ids, ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+        assert_eq!(found[0].artist, "Pop & Da");
+        assert_eq!(found[0].duration_secs, Some(224.0));
+        assert!(radio(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn the_daily_chart_is_preferred() {
+        let page = |titles: &[&str]| {
+            let items: Vec<Value> = titles
+                .iter()
+                .map(|title| {
+                    let id = format!("VL{}", &title[..5]);
+                    let link = linked(title, &id, "MUSIC_PAGE_TYPE_PLAYLIST");
+                    json!({ "musicTwoRowItemRenderer": { "title": { "runs": [link] } } })
+                })
+                .collect();
+            json!({ "contents": { "singleColumnBrowseResultsRenderer": { "tabs": [{
+                "tabRenderer": { "content": { "sectionListRenderer": { "contents": [
+                    { "musicShelfRenderer": {} },
+                    { "musicCarouselShelfRenderer": { "contents": items } },
+                ]}}}
+            }]}}})
+        };
+        let find = |titles: &[&str]| chart(&page(titles));
+        assert_eq!(
+            find(&["Trending 20", "Daily Top"]).as_deref(),
+            Some("Daily")
+        );
+        assert_eq!(find(&["Trending 20"]).as_deref(), Some("Trend"));
+        assert_eq!(find(&[]), None);
     }
 
     #[test]

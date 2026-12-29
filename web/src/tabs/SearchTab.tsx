@@ -1,9 +1,9 @@
-import { ArrowLeft, Check, Link, ListPlus, LoaderCircle, Search as SearchIcon } from 'lucide-react'
-import { type FormEvent, useEffect, useRef } from 'react'
+import { ArrowLeft, Check, Link, ListPlus, LoaderCircle, Search as SearchIcon, Shuffle } from 'lucide-react'
+import { type FormEvent, Fragment, useEffect, useRef } from 'react'
 import { Meta } from '../components/Meta'
 import { Stepper } from '../components/Stepper'
 import { remote } from '../store'
-import type { Kind, Mode, Result, Search } from '../types'
+import type { Kind, Mode, Recommend, Result, Search } from '../types'
 
 const MODES: [Mode, string][] = [
   ['karaoke', 'คาราโอเกะ'],
@@ -113,6 +113,13 @@ export function SearchTab({ search }: { search: Search }) {
           คุณหมายถึง “{search.spelling.query}” หรือเปล่า?
         </button>
       )}
+      {search.can_go_home && (
+        <button type="button" className="btn soft" disabled={search.busy} onClick={() => remote.close_search()}>
+          <ArrowLeft size={16} aria-hidden />
+          กลับไปเพลงแนะนำ
+        </button>
+      )}
+      {search.recommend && <Recommended recommend={search.recommend} />}
       {(search.results.length > 0 || search.collections.length > 0) && (
         <section className="card list">
           {search.playlist && (
@@ -149,7 +156,7 @@ export function SearchTab({ search }: { search: Search }) {
             </div>
           )}
           {search.results.map((result) => (
-            <ResultRow key={result.video_id} result={result} />
+            <ResultRow key={result.video_id} result={result} onAdd={() => remote.add_result(result.video_id)} />
           ))}
           {search.collections.map((found, index) => (
             <div className="item" key={index}>
@@ -170,6 +177,33 @@ export function SearchTab({ search }: { search: Search }) {
           {search.more && <NextPage state={search.more} />}
         </section>
       )}
+    </>
+  )
+}
+
+/** What to sing, for those who have nothing in mind to search for. */
+function Recommended({ recommend }: { recommend: Recommend }) {
+  return (
+    <>
+      {recommend.sections.map((section, index) => (
+        <Fragment key={section.title}>
+          <h2>
+            {section.title}
+            {index === 0 && recommend.can_shuffle && (
+              <button type="button" className="btn soft" onClick={() => remote.shuffle_recommend()}>
+                <Shuffle size={16} aria-hidden />
+                สุ่มใหม่
+              </button>
+            )}
+          </h2>
+          {index === 0 && <p className="hint">กด “เข้าคิว” แล้วเพลงจะเข้าคิวทันทีในโหมดคาราโอเกะ</p>}
+          <section className="card list">
+            {section.songs.map((song) => (
+              <ResultRow key={song.video_id} result={song} onAdd={() => remote.add_recommended(song.video_id)} />
+            ))}
+          </section>
+        </Fragment>
+      ))}
     </>
   )
 }
@@ -220,7 +254,7 @@ function Quota({ left, limit }: { left: number | null; limit: number | null }) {
   )
 }
 
-function ResultRow({ result }: { result: Result }) {
+function ResultRow({ result, onAdd }: { result: Result; onAdd: () => void }) {
   const { label, Icon } = RESULT_BUTTONS[result.button]
   return (
     <div className="item">
@@ -232,7 +266,7 @@ function ResultRow({ result }: { result: Result }) {
         type="button"
         className="btn soft"
         disabled={result.button !== 'add' && result.button !== 'added'}
-        onClick={() => remote.add_result(result.video_id)}
+        onClick={onAdd}
       >
         {Icon && <Icon size={16} aria-hidden />}
         {label}

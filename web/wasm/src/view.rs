@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-use crate::api::{NowPlaying, QueueItem, Server, State};
-use crate::model::{Model, Tone};
+use crate::api::{NowPlaying, QueueItem, SearchResult, Server, State};
+use crate::model::{Model, RECOMMEND_SHOWN, Tone};
 use crate::text::*;
 
 #[derive(Serialize)]
@@ -55,6 +55,23 @@ struct SearchView {
     /// `None` at the end of the results, else "idle", "loading" or "failed".
     more: Option<&'static str>,
     spelling: Option<SpellingView>,
+    /// Only while nothing is searched.
+    recommend: Option<RecommendView>,
+    /// The results can be closed to see the recommended songs again.
+    can_go_home: bool,
+}
+
+#[derive(Serialize)]
+struct RecommendView {
+    sections: Vec<RecommendSection>,
+    /// There are more songs than the ones shown.
+    can_shuffle: bool,
+}
+
+#[derive(Serialize)]
+struct RecommendSection {
+    title: &'static str,
+    songs: Vec<ResultView>,
 }
 
 #[derive(Serialize)]
@@ -329,28 +346,52 @@ fn search(m: &Model) -> SearchView {
                     .count()
             },
         }),
-        results: m
-            .results
-            .iter()
-            .map(|r| ResultView {
-                video_id: r.video_id.clone(),
-                title: r.title.clone(),
-                meta: parts([
-                    artist_text(&r.artist, &m.mode),
-                    r.duration_secs
-                        .filter(|d| *d > 0.0)
-                        .map(fmt_time)
-                        .unwrap_or_default(),
-                ]),
-                button: if left == Some(0) {
-                    "full"
-                } else if m.adding {
-                    "adding"
-                } else if m.added.contains(&r.video_id) {
-                    "added"
-                } else {
-                    "add"
-                },
+        results: m.results.iter().map(|r| result(m, r, &m.mode)).collect(),
+        recommend: m.shows_recommend().then(|| recommend(m)),
+        can_go_home: m.lists_results() && !m.is_midi() && m.has_recommend(),
+    }
+}
+
+fn result(m: &Model, r: &SearchResult, mode: &str) -> ResultView {
+    ResultView {
+        video_id: r.video_id.clone(),
+        title: r.title.clone(),
+        meta: parts([
+            artist_text(&r.artist, mode),
+            r.duration_secs
+                .filter(|d| *d > 0.0)
+                .map(fmt_time)
+                .unwrap_or_default(),
+        ]),
+        button: if m.pending_left() == Some(0) {
+            "full"
+        } else if m.adding {
+            "adding"
+        } else if m.added.contains(&r.video_id) {
+            "added"
+        } else {
+            "add"
+        },
+    }
+}
+
+fn recommend(m: &Model) -> RecommendView {
+    let lists = [
+        ("คล้ายเพลงที่เคยร้อง", &m.recommend.similar),
+        ("เพลงฮิตตอนนี้", &m.recommend.hits),
+    ];
+    RecommendView {
+        can_shuffle: lists.iter().any(|(_, list)| list.len() > RECOMMEND_SHOWN),
+        sections: lists
+            .into_iter()
+            .filter(|(_, list)| !list.is_empty())
+            .map(|(title, list)| RecommendSection {
+                title,
+                songs: m
+                    .recommend_shown(list)
+                    .into_iter()
+                    .map(|song| result(m, song, "karaoke"))
+                    .collect(),
             })
             .collect(),
     }

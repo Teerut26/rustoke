@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "src/main.rs": {
-    "mtime": 1798351817.3413336,
-    "seen": 1798352650.473291,
-    "ast_hash": "cd91eee5ef29fe0d496e171c3e42c1a5",
+    "mtime": 1798532157.456032,
+    "seen": 1798532909.424673,
+    "ast_hash": "491e4f9451160332a57c7dd264086201",
     "semantic_hash": ""
   },
   "src/media.rs": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "src/server.rs": {
-    "mtime": 1798351117.2292094,
-    "seen": 1798352650.473304,
-    "ast_hash": "8a54f892367cdc1efa21b5fac22ab2b9",
+    "mtime": 1798532157.4562993,
+    "seen": 1798532909.4246862,
+    "ast_hash": "4dcef18d421e1936c93723bcd3c18f5f",
     "semantic_hash": ""
   },
   "src/tunnel.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798351148.6246529,
-    "seen": 1798352650.473353,
-    "ast_hash": "ff7df5acbd5db44e226ba0fbc8e601ad",
+    "mtime": 1798540974.43246,
+    "seen": 1798541094.938165,
+    "ast_hash": "4774bacc40d0cb8f52d27406dcd9b09a",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -114,15 +114,15 @@
     "semantic_hash": ""
   },
   "src/gui/add_dialog.rs": {
-    "mtime": 1798351451.8322055,
-    "seen": 1798352650.473252,
-    "ast_hash": "133f9328943c811480b4606b3d189ed1",
+    "mtime": 1798541028.892414,
+    "seen": 1798541094.938059,
+    "ast_hash": "a127763d9eb0dc0c21d01eba0e49bfe5",
     "semantic_hash": ""
   },
   "src/gui/idle.rs": {
-    "mtime": 1798351277.299692,
-    "seen": 1798352650.473257,
-    "ast_hash": "d0fa4eb1a83a7fa997cf622812577f1a",
+    "mtime": 1798532191.5883026,
+    "seen": 1798532909.424635,
+    "ast_hash": "202245b905fa122cde821f13ba415ad2",
     "semantic_hash": ""
   },
   "src/gui/lyrics_dialog.rs": {
@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/gui/mod.rs": {
-    "mtime": 1798351236.6761196,
-    "seen": 1798352650.47326,
-    "ast_hash": "dbb4e884f885656408c8fe9251cfe94e",
+    "mtime": 1798532191.5879762,
+    "seen": 1798532909.424639,
+    "ast_hash": "d860fc9b5471e4f67f020e7c116e6c2c",
     "semantic_hash": ""
   },
   "src/gui/qr_panel.rs": {
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "src/state/director.rs": {
-    "mtime": 1798172998.5480661,
-    "seen": 1798173524.2821,
-    "ast_hash": "ee2d7ae8af12aa84a0d646fb226613b2",
+    "mtime": 1798532157.4554453,
+    "seen": 1798532909.424694,
+    "ast_hash": "930d733d999cbb13489184752d3e37fb",
     "semantic_hash": ""
   },
   "src/state/dto.rs": {
-    "mtime": 1798351550.5568976,
-    "seen": 1798352650.473312,
-    "ast_hash": "b618db548c4ebe908eb46c18d7f581fd",
+    "mtime": 1798532157.4557378,
+    "seen": 1798532909.424695,
+    "ast_hash": "c1bcfed185c49478125069c1c433c5a5",
     "semantic_hash": ""
   },
   "src/state/lyrics.rs": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "src/state/mod.rs": {
-    "mtime": 1798351817.3942704,
-    "seen": 1798352650.4733162,
-    "ast_hash": "8149a43259083b3468fc663e9ea5e063",
+    "mtime": 1798532157.4550662,
+    "seen": 1798532909.4246988,
+    "ast_hash": "3c224900db0e6434f155ade942c0e982",
     "semantic_hash": ""
   },
   "src/state/pipeline.rs": {
@@ -444,15 +444,15 @@
     "semantic_hash": ""
   },
   "web/src/tabs/SearchTab.tsx": {
-    "mtime": 1798351187.7997296,
-    "seen": 1798352650.473343,
-    "ast_hash": "14e6508dd4f37384a31e34b51b96ad83",
+    "mtime": 1798532141.6445315,
+    "seen": 1798532909.424729,
+    "ast_hash": "dd475fa70628f2a15772adea58741939",
     "semantic_hash": ""
   },
   "web/src/types.ts": {
-    "mtime": 1798351187.7986362,
-    "seen": 1798352650.473343,
-    "ast_hash": "883c3abb9ef9b913b619223e52ddd04c",
+    "mtime": 1798532141.644327,
+    "seen": 1798532909.424729,
+    "ast_hash": "c74f623d5f2851e4522327da1becf6e9",
     "semantic_hash": ""
   },
   "web/tsconfig.json": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "web/wasm/src/api.rs": {
-    "mtime": 1798351187.7946386,
-    "seen": 1798352650.473346,
-    "ast_hash": "1deae1c9afd3586c7028518f494e2921",
+    "mtime": 1798532141.6427548,
+    "seen": 1798532909.424733,
+    "ast_hash": "2589ef488877a657251337929ae99bf8",
     "semantic_hash": ""
   },
   "web/wasm/src/browser.rs": {
@@ -492,21 +492,21 @@
     "semantic_hash": ""
   },
   "web/wasm/src/model.rs": {
-    "mtime": 1798351187.8479295,
-    "seen": 1798352650.473349,
-    "ast_hash": "925685e104f54b1fba16aebfd7dc72b8",
+    "mtime": 1798532141.6431673,
+    "seen": 1798532909.424735,
+    "ast_hash": "dd463021768648b7c5706258deaa9289",
     "semantic_hash": ""
   },
   "web/wasm/src/remote.rs": {
-    "mtime": 1798351202.2210937,
-    "seen": 1798352650.473349,
-    "ast_hash": "86dcba3294d2beda90246f5777d65dad",
+    "mtime": 1798532141.6440854,
+    "seen": 1798532909.424736,
+    "ast_hash": "b87aba2b0e769eea9bce92b84426c1e5",
     "semantic_hash": ""
   },
   "web/wasm/src/tests.rs": {
-    "mtime": 1798351187.8073485,
-    "seen": 1798352650.4733498,
-    "ast_hash": "b3fe179309b1c6189deec1e1623d1cde",
+    "mtime": 1798532142.0692647,
+    "seen": 1798532909.424736,
+    "ast_hash": "09ef8365aa368da946da21a6f298401f",
     "semantic_hash": ""
   },
   "web/wasm/src/text.rs": {
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "web/wasm/src/view.rs": {
-    "mtime": 1798351187.8576124,
-    "seen": 1798352650.473351,
-    "ast_hash": "216bbf41733c955093c719a95cb2d922",
+    "mtime": 1798532141.643807,
+    "seen": 1798532909.424738,
+    "ast_hash": "3994b8e3283dcd077110b7ff18af3f61",
     "semantic_hash": ""
   },
   "src/gui/window.rs": {
@@ -624,15 +624,15 @@
     "semantic_hash": ""
   },
   "src/ytm/mod.rs": {
-    "mtime": 1798050953.6590047,
-    "seen": 1798051455.278162,
-    "ast_hash": "c2ccd4374e95a238aacdf2296d829343",
+    "mtime": 1798532157.4566064,
+    "seen": 1798532909.424717,
+    "ast_hash": "0ff8a417aa2b7dd5d9c72bf23aa9ebaa",
     "semantic_hash": ""
   },
   "src/ytm/parse.rs": {
-    "mtime": 1798050953.6629977,
-    "seen": 1798051455.278163,
-    "ast_hash": "9a588c7010ab57f73c8eebcd857b75ac",
+    "mtime": 1798532191.9157844,
+    "seen": 1798532909.424717,
+    "ast_hash": "a796741b9c37e44b41926ce4a3015c90",
     "semantic_hash": ""
   },
   "src/ytm/player.rs": {
@@ -933,6 +933,18 @@
     "mtime": 1798351817.3926315,
     "seen": 1798352650.4733162,
     "ast_hash": "7b97409aa2a21ce41ca88811c730f5c4",
+    "semantic_hash": ""
+  },
+  "src/gui/recommend_panel.rs": {
+    "mtime": 1798537075.4700274,
+    "seen": 1798537308.822794,
+    "ast_hash": "0924f7d3f256d46d8f4d721b07ac6f43",
+    "semantic_hash": ""
+  },
+  "src/state/recommend.rs": {
+    "mtime": 1798532759.104992,
+    "seen": 1798532909.424703,
+    "ast_hash": "64356e0f182d722a28583997888e9162",
     "semantic_hash": ""
   }
 }

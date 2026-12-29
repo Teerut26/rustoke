@@ -21,6 +21,8 @@ pub struct StateDto {
     me: MeDto,
     server: ServerDto,
     history: Vec<HistoryEntry>,
+    /// Tells the phone when to get `/api/recommend` again.
+    recommend_rev: u64,
     reactions_enabled: bool,
 }
 
@@ -250,6 +252,7 @@ impl Shared {
             me,
             server: self.server_dto(),
             history: self.history(WEB_HISTORY),
+            recommend_rev: self.recommendations().rev,
             reactions_enabled: self.reactions_enabled(),
         }
     }

@@ -13,6 +13,7 @@ mod lyrics_dialog;
 mod player_bar;
 mod qr_panel;
 mod queue_panel;
+mod recommend_panel;
 mod score;
 mod settings_panel;
 mod singing;
@@ -43,6 +44,7 @@ use history_panel::HistoryPanel;
 use karaoke::Timeline;
 use lyrics_dialog::{LyricsDialog, LyricsTarget};
 use qr_panel::QrPanel;
+use recommend_panel::RecommendPanel;
 use settings_panel::SettingsPanel;
 use stage::VideoPicture;
 use theme::*;
@@ -114,6 +116,7 @@ struct RustokeApp {
     tab: Option<Tab>,
     qr: QrPanel,
     history: HistoryPanel,
+    recommend: RecommendPanel,
     settings: SettingsPanel,
     add: AddDialog,
     lyrics: Option<LyricsDialog>,
@@ -140,6 +143,7 @@ impl RustokeApp {
             tab: None,
             qr: QrPanel::new(),
             history: HistoryPanel::default(),
+            recommend: RecommendPanel::default(),
             settings: SettingsPanel::default(),
             add: AddDialog::new(),
             lyrics: None,
@@ -303,7 +307,7 @@ impl eframe::App for RustokeApp {
                     Page::Idle => {
                         // The side panel already shows the QR code when it is open.
                         let qr = (self.tab != Some(Tab::Qr)).then_some(&mut self.qr);
-                        idle::show(ui, &view, qr, &mut requests);
+                        idle::show(ui, &view, qr, &mut self.recommend, &mut requests);
                     }
                 }
             })

@@ -15,7 +15,7 @@ use serde_json::json;
 
 pub use api::Ytm;
 
-use crate::model::{Collection, Playlist, SearchKind, SearchPage};
+use crate::model::{Collection, Playlist, SearchKind, SearchPage, SearchResult};
 use crate::youtube::MAX_PLAYLIST_SONGS;
 
 const NOTHING_FOUND: &str = "ไม่พบผลการค้นหา ลองค้นหาด้วยคำอื่น";
@@ -106,6 +106,23 @@ impl Ytm {
             .ok_or_else(|| EMPTY_LIST.to_string())
     }
 
+    /// Songs that go with the song `video_id`, best first. May include itself.
+    pub async fn radio(&self, video_id: &str) -> Result<Vec<SearchResult>, String> {
+        let body = json!({
+            "videoId": video_id,
+            "playlistId": format!("RDAMVM{video_id}"),
+            "isAudioOnly": true,
+        });
+        Ok(parse::radio(&self.call("next", body).await?))
+    }
+
+    /// What is played most now in the country this machine is in.
+    pub async fn hits(&self) -> Result<Vec<SearchResult>, String> {
+        let chart = parse::chart(&self.browse("FEmusic_charts").await?)
+            .ok_or_else(|| "ไม่พบชาร์ตเพลงฮิต".to_string())?;
+        Ok(self.open(SearchKind::Playlists, &chart).await?.songs)
+    }
+
     /// A playlist's songs, following its pages up to [`MAX_PLAYLIST_SONGS`].
     async fn playlist(&self, id: &str) -> Result<Playlist, String> {
         let (mut list, mut next) = parse::playlist(&self.browse(&format!("VL{id}")).await?)
@@ -152,6 +169,22 @@ impl SearchPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "hits live YouTube network"]
+    async fn live_radio_and_hits() {
+        let ytm = Ytm::new();
+        let found = ytm.search("Palmy ซ่อนกลิ่น", SearchKind::Songs).await.unwrap();
+        for songs in [
+            ytm.radio(&found.results[0].video_id).await.unwrap(),
+            ytm.hits().await.unwrap(),
+        ] {
+            println!("{} songs", songs.len());
+            songs.iter().take(8).for_each(|s| println!("  {s:?}"));
+            assert!(songs.len() > 10);
+            assert!(songs.iter().all(|s| s.duration_secs.is_some()));
+        }
+    }
 
     #[tokio::test]
     #[ignore = "hits live YouTube network"]

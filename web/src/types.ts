@@ -17,6 +17,11 @@ export interface Result {
   button: 'add' | 'added' | 'full' | 'adding'
 }
 
+export interface Recommend {
+  sections: { title: string; songs: Result[] }[]
+  can_shuffle: boolean
+}
+
 export type Kind = 'songs' | 'albums' | 'artists' | 'playlists'
 
 export interface Search {
@@ -39,6 +44,8 @@ export interface Search {
   collections: { title: string; subtitle: string }[]
   more: 'idle' | 'loading' | 'failed' | null
   spelling: { query: string; applied: boolean } | null
+  recommend: Recommend | null
+  can_go_home: boolean
 }
 
 export interface RemoteControls {

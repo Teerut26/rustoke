@@ -1,4 +1,5 @@
-//! "Add song" dialog: YouTube search, pasted link, or the library of MIDI songs.
+//! "Add song" dialog: suggested songs, YouTube search, pasted link, or the library
+//! of MIDI songs.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -8,16 +9,27 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use eframe::egui::{self, Ui};
 use egui_phosphor::regular as icons;
 
+use super::recommend_panel::{self, HITS, SIMILAR};
 use super::theme::*;
 use super::widgets::*;
 use crate::model::{
     Collection, MAX_KEY, PlayMode, Playlist, SearchKind, SearchPage, SearchResult, Spelling,
 };
-use crate::state::{DESKTOP_OWNER_NAME, MidiStatus, Shared};
+use crate::state::{DESKTOP_OWNER_NAME, MidiStatus, Recommendations, Shared};
 use crate::util::truncate_chars;
 use crate::youtube::{is_youtube_url, playlist_id_from_url, video_id_from_url};
 
-const RESULTS_HEIGHT: f32 = 340.0;
+/// Limits for the height of a list of songs, which takes what the window has left.
+const MIN_LIST_HEIGHT: f32 = 180.0;
+const MAX_LIST_HEIGHT: f32 = 560.0;
+/// The dialog's padding, and some space around it.
+const AROUND_DIALOG: f32 = 2.0 * (20.0 + 12.0);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tab {
+    Search,
+    Recommended,
+}
 
 enum Msg {
     Search(Result<SearchPage, String>),
@@ -29,6 +41,8 @@ enum Msg {
     Playlist(Result<Playlist, String>),
     Added {
         video_id: String,
+        /// Where it was added from.
+        tab: Tab,
         mode: PlayMode,
         result: Result<(), String>,
     },
@@ -44,8 +58,11 @@ enum Msg {
 }
 
 enum Action {
+    ShowTab(Tab),
     Submit,
     Add(SearchResult),
+    /// A suggested song, which is added in karaoke mode whatever mode is chosen.
+    AddRecommended(SearchResult),
     AddAll,
     ChooseKind(SearchKind),
     /// Search for these words instead.
@@ -83,6 +100,7 @@ enum Refresh {
 
 pub struct AddDialog {
     open: bool,
+    tab: Tab,
     focus_input: bool,
     query: String,
     mode: PlayMode,
@@ -112,6 +130,10 @@ pub struct AddDialog {
     /// The text search behind the results, and what it listed.
     searched: Option<(String, Listing)>,
     library: MidiStatus,
+    recommended: Arc<Recommendations>,
+    recommend_failed: bool,
+    /// Shown with the suggested songs. `status` belongs to the search.
+    recommend_status: Option<Status>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -121,6 +143,7 @@ impl AddDialog {
         let (tx, rx) = channel();
         Self {
             open: false,
+            tab: Tab::Search,
             focus_input: false,
             query: String::new(),
             mode: PlayMode::Karaoke,
@@ -140,6 +163,9 @@ impl AddDialog {
             link_choice: None,
             searched: None,
             library: MidiStatus::default(),
+            recommended: Arc::default(),
+            recommend_failed: false,
+            recommend_status: None,
             tx,
             rx,
         }
@@ -151,11 +177,24 @@ impl AddDialog {
 
     pub fn open(&mut self) {
         self.open = true;
-        self.focus_input = true;
+        self.show_tab(Tab::Search);
+    }
+
+    fn show_tab(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.focus_input = tab == Tab::Search;
+    }
+
+    fn set_status_in(&mut self, tab: Tab, text: impl Into<String>, kind: StatusKind) {
+        let status = Some(Status::new(text, kind));
+        match tab {
+            Tab::Search => self.status = status,
+            Tab::Recommended => self.recommend_status = status,
+        }
     }
 
     fn set_status(&mut self, text: impl Into<String>, kind: StatusKind) {
-        self.status = Some(Status::new(text, kind));
+        self.set_status_in(Tab::Search, text, kind);
     }
 
     /// Run a request in the background and deliver its result to `poll`.
@@ -233,6 +272,7 @@ impl AddDialog {
                 Msg::Playlist(Err(err)) => self.set_status(err, StatusKind::Error),
                 Msg::Added {
                     video_id,
+                    tab,
                     mode,
                     result: Ok(()),
                 } => {
@@ -244,13 +284,13 @@ impl AddDialog {
                         PlayMode::VideoKaraoke => "เพิ่มเข้าคิวแล้ว ✓ โหมดวิดีโอ: กำลังแยกเสียงร้อง",
                         PlayMode::Midi => "เพิ่มเข้าคิวแล้ว ✓ กำลังเตรียมเสียงดนตรี",
                     };
-                    self.set_status(message, StatusKind::Ok);
+                    self.set_status_in(tab, message, StatusKind::Ok);
                 }
                 Msg::Added {
-                    result: Err(err), ..
-                } => {
-                    self.set_status(err, StatusKind::Error);
-                }
+                    tab,
+                    result: Err(err),
+                    ..
+                } => self.set_status_in(tab, err, StatusKind::Error),
                 Msg::LinkAdded {
                     mode,
                     result: Ok(()),
@@ -517,8 +557,17 @@ impl AddDialog {
         });
     }
 
-    fn add_result(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, song: SearchResult) {
-        let mode = self.mode;
+    fn add_result(
+        &mut self,
+        ctx: &egui::Context,
+        shared: &Arc<Shared>,
+        song: SearchResult,
+        tab: Tab,
+    ) {
+        let mode = match tab {
+            Tab::Search => self.mode,
+            Tab::Recommended => PlayMode::Karaoke,
+        };
         let key = self.key;
         let title = truncate_chars(&song.title, 48);
         // Videos in a playlist were picked as they are, like a pasted link.
@@ -529,7 +578,7 @@ impl AddDialog {
         } else {
             format!("กำลังเพิ่ม “{title}” เข้าคิว...")
         };
-        self.set_status(message, StatusKind::Info);
+        self.set_status_in(tab, message, StatusKind::Info);
         let hub = shared.clone();
         self.spawn(ctx, shared, async move {
             let video_id = song.video_id.clone();
@@ -543,6 +592,7 @@ impl AddDialog {
             let result = meta.and_then(|meta| hub.enqueue_desktop(meta, mode, key).map(drop));
             Msg::Added {
                 video_id,
+                tab,
                 mode,
                 result,
             }
@@ -554,6 +604,8 @@ impl AddDialog {
             return;
         }
         self.library = shared.midi_status();
+        self.recommended = shared.recommendations();
+        self.recommend_failed = shared.recommendations_failed();
         let mut action = None;
         let close = modal(
             ctx,
@@ -568,8 +620,12 @@ impl AddDialog {
             self.open = false;
         }
         match action {
+            Some(Action::ShowTab(tab)) => self.show_tab(tab),
             Some(Action::Submit) => self.submit(ctx, shared),
-            Some(Action::Add(song)) => self.add_result(ctx, shared, song),
+            Some(Action::Add(song)) => self.add_result(ctx, shared, song, Tab::Search),
+            Some(Action::AddRecommended(song)) => {
+                self.add_result(ctx, shared, song, Tab::Recommended);
+            }
             Some(Action::AddAll) => self.add_all(ctx, shared),
             Some(Action::ChooseKind(kind)) => self.kind = kind,
             Some(Action::SearchFor(query)) => {
@@ -598,13 +654,33 @@ impl AddDialog {
     }
 
     fn contents(&mut self, ui: &mut Ui) -> Option<Action> {
-        let mut action = None;
         ui.label(text(
             format!("เพิ่มในชื่อ {DESKTOP_OWNER_NAME} · เครื่องหลักเพิ่มได้ไม่จำกัด"),
             12.5,
             pal().muted,
         ));
-        ui.add_space(10.0);
+        ui.add_space(6.0);
+        const TABS: [(&str, &str, Tab); 2] = [
+            ("ค้นหา", "ค้นหาเพลง หรือวางลิงก์ YouTube", Tab::Search),
+            (
+                "เพลงแนะนำ",
+                "เพลงคล้ายที่เคยร้อง และเพลงฮิตตอนนี้",
+                Tab::Recommended,
+            ),
+        ];
+        let options = TABS.map(|(label, hint, _)| (label, hint));
+        let selected = TABS.iter().position(|(_, _, tab)| *tab == self.tab);
+        let picked = segmented(ui, &options, selected.unwrap_or(0));
+        divider(ui, 6.0);
+        let action = match self.tab {
+            Tab::Search => self.search_tab(ui),
+            Tab::Recommended => self.recommended_tab(ui),
+        };
+        action.or(picked.map(|index| Action::ShowTab(TABS[index].2)))
+    }
+
+    fn search_tab(&mut self, ui: &mut Ui) -> Option<Action> {
+        let mut action = None;
         let playlist_only =
             playlist_id_from_url(&self.query).is_some() && video_id_from_url(&self.query).is_none();
         let midi = self.mode == PlayMode::Midi;
@@ -710,7 +786,7 @@ impl AddDialog {
         results_list(
             ui,
             "add_results_scroll",
-            RESULTS_HEIGHT,
+            list_height(ui),
             placeholder,
             |ui| {
                 for song in &self.results {
@@ -729,6 +805,58 @@ impl AddDialog {
             },
         );
         action
+    }
+
+    fn recommended_tab(&mut self, ui: &mut Ui) -> Option<Action> {
+        ui.label(text("กดเพื่อเข้าคิวแบบคาราโอเกะ", 12.0, pal().muted));
+        self.key_selector(ui);
+        if let Some(status) = &self.recommend_status {
+            status.show(ui);
+        }
+        ui.add_space(6.0);
+        let lists = &*self.recommended;
+        let (similar, hits) = (&lists.similar, &lists.hits);
+        if similar.is_empty() && hits.is_empty() {
+            let note = recommend_panel::empty_note(lists, self.recommend_failed);
+            let note = note.unwrap_or("ยังไม่มีเพลงแนะนำ");
+            results_list(
+                ui,
+                "add_recommended_scroll",
+                list_height(ui),
+                Some(note),
+                |_| {},
+            );
+            return None;
+        }
+        // A list on its own takes both columns.
+        let every_other = |list: &[SearchResult], first: usize| {
+            list.iter().skip(first).step_by(2).cloned().collect()
+        };
+        let columns: [(&str, Vec<SearchResult>); 2] = if similar.is_empty() || hits.is_empty() {
+            let (title, list) = if hits.is_empty() {
+                (SIMILAR, similar)
+            } else {
+                (HITS, hits)
+            };
+            [(title, every_other(list, 0)), ("", every_other(list, 1))]
+        } else {
+            [(SIMILAR, similar.clone()), (HITS, hits.clone())]
+        };
+        recommend_panel::two_columns(ui, |ui, column| {
+            ui.label(text(columns[column].0, 13.0, pal().muted));
+        });
+        let mut picked = None;
+        results_list(ui, "add_recommended_scroll", list_height(ui), None, |ui| {
+            recommend_panel::two_columns(ui, |ui, column| {
+                for song in &columns[column].1 {
+                    let added = self.added.contains(&song.video_id);
+                    if recommend_panel::row(ui, song, self.busy, added) {
+                        picked = Some(Action::AddRecommended(song.clone()));
+                    }
+                }
+            });
+        });
+        picked
     }
 
     fn mode_selector(&mut self, ui: &mut Ui) {
@@ -885,6 +1013,13 @@ impl AddDialog {
     }
 }
 
+/// Height for a list at the end of the dialog, so that all of it fits the window.
+fn list_height(ui: &Ui) -> f32 {
+    let above = ui.cursor().top() - ui.min_rect().top();
+    let left = ui.ctx().content_rect().height() - AROUND_DIALOG - above;
+    left.clamp(MIN_LIST_HEIGHT, MAX_LIST_HEIGHT)
+}
+
 /// What the MIDI mode searches, or why it cannot yet.
 fn library_hint(library: &MidiStatus) -> String {
     const WHERE: &str = "ค้นหาจากคลังเพลง NCN / EMK ในเครื่องนี้";
@@ -961,6 +1096,10 @@ mod tests {
             let texts = self.frame(vec![]).1;
             let found = texts.iter().find(|(text, _)| text == label);
             let pos = found.unwrap_or_else(|| panic!("no “{label}”")).1.center();
+            self.click_at(pos)
+        }
+
+        fn click_at(&mut self, pos: Pos2) -> Option<Action> {
             let button = |pressed| Event::PointerButton {
                 pos,
                 button: PointerButton::Primary,
@@ -1074,7 +1213,77 @@ mod tests {
         assert!(matches!(screen.click("+ เข้าคิว"), Some(Action::Add(_))));
         // A link is not offered to be added here.
         screen.dialog.query = "https://youtu.be/dQw4w9WgXcQ".to_string();
-        assert!(matches!(screen.click("ค้นหา"), Some(Action::Submit)));
+        let texts = screen.frame(vec![]).1;
+        // The first one is the tab.
+        let button = texts.iter().filter(|(text, _)| text == "ค้นหา").nth(1);
+        let pos = button.expect("no button to search").1.center();
+        assert!(matches!(screen.click_at(pos), Some(Action::Submit)));
+    }
+
+    fn suggested(prefix: &str, count: usize) -> Vec<SearchResult> {
+        (0..count)
+            .map(|i| SearchResult {
+                video_id: format!("{prefix}{i}"),
+                title: format!("{prefix}{i} {}", "ชื่อยาวมาก ".repeat(20)),
+                artist: "ศิลปิน ".repeat(30),
+                duration_secs: Some(200.0),
+                song: true,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn suggested_songs_have_their_own_tab() {
+        for (similar, hits) in [(30, 30), (0, 30), (30, 0)] {
+            let mut screen = Screen::new(20);
+            screen.dialog.set_status("พบ 20 รายการ", StatusKind::Info);
+            screen.dialog.recommended = Arc::new(Recommendations {
+                rev: 1,
+                similar: suggested("s", similar),
+                hits: suggested("h", hits),
+            });
+            let first = if similar > 0 { "s0" } else { "h0" };
+            let shows = |texts: &[(String, Rect)], label: &str| {
+                texts.iter().any(|(text, _)| text.starts_with(label))
+            };
+            let texts = screen.frame(vec![]).1;
+            assert!(shows(&texts, "อัลบั้ม 0") && !shows(&texts, first));
+
+            let Some(Action::ShowTab(tab)) = screen.click("เพลงแนะนำ") else {
+                panic!("the tab does not open");
+            };
+            screen.dialog.show_tab(tab);
+            screen.frame(vec![]);
+            let texts = screen.frame(vec![]).1;
+            assert!(shows(&texts, first) && !shows(&texts, "อัลบั้ม 0"));
+            assert!(!shows(&texts, "พบ 20 รายการ") && !shows(&texts, "MIDI"));
+            for (text, rect) in &texts {
+                assert!(rect.min.x >= 0.0 && rect.max.x <= WIDTH, "{text} at {rect}");
+            }
+            // The first plus belongs to the key.
+            let plus = texts.iter().filter(|(text, _)| text == icons::PLUS).nth(1);
+            let pos = plus.expect("no button to add").1.center();
+            match screen.click_at(pos) {
+                Some(Action::AddRecommended(song)) => assert_eq!(song.video_id, first),
+                _ => panic!("nothing added"),
+            }
+            let added = Msg::Added {
+                video_id: first.to_string(),
+                tab: Tab::Recommended,
+                mode: PlayMode::Karaoke,
+                result: Ok(()),
+            };
+            screen.dialog.tx.send(added).unwrap();
+            screen.dialog.poll();
+            let texts = screen.frame(vec![]).1;
+            assert!(shows(&texts, icons::CHECK) && shows(&texts, "เพิ่มเข้าคิวแล้ว"));
+
+            // The search is as it was left, and is what opens next time.
+            screen.dialog.open();
+            screen.frame(vec![]);
+            let texts = screen.frame(vec![]).1;
+            assert!(shows(&texts, "อัลบั้ม 0") && shows(&texts, "พบ 20 รายการ"));
+        }
     }
 
     #[test]

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::api::{Playlist, SearchPage, SearchResult, State};
+use crate::api::{Playlist, Recommend, SearchPage, SearchResult, State};
 use crate::browser;
 use crate::model::{Model, PlaylistInfo, Tone};
 use crate::text::{LinkKind, MIDI, MIDI_LINK, added_message, link_kind, looks_like_url, signed};
@@ -166,6 +166,55 @@ impl Remote {
             m.playlist = None;
             m.results.clear();
             m.search_status = None;
+        });
+    }
+
+    /// Show other recommended songs.
+    pub fn shuffle_recommend(&self) {
+        self.0.update(|m| m.recommend_page += 1);
+    }
+
+    /// Close the search and show the recommended songs again.
+    pub fn close_search(&self) {
+        let busy = {
+            let m = self.0.model.borrow();
+            m.adding || m.searching
+        };
+        if !busy {
+            self.0.update(Model::close_search);
+        }
+    }
+
+    /// Queue a recommended song, always in karaoke mode.
+    pub fn add_recommended(&self, video_id: String) {
+        let found = {
+            let m = self.0.model.borrow();
+            if m.adding {
+                return;
+            }
+            let mut songs = m.recommend.similar.iter().chain(&m.recommend.hits);
+            songs.find(|r| r.video_id == video_id).cloned()
+        };
+        let Some(song) = found else { return };
+        if !self.0.require_name() {
+            return;
+        }
+        let body = json!({
+            "video_id": song.video_id,
+            "title": song.title,
+            "artist": song.artist,
+            "duration_secs": song.duration_secs,
+            "mode": "karaoke",
+            // The app then swaps a music video for its song.
+            "playlist": !song.song,
+        });
+        let app = self.0.clone();
+        spawn_local(async move {
+            if app.submit_song(body).await.is_ok() {
+                app.update(|m| {
+                    m.added.insert(video_id);
+                });
+            }
         });
     }
 
@@ -476,7 +525,7 @@ impl App {
         }
     }
 
-    async fn refresh(&self) {
+    async fn refresh(self: &Rc<Self>) {
         let seq = {
             let mut r = self.refresh.borrow_mut();
             r.sent += 1;
@@ -501,7 +550,24 @@ impl App {
                 Ok(state) => m.set_state(state),
                 Err(_) => m.offline = true,
             });
+            if self.model.borrow().recommend_is_stale() {
+                let app = self.clone();
+                spawn_local(async move { app.load_recommend().await });
+            }
         }
+    }
+
+    /// Fetch the recommended songs. After a failure the next refresh tries again.
+    async fn load_recommend(&self) {
+        // Not through `update`: nothing on screen depends on it.
+        self.model.borrow_mut().recommend_loading = true;
+        let answer = browser::get::<Recommend>("/recommend", REFRESH_TIMEOUT_MS).await;
+        self.update(|m| {
+            m.recommend_loading = false;
+            if let Ok(recommend) = answer {
+                m.set_recommend(recommend);
+            }
+        });
     }
 
     fn post_and_refresh(self: &Rc<Self>, path: &'static str, body: Value) {

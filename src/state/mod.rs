@@ -13,6 +13,7 @@ mod midi;
 mod pipeline;
 mod queue;
 mod reactions;
+mod recommend;
 mod scoring;
 mod separation;
 mod translation;
@@ -50,6 +51,7 @@ pub use midi::MidiStatus;
 use queue::Inner;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
+pub use recommend::{Recommendations, recommend_loop};
 pub use scoring::score_loop;
 pub use separation::separation_loop;
 pub use translation::{TranslationSetting, translation_loop};
@@ -90,6 +92,7 @@ pub struct Shared {
     separation_error: Mutex<Option<String>>,
     inner: Mutex<Inner>,
     history: Mutex<History>,
+    recommend: recommend::Recommend,
     reactions: Mutex<Reactions>,
     pub engine: EngineHandle,
     pub http: reqwest::Client,
@@ -168,6 +171,7 @@ impl Shared {
             history: Mutex::new(History::load(
                 installer::app_data_dir().join("history.json"),
             )),
+            recommend: recommend::Recommend::default(),
             reactions: Mutex::new(Reactions::new(!config::load_saved_reactions_off())),
             engine,
             http,
@@ -355,6 +359,7 @@ impl Shared {
 
     pub fn clear_history(&self) {
         self.history.lock().unwrap().clear();
+        self.recommend.history_changed.notify_one();
     }
 
     pub fn ffmpeg_program(&self) -> String {

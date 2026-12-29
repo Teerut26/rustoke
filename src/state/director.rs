@@ -217,6 +217,7 @@ impl Shared {
             self.inner.lock().unwrap().mark_played(&song.owner_id);
         }
         self.history.lock().unwrap().add(song);
+        self.recommend.history_changed.notify_one();
         eprintln!(
             "[play] ▶ เริ่มเล่น \"{}\" — {} (เพิ่มโดย {} · โหมด {})",
             song.title,

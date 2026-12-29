@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{PlayMode, Playlist, SearchKind, SearchPage, SearchResult};
-use crate::state::{Control, Shared, StateDto};
+use crate::state::{Control, Recommendations, Shared, StateDto};
 
 /// Serve the web remote until shutdown.
 pub async fn serve(shared: Arc<Shared>, listener: tokio::net::TcpListener) {
@@ -25,6 +25,7 @@ fn router(shared: Arc<Shared>) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/api/state", get(api_state))
+        .route("/api/recommend", get(api_recommend))
         .route("/api/search", post(api_search))
         .route("/api/playlist", post(api_playlist))
         .route("/api/collection", post(api_collection))
@@ -54,6 +55,10 @@ async fn api_state(
 ) -> Json<StateDto> {
     let client_id = q.client_id.unwrap_or_default();
     Json(shared.state_dto(&client_id))
+}
+
+async fn api_recommend(State(shared): State<Arc<Shared>>) -> Json<Recommendations> {
+    Json(shared.recommendations().as_ref().clone())
 }
 
 #[derive(Deserialize)]

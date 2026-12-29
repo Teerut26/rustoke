@@ -279,3 +279,103 @@ fn midi_songs_are_worded_as_such() {
     assert_eq!(remote["vocal_label"], "เสียงร้องนำ");
     assert_eq!(remote["vocal"], "กำลังตัด…");
 }
+
+fn songs(prefix: &str, count: usize) -> Value {
+    (0..count)
+        .map(|i| json!({ "video_id": format!("{prefix}{i}"), "title": "T" }))
+        .collect()
+}
+
+fn recommending(similar: usize, hits: usize) -> Model {
+    let mut m = model(json!({ "recommend_rev": 1, "me": { "pending_count": 0, "limit": 3 } }));
+    let lists = json!({ "rev": 1, "similar": songs("s", similar), "hits": songs("h", hits) });
+    m.set_recommend(serde_json::from_value(lists).unwrap());
+    m
+}
+
+fn shown(m: &Model, section: usize) -> Vec<String> {
+    let view = render(m);
+    let songs = view["search"]["recommend"]["sections"][section]["songs"].as_array();
+    songs
+        .unwrap()
+        .iter()
+        .map(|s| s["video_id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn recommended_songs_turn_over_and_start_again() {
+    let mut m = recommending(7, 3);
+    assert_eq!(shown(&m, 0), ["s0", "s1", "s2", "s3", "s4"]);
+    m.recommend_page += 1;
+    assert_eq!(shown(&m, 0), ["s5", "s6", "s0", "s1", "s2"]);
+    assert_eq!(shown(&m, 1), ["h0", "h1", "h2"], "all are shown already");
+    assert_eq!(render(&m)["search"]["recommend"]["can_shuffle"], true);
+    m.set_recommend(recommending(5, 0).recommend);
+    assert_eq!(shown(&m, 0), ["s0", "s1", "s2", "s3", "s4"]);
+    let recommend = render(&m)["search"]["recommend"].clone();
+    assert_eq!(recommend["can_shuffle"], false);
+    assert_eq!(recommend["sections"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn recommended_songs_give_way_to_a_search() {
+    let state = |m: &Model| {
+        let search = render(m)["search"].clone();
+        (
+            !search["recommend"].is_null(),
+            search["can_go_home"] == true,
+        )
+    };
+    assert_eq!(state(&recommending(0, 0)), (false, false));
+    let mut m = recommending(0, 2);
+    assert_eq!(state(&m), (true, false));
+    m.searching = true;
+    assert_eq!(state(&m), (false, false));
+    m.searching = false;
+    m.link_choice = Some("https://youtu.be/a?list=b".to_string());
+    assert_eq!(state(&m), (false, false));
+    m.link_choice = None;
+    m.query = "a".to_string();
+    list(&mut m, "a");
+    assert_eq!(state(&m), (false, true));
+    m.close_search();
+    assert_eq!(state(&m), (true, false));
+    assert!(m.query.is_empty());
+    m.mode = "midi".to_string();
+    assert_eq!(state(&m), (false, false));
+    list(&mut m, "midi-1");
+    assert_eq!(state(&m), (false, false));
+}
+
+#[test]
+fn recommended_songs_have_the_buttons_of_results() {
+    let mut m = recommending(1, 1);
+    let button =
+        |m: &Model| render(m)["search"]["recommend"]["sections"][1]["songs"][0]["button"].clone();
+    assert_eq!(button(&m), "add");
+    m.added.insert("h0".to_string());
+    assert_eq!(button(&m), "added");
+    m.adding = true;
+    assert_eq!(button(&m), "adding");
+    m.data.as_mut().unwrap().me.pending_count = 3;
+    assert_eq!(button(&m), "full");
+}
+
+#[test]
+fn recommended_songs_are_fetched_only_when_they_changed() {
+    let state = |rev: u64| serde_json::from_value(json!({ "recommend_rev": rev })).unwrap();
+    let mut m = Model::default();
+    assert!(!m.recommend_is_stale());
+    m.set_state(state(1));
+    assert!(m.recommend_is_stale());
+    m.recommend_loading = true;
+    assert!(!m.recommend_is_stale(), "one request at a time");
+    m = recommending(1, 1);
+    m.set_state(state(1));
+    assert!(!m.recommend_is_stale());
+    m.set_state(state(2));
+    assert!(m.recommend_is_stale() && m.has_recommend());
+    m.set_state(state(0));
+    assert!(!m.recommend_is_stale() && !m.has_recommend());
+}

@@ -1,10 +1,11 @@
-//! Main area while nothing is playing: ways to add a song or the song being
-//! prepared, setup progress and warnings.
+//! Main area while nothing is playing: ways to add a song and suggested ones, or
+//! the song being prepared, setup progress and warnings.
 
 use eframe::egui::{self, Align, Frame, Layout, Sense, Stroke, Ui, UiBuilder, Vec2};
 use egui_phosphor::regular as icons;
 
 use super::qr_panel::QrPanel;
+use super::recommend_panel::RecommendPanel;
 use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
@@ -18,7 +19,13 @@ const CARD_HEIGHT: f32 = 292.0;
 const CARD_GAP: f32 = 16.0;
 
 /// `qr` is `None` while the QR code is already visible in the side panel.
-pub fn show(ui: &mut Ui, view: &View, qr: Option<&mut QrPanel>, requests: &mut Requests) {
+pub fn show(
+    ui: &mut Ui,
+    view: &View,
+    qr: Option<&mut QrPanel>,
+    recommend: &mut RecommendPanel,
+    requests: &mut Requests,
+) {
     centered_block(ui, "idle", BLOCK_WIDTH, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.label(heading("พร้อมร้องเพลง", 32.0));
@@ -44,6 +51,8 @@ pub fn show(ui: &mut Ui, view: &View, qr: Option<&mut QrPanel>, requests: &mut R
                 });
             }
         });
+        ui.add_space(12.0);
+        recommend.show(ui, view.shared);
     });
 }
 

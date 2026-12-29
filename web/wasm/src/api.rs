@@ -12,6 +12,8 @@ pub struct State {
     pub server: Server,
     pub history: Vec<HistoryEntry>,
     pub reactions_enabled: bool,
+    /// Changes with the recommended songs; 0 while there are none.
+    pub recommend_rev: u64,
 }
 
 #[derive(Deserialize, Default)]
@@ -119,6 +121,16 @@ pub struct SearchResult {
     /// Already the song, not a video of it.
     #[serde(default)]
     pub song: bool,
+}
+
+/// Songs to pick from without searching, best first.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Recommend {
+    pub rev: u64,
+    /// Like the songs sung before.
+    pub similar: Vec<SearchResult>,
+    pub hits: Vec<SearchResult>,
 }
 
 /// An album, an artist or a playlist.

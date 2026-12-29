@@ -2,8 +2,11 @@
 
 use std::collections::HashSet;
 
-use crate::api::{Collection, SearchPage, SearchResult, Spelling, State};
+use crate::api::{Collection, Recommend, SearchPage, SearchResult, Spelling, State};
 use crate::text::{MIDI, MIDI_LINK, looks_like_url};
+
+/// Recommended songs shown of each list at a time.
+pub const RECOMMEND_SHOWN: usize = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -40,6 +43,10 @@ pub struct Model {
     pub playlist: Option<PlaylistInfo>,
     /// A link that is both a song and a playlist, waiting for the user's choice.
     pub link_choice: Option<String>,
+    pub recommend: Recommend,
+    /// How many times other recommended songs were asked for.
+    pub recommend_page: usize,
+    pub recommend_loading: bool,
     pub searching: bool,
     /// What the text search behind the results listed (see `Model::listed`).
     pub searched: Option<String>,
@@ -76,6 +83,9 @@ impl Default for Model {
             added: HashSet::new(),
             playlist: None,
             link_choice: None,
+            recommend: Recommend::default(),
+            recommend_page: 0,
+            recommend_loading: false,
             searching: false,
             searched: None,
             kind: "songs".to_string(),
@@ -141,8 +151,55 @@ impl Model {
         (self.is_midi() || (had_search && !query.is_empty())).then_some(query)
     }
 
+    /// Results, or the songs of a list, are on screen.
+    pub fn lists_results(&self) -> bool {
+        self.playlist.is_some() || !self.results.is_empty() || !self.collections.is_empty()
+    }
+
+    pub fn has_recommend(&self) -> bool {
+        !self.recommend.similar.is_empty() || !self.recommend.hits.is_empty()
+    }
+
+    /// Nothing is searched, so the recommended songs fill the page.
+    pub fn shows_recommend(&self) -> bool {
+        let idle = !self.searching && self.link_choice.is_none() && !self.lists_results();
+        idle && !self.is_midi() && self.has_recommend()
+    }
+
+    /// The part of a recommended list on screen. The end is followed by the start again.
+    pub fn recommend_shown<'a>(&self, list: &'a [SearchResult]) -> Vec<&'a SearchResult> {
+        let start = match list.len() {
+            len if len > RECOMMEND_SHOWN => self.recommend_page * RECOMMEND_SHOWN % len,
+            _ => 0,
+        };
+        let from_start = list.iter().cycle().skip(start);
+        from_start.take(RECOMMEND_SHOWN.min(list.len())).collect()
+    }
+
+    /// The app has other recommended songs than the ones held.
+    pub fn recommend_is_stale(&self) -> bool {
+        let rev = self.data.as_ref().map_or(0, |d| d.recommend_rev);
+        rev != 0 && rev != self.recommend.rev && !self.recommend_loading
+    }
+
+    pub fn set_recommend(&mut self, recommend: Recommend) {
+        self.recommend = recommend;
+        self.recommend_page = 0;
+    }
+
+    /// Drop the search, which brings the recommended songs back.
+    pub fn close_search(&mut self) {
+        self.clear_results();
+        self.query.clear();
+        self.link_choice = None;
+        self.search_status = None;
+    }
+
     /// Take over a new state from the app.
     pub fn set_state(&mut self, state: State) {
+        if state.recommend_rev == 0 {
+            self.set_recommend(Recommend::default());
+        }
         self.data = Some(state);
         self.offline = false;
         if self.is_midi() && self.midi_songs() == 0 {
