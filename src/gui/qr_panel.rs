@@ -144,6 +144,9 @@ impl QrPanel {
             ui.label(text(icons::CIRCLE, 8.0, color));
             ui.label(text(status, 12.5, pal().muted));
         });
+        if matches!(link, Link::Tunnel(_) | Link::Fallback(_)) && !view.shared.config.no_tunnel {
+            check_row(ui, view);
+        }
         ui.add_space(4.0);
         let limit = match server.queue_limit {
             0 => "เพิ่มเพลงได้ไม่จำกัด".to_string(),
@@ -210,6 +213,33 @@ impl QrPanel {
             .corner_radius(CornerRadius::same(10))
             .paint_at(ui, rect);
     }
+}
+
+/// Button that checks the Cloudflare link now, and when it last worked.
+fn check_row(ui: &mut Ui, view: &View) {
+    let server = &view.server;
+    ui.add_space(6.0);
+    if server.tunnel_checking {
+        spinner_line(ui, "กำลังตรวจสอบลิงก์...");
+        return;
+    }
+    ui.horizontal(|ui| {
+        let label = match server.tunnel_url {
+            Some(_) => "ตรวจสอบลิงก์",
+            None => "ลองเชื่อมต่อใหม่",
+        };
+        let label = format!("{} {label}", icons::ARROWS_CLOCKWISE);
+        if ui.add(small_btn(label)).clicked() {
+            view.shared.check_tunnel();
+        }
+        if let Some(ago) = server.tunnel_checked {
+            let when = match ago.as_secs() {
+                0..5 => "ใช้ได้ · เมื่อสักครู่".to_string(),
+                secs => format!("ใช้ได้ · {secs} วินาทีที่แล้ว"),
+            };
+            ui.label(text(when, 12.0, pal().dim));
+        }
+    });
 }
 
 fn scan_hint(ui: &mut Ui, url: &str) {

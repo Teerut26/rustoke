@@ -1,5 +1,7 @@
 //! Read-only views of the shared state for the web API and the desktop UI.
 
+use std::time::Duration;
+
 use serde::Serialize;
 
 use super::queue::{Inner, owner_order};
@@ -89,6 +91,11 @@ pub struct ServerDto {
     pub tunnel_url: Option<String>,
     pub tunnel_status: String,
     pub tunnel_error: Option<String>,
+    #[serde(skip)]
+    pub tunnel_checking: bool,
+    /// Time since the tunnel link was last seen to work.
+    #[serde(skip)]
+    pub tunnel_checked: Option<Duration>,
     pub local_url: String,
     pub queue_limit: usize,
     pub separation_error: Option<String>,
@@ -282,6 +289,8 @@ impl Shared {
             tunnel_url: tunnel.url,
             tunnel_status: tunnel.status,
             tunnel_error: tunnel.error,
+            tunnel_checking: tunnel.checking,
+            tunnel_checked: tunnel.checked_at.map(|at| at.elapsed()),
             local_url: self.local_url.clone(),
             queue_limit: self.queue_limit(),
             separation_error: self.separation_error(),

@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use axum::response::Html;
+use axum::http::header::CACHE_CONTROL;
+use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,7 @@ pub async fn serve(shared: Arc<Shared>, listener: tokio::net::TcpListener) {
 fn router(shared: Arc<Shared>) -> Router {
     Router::new()
         .route("/", get(index))
+        .route("/api/ping", get(api_ping))
         .route("/api/state", get(api_state))
         .route("/api/recommend", get(api_recommend))
         .route("/api/search", post(api_search))
@@ -46,6 +48,11 @@ fn router(shared: Arc<Shared>) -> Router {
 async fn index() -> Html<&'static str> {
     // Built from `web/` by build.rs.
     Html(include_str!(concat!(env!("OUT_DIR"), "/web/index.html")))
+}
+
+/// Lets the tunnel supervisor see that its link leads here.
+async fn api_ping(State(shared): State<Arc<Shared>>) -> impl IntoResponse {
+    ([(CACHE_CONTROL, "no-store")], shared.instance_id.clone())
 }
 
 #[derive(Deserialize)]

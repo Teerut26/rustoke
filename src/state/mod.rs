@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use innertube_rs::Innertube;
 use tokio::sync::{Mutex as AsyncMutex, Notify, Semaphore, mpsc};
@@ -82,6 +82,10 @@ pub struct TunnelState {
     pub url: Option<String>,
     pub status: String,
     pub error: Option<String>,
+    /// The host asked for a check that has not finished.
+    pub checking: bool,
+    /// When `url` was last seen to work.
+    pub checked_at: Option<Instant>,
 }
 
 impl Default for TunnelState {
@@ -90,6 +94,8 @@ impl Default for TunnelState {
             url: None,
             status: "กำลังเริ่ม Cloudflare Tunnel...".to_string(),
             error: None,
+            checking: false,
+            checked_at: None,
         }
     }
 }
@@ -143,6 +149,10 @@ pub struct Shared {
     translation_changed: Notify,
     /// Wakes the tunnel supervisor after tools were (re)installed.
     pub tools_changed: Notify,
+    /// Makes the tunnel supervisor check its link, or ask for one, right away.
+    pub tunnel_check: Notify,
+    /// Tells this run of the app from anything else that answers on its link.
+    pub instance_id: String,
     runtime: OnceLock<tokio::runtime::Handle>,
     search_cache: Mutex<HashMap<String, SearchCacheEntry>>,
     download_sem: Semaphore,
@@ -222,6 +232,8 @@ impl Shared {
             translation_error: Mutex::new(None),
             translation_changed: Notify::new(),
             tools_changed: Notify::new(),
+            tunnel_check: Notify::new(),
+            instance_id: uuid::Uuid::new_v4().to_string(),
             runtime: OnceLock::new(),
             search_cache: Mutex::new(HashMap::new()),
             download_sem: Semaphore::new(2),
@@ -236,6 +248,12 @@ impl Shared {
 
     pub fn tunnel_target(&self) -> String {
         format!("http://127.0.0.1:{}", self.config.port)
+    }
+
+    /// Check the Cloudflare link now instead of at the next regular check.
+    pub fn check_tunnel(&self) {
+        self.tunnel.lock().unwrap().checking = true;
+        self.tunnel_check.notify_one();
     }
 
     pub fn set_runtime_handle(&self, handle: tokio::runtime::Handle) {

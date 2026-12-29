@@ -233,7 +233,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 ### ช่องโหว่/ข้อควรระวัง
 
 - Quick Tunnel เป็นลิงก์สาธารณะแบบสุ่มใหม่ทุกครั้งที่เปิดแอป และปิดเมื่อปิดแอป — ใครมีลิงก์ก็เพิ่มเพลงได้ (ไม่มีรหัสผ่าน) เหมาะกับงานปาร์ตี้ในบ้าน/วงแคบ
-- ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
+- ถ้า Cloudflare ใช้งานไม่ได้ (เช่น เครือข่ายบล็อก QUIC/UDP) ระบบจะลองใหม่เรื่อย ๆ และแสดง QR แบบ LAN (`http://<ip>:<port>`) แทนเมื่อตรวจพบว่า tunnel ใช้ไม่ได้ แอปจะลองเปิดลิงก์ Cloudflare จริงก่อนโชว์ QR และตรวจซ้ำทุก 30 วินาที (กด **ตรวจสอบลิงก์** ในแผง QR เพื่อตรวจทันทีได้) ถ้าใช้ไม่ได้ติดกัน 3 ครั้งจะขอลิงก์ใหม่ให้เอง ซึ่งต้องสแกน QR ใหม่ — มือถือต้องอยู่ Wi-Fi เดียวกันและไฟร์วอลล์ต้องเปิดพอร์ตนั้น
 - วิดีโอ YouTube บางคลิปอาจเล่น/ดาวน์โหลดไม่ได้ถ้าต้องล็อกอิน จำกัดอายุ หรือถูกจำกัดตามภูมิภาค/IP ระบบจะแสดงข้อผิดพลาดในรายการ "เพิ่มเพลงไม่สำเร็จ" พร้อมแนะนำให้ไปล็อกอินในหน้าตั้งค่า — เมื่อล็อกอินแบบ Smart TV แล้ว ระบบจะส่ง OAuth token ของ YouTube on TV (`Authorization: Bearer`) ให้ InnerTube โดยตรง และจะลองแบบไม่ล็อกอินให้อีกทางสำหรับคลิปสาธารณะ
 - ข้อมูลล็อกอินเก็บในโฟลเดอร์ข้อมูลแอป (`youtube_oauth.json`, สิทธิ์ 600 บน Unix) — ห้ามแชร์ไฟล์นี้ และใช้บัญชีสำรองสำหรับดาวน์โหลดจะปลอดภัยกว่า; เซสชันอาจหมดอายุ/ถูกเพิกถอนได้ ให้กดล็อกอินใหม่อีกครั้ง
 - ตัวตัดเสียงร้องรันแยกเป็นโปรเซสลูก (`rustoke --sing-worker`) ใช้ CoreML บน macOS, DirectML บน Windows และซีพียูบน Linux ถ้า GPU ใช้ไม่ได้จะสลับไปซีพียูเอง และปิดตัวเมื่อว่าง 2 นาที
@@ -262,7 +262,7 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน rodio/null audio (`output.rs`, `consumer.rs`), ถอดรหัส/resample ระหว่างดาวน์โหลด (`decode.rs`), ไมค์ (`mic.rs`), เสียงล่าสุดที่เล่นและที่ไมค์ได้ยิน (`tape.rs`), EQ (`equalizer.rs`), แปลง sample rate เมื่อเปลี่ยนอุปกรณ์ (`resample.rs`), `snapshot.rs` |
 | `src/score/` | คิดคะแนนร้องเพลงจากทำนองและจังหวะเทียบกับนักร้องต้นฉบับ |
 | `src/server.rs` | axum routes: `/`, `/api/state`, `/api/recommend`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/radio/*`, `/api/install/*` |
-| `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
+| `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + ตรวจว่าลิงก์ใช้ได้จริง + reconnect |
 | `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), แอนิเมชันเนื้อเพลง (`karaoke.rs`, `blur.rs`), ตัวปรับรูปแบบเนื้อเพลง (`lyric_controls.rs`, ชุดสำเร็จรูปอยู่ที่ `src/lyric_style.rs`), หน้าว่าง (`idle.rs`), รูปปกเพลง (`cover.rs`), หน้าคะแนน (`score.rs`), สถานะว่าได้ยินคนร้องไหม (`singing.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), EQ และเลือกลำโพง (`sound_controls.rs`), หน้าต่างย่อย (`*_dialog.rs`), เปิดหน้าต่าง/เลือก wgpu หรือ OpenGL (`window.rs`), แปลงสีวิดีโอบน GPU (`yuv.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
 | `src/util.rs` | helper เล็ก ๆ ที่ใช้ร่วมกัน (ตัด ANSI, หาไฟล์, ตัดข้อความ) |
 | `web/src/` | หน้าเว็บรีโมตมือถือ: React + TypeScript + Vite + Lucide (แสดงผลอย่างเดียว) |
