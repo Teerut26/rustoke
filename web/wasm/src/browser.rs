@@ -43,6 +43,11 @@ pub fn new_client_id() -> String {
     })
 }
 
+/// `text` as a value in the query of an address.
+pub fn encode(text: &str) -> String {
+    js_sys::encode_uri_component(text).into()
+}
+
 pub fn after(ms: i32, run: impl FnOnce() + 'static) {
     let callback = Closure::once_into_js(run);
     let _ = window()

@@ -30,12 +30,18 @@ const RESULT_BUTTONS = {
   adding: { label: 'กำลังเพิ่ม...', Icon: null },
 }
 
+/** Close the phone keyboard so the results are visible. */
+const closeKeyboard = () => (document.activeElement as HTMLElement | null)?.blur()
+
 export function SearchTab({ search, canStartRadio }: { search: Search; canStartRadio: boolean }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    // Close the phone keyboard so the results are visible.
-    ;(document.activeElement as HTMLElement | null)?.blur()
+    closeKeyboard()
     remote.submit()
+  }
+  const pick = (words: string) => {
+    closeKeyboard()
+    remote.pick_suggestion(words)
   }
   const SubmitIcon = search.busy ? LoaderCircle : search.is_url ? Link : SearchIcon
 
@@ -46,16 +52,37 @@ export function SearchTab({ search, canStartRadio }: { search: Search; canStartR
     <>
       <section className="card">
         <form className="search" onSubmit={submit} autoComplete="off">
-          <input
-            className="field"
-            type="search"
-            enterKeyHint="search"
-            maxLength={300}
-            placeholder={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลง หรือวางลิงก์ YouTube'}
-            aria-label={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลงหรือลิงก์ YouTube'}
-            value={search.query}
-            onChange={(e) => remote.set_query(e.target.value)}
-          />
+          <div
+            className="search-box"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) remote.close_suggestions()
+            }}
+          >
+            <input
+              className="field"
+              type="search"
+              enterKeyHint="search"
+              maxLength={300}
+              placeholder={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลง หรือวางลิงก์ YouTube'}
+              aria-label={midi ? 'ค้นหาชื่อเพลง ศิลปิน หรือรหัสเพลง' : 'ค้นหาชื่อเพลงหรือลิงก์ YouTube'}
+              value={search.query}
+              onChange={(e) => remote.set_query(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && remote.close_suggestions()}
+            />
+            {search.suggestions.length > 0 && (
+              // Keeps the focus in the input, or the list would close before it is tapped.
+              <ul className="suggestions" aria-label="คำค้นหาแนะนำ" onMouseDown={(e) => e.preventDefault()}>
+                {search.suggestions.map((words) => (
+                  <li key={words}>
+                    <button type="button" onClick={() => pick(words)}>
+                      <SearchIcon size={16} aria-hidden />
+                      <span>{words}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <button type="submit" className="btn primary wide" disabled={search.busy}>
             <SubmitIcon size={18} className={search.busy ? 'spin' : undefined} aria-hidden />
             {search.submit_label}

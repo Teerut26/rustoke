@@ -173,6 +173,16 @@ impl Shared {
         Ok(page)
     }
 
+    /// Popular searches to complete `raw_query` with, for the modes that search YouTube.
+    pub async fn suggest(&self, raw_query: &str) -> Result<Vec<String>, String> {
+        const MAX_QUERY: usize = 100;
+        let q = raw_query.trim();
+        if q.is_empty() || q.chars().count() > MAX_QUERY || youtube::is_youtube_url(q) {
+            return Ok(Vec::new());
+        }
+        self.ytm.suggest(q).await
+    }
+
     /// The page after `token` of a karaoke search for `kind`.
     pub async fn search_more(&self, token: &str, kind: SearchKind) -> Result<SearchPage, String> {
         const MAX_TOKEN: usize = 8 * 1024;

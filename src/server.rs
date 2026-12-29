@@ -27,6 +27,7 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/state", get(api_state))
         .route("/api/recommend", get(api_recommend))
         .route("/api/search", post(api_search))
+        .route("/api/suggest", get(api_suggest))
         .route("/api/playlist", post(api_playlist))
         .route("/api/collection", post(api_collection))
         .route("/api/queue", post(api_queue))
@@ -149,6 +150,23 @@ async fn api_search(
             Err((status, Json(ErrResp { error: msg })))
         }
     }
+}
+
+#[derive(Deserialize)]
+struct SuggestQuery {
+    #[serde(default)]
+    q: String,
+}
+
+async fn api_suggest(
+    State(shared): State<Arc<Shared>>,
+    Query(query): Query<SuggestQuery>,
+) -> Result<Json<Vec<String>>, ApiError> {
+    shared
+        .suggest(&query.q)
+        .await
+        .map(Json)
+        .map_err(bad_request)
 }
 
 #[derive(Deserialize)]

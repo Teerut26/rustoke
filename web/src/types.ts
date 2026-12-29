@@ -45,6 +45,7 @@ export interface Search {
   collections: { title: string; subtitle: string }[]
   more: 'idle' | 'loading' | 'failed' | null
   spelling: { query: string; applied: boolean } | null
+  suggestions: string[]
   recommend: Recommend | null
   can_go_home: boolean
 }

@@ -226,6 +226,15 @@ fn spelling(item: &Value) -> Option<Spelling> {
     })
 }
 
+/// The words suggested for a search that is being typed.
+pub fn suggestions(v: &Value) -> Vec<String> {
+    arr(&v["contents"])
+        .iter()
+        .flat_map(|section| arr(&section["searchSuggestionsSectionRenderer"]["contents"]))
+        .filter_map(|item| text(&item["searchSuggestionRenderer"]["suggestion"]))
+        .collect()
+}
+
 /// A filtered search's answer, or the answer to its continuation.
 pub fn search_page(v: &Value) -> SearchPage {
     let mut page = SearchPage::default();
@@ -455,6 +464,23 @@ mod tests {
         json!({ "contents": { "tabbedSearchResultsRenderer": { "tabs": [{ "tabRenderer": {
             "content": { "sectionListRenderer": { "contents": sections } }
         }}]}}})
+    }
+
+    #[test]
+    fn suggested_words_are_read_without_the_songs_after_them() {
+        let answer = json!({ "contents": [
+            { "searchSuggestionsSectionRenderer": { "contents": [
+                { "searchSuggestionRenderer": { "suggestion": { "runs": [
+                    { "text": "บอดี้", "bold": true }, { "text": "สแลม รวมเพลง" },
+                ]}}},
+                { "searchSuggestionRenderer": { "suggestion": { "runs": [] } } },
+            ]}},
+            { "searchSuggestionsSectionRenderer": { "contents": [
+                { "musicResponsiveListItemRenderer": {} },
+            ]}},
+        ]});
+        assert_eq!(suggestions(&answer), ["บอดี้สแลม รวมเพลง"]);
+        assert!(suggestions(&json!({})).is_empty());
     }
 
     #[test]

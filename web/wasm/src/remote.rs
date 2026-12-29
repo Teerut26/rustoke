@@ -22,6 +22,9 @@ const POLL_MS: i32 = 2_000;
 const REFRESH_TIMEOUT_MS: i32 = 10_000;
 const TOAST_MS: i32 = 3_400;
 const STATUS_MS: i32 = 4_500;
+/// Suggestions are asked for once nothing was typed for this long.
+const SUGGEST_DELAY_MS: i32 = 300;
+const SUGGEST_TIMEOUT_MS: i32 = 6_000;
 
 #[derive(Default)]
 struct Refresh {
@@ -88,10 +91,31 @@ impl Remote {
     }
 
     pub fn set_query(&self, query: String) {
-        self.0.update(|m| {
-            m.query = query;
-            m.link_choice = None;
+        let mut suggest = false;
+        self.0.update(|m| suggest = m.set_query(query));
+        if !suggest {
+            return;
+        }
+        let id = self.0.model.borrow().suggest_id;
+        let app = self.0.clone();
+        browser::after(SUGGEST_DELAY_MS, move || {
+            if app.model.borrow().suggest_id == id {
+                spawn_local(async move { app.suggest(id).await });
+            }
         });
+    }
+
+    /// Search for a suggestion.
+    pub fn pick_suggestion(&self, words: String) {
+        self.0.update(|m| {
+            m.set_query(words);
+            m.close_suggestions();
+        });
+        self.submit();
+    }
+
+    pub fn close_suggestions(&self) {
+        self.0.update(Model::close_suggestions);
     }
 
     pub fn set_mode(&self, mode: String) {
@@ -706,6 +730,19 @@ impl App {
             let app = self.clone();
             spawn_local(async move { app.search(query).await });
         }
+    }
+
+    /// Load suggestions for the words typed, unless they change meanwhile.
+    async fn suggest(self: Rc<Self>, id: u32) {
+        let query = browser::encode(self.model.borrow().query.trim());
+        let path = format!("/suggest?q={query}");
+        let answer = browser::get::<Vec<String>>(&path, SUGGEST_TIMEOUT_MS).await;
+        self.update(|m| {
+            if m.suggest_id == id {
+                // Only a help, so nothing is said when there are none.
+                m.suggestions = answer.unwrap_or_default();
+            }
+        });
     }
 
     async fn search(self: Rc<Self>, query: String) {

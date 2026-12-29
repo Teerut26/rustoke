@@ -161,6 +161,12 @@ impl Ytm {
         Err(last.message)
     }
 
+    /// Like `call`, but for answers not worth waiting for: tried only once.
+    pub(super) async fn call_briefly(&self, endpoint: &str, body: Value) -> Result<Value, String> {
+        let answer = self.call_once(endpoint, &body, false).await;
+        answer.map_err(|e| e.message)
+    }
+
     async fn call_once(
         &self,
         endpoint: &str,

@@ -433,3 +433,30 @@ fn a_sung_song_is_asked_for_as_it_was() {
     assert_eq!(song["exact"], true);
     assert!(m.history_song(1).is_none());
 }
+
+#[test]
+fn searches_are_suggested_for_words_only() {
+    let mut m = model(json!({ "server": { "midi_songs": 20 } }));
+    assert!(m.set_query("body".to_string()));
+    let typed = m.suggest_id;
+    m.suggestions = vec!["bodyslam".to_string()];
+    assert_eq!(render(&m)["search"]["suggestions"], json!(["bodyslam"]));
+
+    // The list stays while typing goes on, but answers for older words are dropped.
+    assert!(m.set_query("bodys".to_string()));
+    assert_ne!(m.suggest_id, typed);
+    assert_eq!(m.suggestions.len(), 1);
+    m.searching = true;
+    assert_eq!(render(&m)["search"]["suggestions"], json!([]));
+    m.searching = false;
+
+    for query in ["  ", "https://youtu.be/a"] {
+        m.suggestions = vec!["old".to_string()];
+        assert!(!m.set_query(query.to_string()));
+        assert!(m.suggestions.is_empty());
+    }
+    m.suggestions = vec!["old".to_string()];
+    m.set_mode(MIDI.to_string());
+    assert!(m.suggestions.is_empty());
+    assert!(!m.set_query("body".to_string()));
+}

@@ -39,6 +39,10 @@ pub struct Model {
     /// Wait for a tap before trying the next page again.
     pub more_failed: bool,
     pub spelling: Option<Spelling>,
+    /// Popular searches like the words typed.
+    pub suggestions: Vec<String>,
+    /// Changes with every key typed, to drop suggestions for older words.
+    pub suggest_id: u32,
     /// Counts searches, to drop answers for an older one.
     pub search_id: u32,
     pub added: HashSet<String>,
@@ -83,6 +87,8 @@ impl Default for Model {
             loading_more: false,
             more_failed: false,
             spelling: None,
+            suggestions: Vec::new(),
+            suggest_id: 0,
             search_id: 0,
             added: HashSet::new(),
             playlist: None,
@@ -130,6 +136,26 @@ impl Model {
 
     pub fn midi_songs(&self) -> usize {
         self.data.as_ref().map_or(0, |d| d.server.midi_songs)
+    }
+
+    /// Take over the edited words. The answer is whether to suggest searches for them; the
+    /// suggestions shown stay until the new ones arrive, so that the list does not flicker.
+    pub fn set_query(&mut self, query: String) -> bool {
+        self.query = query;
+        self.link_choice = None;
+        self.suggest_id += 1;
+        let query = self.query.trim();
+        let wanted = !self.is_midi() && !query.is_empty() && !looks_like_url(query);
+        if !wanted {
+            self.suggestions.clear();
+        }
+        wanted
+    }
+
+    /// Hide the suggestions, and forget any still on their way.
+    pub fn close_suggestions(&mut self) {
+        self.suggestions.clear();
+        self.suggest_id += 1;
     }
 
     /// Select a mode. Between YouTube and the MIDI library nothing listed is valid any more, so
@@ -230,6 +256,7 @@ impl Model {
 
     /// Forget the last search or list, and any answer for it still on its way.
     pub fn clear_results(&mut self) {
+        self.close_suggestions();
         self.searching = false;
         self.searched = None;
         self.playlist = None;

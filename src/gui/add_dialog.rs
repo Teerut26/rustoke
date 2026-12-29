@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Ui};
 use egui_phosphor::regular as icons;
@@ -25,6 +26,8 @@ const MIN_LIST_HEIGHT: f32 = 180.0;
 const MAX_LIST_HEIGHT: f32 = 560.0;
 /// The dialog's padding, and some space around it.
 const AROUND_DIALOG: f32 = 2.0 * (20.0 + 12.0);
+/// Suggestions are asked for once nothing was typed for this long.
+const SUGGEST_DELAY: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tab {
@@ -38,6 +41,11 @@ enum Msg {
     More {
         search: u64,
         result: Result<SearchPage, String>,
+    },
+    /// Popular searches for what was typed when `suggest_id` was `id`.
+    Suggested {
+        id: u64,
+        result: Result<Vec<String>, String>,
     },
     Playlist(Result<Playlist, String>),
     Added {
@@ -124,6 +132,14 @@ pub struct AddDialog {
     /// Wait for a click before trying the next page again.
     more_failed: bool,
     spelling: Option<Spelling>,
+    /// Popular searches like the words typed, listed under the input.
+    suggestions: Vec<String>,
+    /// The suggestion chosen with the arrow keys.
+    suggestion: Option<usize>,
+    /// When to ask for suggestions.
+    suggest_at: Option<Instant>,
+    /// Changes with every key typed, to drop suggestions for older words.
+    suggest_id: u64,
     /// Counts searches, to drop pages of an older one.
     search_id: u64,
     /// Video ids already added from the results list.
@@ -162,6 +178,10 @@ impl AddDialog {
             loading_more: false,
             more_failed: false,
             spelling: None,
+            suggestions: Vec::new(),
+            suggestion: None,
+            suggest_at: None,
+            suggest_id: 0,
             search_id: 0,
             added: HashSet::new(),
             playlist: None,
@@ -186,6 +206,7 @@ impl AddDialog {
     }
 
     fn show_tab(&mut self, tab: Tab) {
+        self.close_suggestions();
         self.tab = tab;
         self.focus_input = tab == Tab::Search;
     }
@@ -234,9 +255,13 @@ impl AddDialog {
                 self.add_page(search, result);
                 continue;
             }
+            if let Msg::Suggested { id, result } = msg {
+                self.set_suggestions(id, result);
+                continue;
+            }
             self.busy = false;
             match msg {
-                Msg::More { .. } => {}
+                Msg::More { .. } | Msg::Suggested { .. } => {}
                 Msg::Search(Ok(page)) => {
                     let midi = self.mode == PlayMode::Midi;
                     let everything = matches!(&self.searched, Some((query, _)) if query.is_empty());
@@ -343,6 +368,7 @@ impl AddDialog {
 
     /// Forget the last search or list, and any page of it still on its way.
     fn clear_results(&mut self) {
+        self.close_suggestions();
         self.searched = None;
         self.playlist = None;
         self.results.clear();
@@ -352,6 +378,76 @@ impl AddDialog {
         self.more_failed = false;
         self.spelling = None;
         self.search_id += 1;
+    }
+
+    /// Hide the suggestions, and forget any still on their way.
+    fn close_suggestions(&mut self) {
+        self.suggestions.clear();
+        self.suggestion = None;
+        self.suggest_at = None;
+        self.suggest_id += 1;
+    }
+
+    /// The words were edited: ask for new suggestions once the typing pauses.
+    /// The old ones stay until then, so that the list does not flicker.
+    fn query_edited(&mut self) {
+        self.suggestion = None;
+        self.suggest_id += 1;
+        let query = self.query.trim();
+        if self.mode == PlayMode::Midi || query.is_empty() || is_youtube_url(query) {
+            self.close_suggestions();
+        } else {
+            self.suggest_at = Some(Instant::now() + SUGGEST_DELAY);
+        }
+    }
+
+    fn set_suggestions(&mut self, id: u64, result: Result<Vec<String>, String>) {
+        if id == self.suggest_id {
+            // Only a help, so nothing is said when there are none.
+            self.suggestions = result.unwrap_or_default();
+            self.suggestion = None;
+        }
+    }
+
+    /// Ask for suggestions when it is time to.
+    fn request_suggestions(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
+        let Some(at) = self.suggest_at else { return };
+        let left = at.saturating_duration_since(Instant::now());
+        if !left.is_zero() {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        self.suggest_at = None;
+        let (hub, id, query) = (shared.clone(), self.suggest_id, self.query.clone());
+        self.send(ctx, shared, async move {
+            let result = hub.suggest(&query).await;
+            Msg::Suggested { id, result }
+        });
+    }
+
+    /// Move through the suggestions with the arrow keys, or close them with Escape.
+    /// Runs before the input and the dialog, which have uses for these keys too.
+    fn suggestion_keys(&mut self, ui: &Ui) {
+        let pressed = |key| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        let count = self.suggestions.len();
+        if pressed(egui::Key::ArrowDown) {
+            self.suggestion = match self.suggestion {
+                Some(index) if index + 1 == count => None,
+                Some(index) => Some(index + 1),
+                None => Some(0),
+            };
+        }
+        if pressed(egui::Key::ArrowUp) {
+            self.suggestion = match self.suggestion {
+                Some(index) => index.checked_sub(1),
+                None => Some(count - 1),
+            };
+        }
+        if pressed(egui::Key::Escape) {
+            self.close_suggestions();
+            // Escape has taken the focus from the input already.
+            self.focus_input = true;
+        }
     }
 
     fn add_page(&mut self, search: u64, result: Result<SearchPage, String>) {
@@ -641,6 +737,7 @@ impl AddDialog {
         );
         if close {
             self.open = false;
+            self.close_suggestions();
         }
         match action {
             Some(Action::ShowTab(tab)) => self.show_tab(tab),
@@ -675,6 +772,7 @@ impl AddDialog {
             None => {}
         }
         self.refresh_search(ctx, shared);
+        self.request_suggestions(ctx, shared);
     }
 
     fn contents(&mut self, ui: &mut Ui) -> Option<Action> {
@@ -720,15 +818,38 @@ impl AddDialog {
         } else {
             "ค้นหาชื่อเพลง หรือวางลิงก์ YouTube"
         };
+        // A search cannot be started while busy, so none is offered.
+        let suggesting = !self.busy && !self.suggestions.is_empty();
+        if suggesting {
+            self.suggestion_keys(ui);
+        }
         let (input, submitted) = search_row(ui, &mut self.query, hint, label, !self.busy);
         if std::mem::take(&mut self.focus_input) {
             input.request_focus();
         }
         if input.changed() {
             self.link_choice = None;
+            self.query_edited();
         }
         if submitted {
-            action = Some(Action::Submit);
+            let chosen = self.suggestion.and_then(|i| self.suggestions.get(i));
+            action = Some(match chosen {
+                Some(words) => Action::SearchFor(words.clone()),
+                None => Action::Submit,
+            });
+        }
+        let mut in_list = false;
+        if suggesting && !self.suggestions.is_empty() {
+            let (place, clicked) = suggestion_list(ui, &input, &self.suggestions, self.suggestion);
+            if let Some(index) = clicked {
+                action = Some(Action::SearchFor(self.suggestions[index].clone()));
+            }
+            // A press on the list takes the focus before the click is complete.
+            in_list = ui.input(|i| i.pointer.interact_pos().is_some_and(|p| place.contains(p)));
+        }
+        let pressed_elsewhere = ui.input(|i| i.pointer.any_pressed()) && !input.hovered();
+        if action.is_some() || (!in_list && (input.lost_focus() || pressed_elsewhere)) {
+            self.close_suggestions();
         }
 
         ui.add_space(6.0);
@@ -1083,6 +1204,9 @@ mod tests {
         ctx: egui::Context,
         dialog: AddDialog,
         time: f64,
+        /// Draw them in the window they are in, and whether it was asked to close.
+        in_modal: bool,
+        closed: bool,
     }
 
     impl Screen {
@@ -1098,6 +1222,8 @@ mod tests {
                 ctx,
                 dialog,
                 time: 0.0,
+                in_modal: false,
+                closed: false,
             };
             screen.frame(vec![]);
             screen
@@ -1113,9 +1239,21 @@ mod tests {
                 ..RawInput::default()
             };
             let mut action = None;
-            let mut out = self
-                .ctx
-                .run_ui(input, |ui| action = self.dialog.contents(ui));
+            let mut out = self.ctx.run_ui(input, |ui| {
+                if self.in_modal {
+                    self.closed |= modal(
+                        ui.ctx(),
+                        "test_modal",
+                        480.0,
+                        "เพิ่มเพลง",
+                        |ui| {
+                            action = self.dialog.contents(ui);
+                        },
+                    );
+                } else {
+                    action = self.dialog.contents(ui);
+                }
+            });
             out.textures_delta.clear();
             let texts = out
                 .shapes
@@ -1321,6 +1459,102 @@ mod tests {
             screen.frame(vec![]);
             let texts = screen.frame(vec![]).1;
             assert!(shows(&texts, "อัลบั้ม 0") && shows(&texts, "พบ 20 รายการ"));
+        }
+    }
+
+    /// Type into the input and have `words` suggested.
+    fn suggesting(words: &[&str]) -> Screen {
+        let mut screen = Screen::new(20);
+        screen.in_modal = true;
+        screen.dialog.open();
+        screen.frame(vec![]);
+        screen.frame(vec![]);
+        screen.frame(vec![Event::Text("body".to_string())]);
+        assert_eq!(screen.dialog.query, "body");
+        assert!(screen.dialog.suggest_at.is_some(), "nothing is asked for");
+        let id = screen.dialog.suggest_id;
+        let result = Ok(words.iter().map(|w| w.to_string()).collect());
+        let msg = Msg::Suggested { id, result };
+        screen.dialog.tx.send(msg).unwrap();
+        screen.dialog.poll();
+        screen.frame(vec![]);
+        screen
+    }
+
+    fn key(key: egui::Key) -> Vec<Event> {
+        vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::default(),
+        }]
+    }
+
+    fn suggestion(words: &str) -> String {
+        format!("{}  {words}", icons::MAGNIFYING_GLASS)
+    }
+
+    #[test]
+    fn a_clicked_suggestion_is_searched_for() {
+        let mut screen = suggesting(&["bodyslam", "bodyslam ความเชื่อ"]);
+        let action = screen.click(&suggestion("bodyslam ความเชื่อ"));
+        assert!(matches!(action, Some(Action::SearchFor(q)) if q == "bodyslam ความเชื่อ"));
+        assert!(screen.dialog.suggestions.is_empty());
+    }
+
+    #[test]
+    fn suggestions_are_chosen_with_the_keyboard() {
+        use egui::Key;
+        let mut screen = suggesting(&["one", "two"]);
+        for _ in 0..2 {
+            screen.frame(key(Key::ArrowDown));
+        }
+        let action = screen.frame(key(Key::Enter)).0;
+        assert!(matches!(action, Some(Action::SearchFor(q)) if q == "two"));
+
+        let mut screen = suggesting(&["one", "two"]);
+        let action = screen.frame(key(Key::Enter)).0;
+        assert!(matches!(action, Some(Action::Submit)), "as it was typed");
+
+        let mut screen = suggesting(&["one", "two"]);
+        screen.frame(key(Key::Escape));
+        assert!(screen.dialog.suggestions.is_empty());
+        assert!(!screen.closed, "Escape is for the list first");
+        screen.frame(vec![]);
+        screen.frame(vec![Event::Text("s".to_string())]);
+        assert_eq!(screen.dialog.query, "bodys", "still typing");
+    }
+
+    #[test]
+    fn suggestions_close_when_something_else_is_clicked() {
+        let mut screen = suggesting(&["one"]);
+        screen.click_at(Pos2::new(WIDTH / 2.0, 890.0));
+        assert!(screen.dialog.suggestions.is_empty());
+    }
+
+    #[test]
+    fn suggestions_are_for_the_words_typed_last() {
+        let mut dialog = AddDialog::new();
+        dialog.query = "bo".to_string();
+        dialog.query_edited();
+        let old = dialog.suggest_id;
+        dialog.query = "body".to_string();
+        dialog.query_edited();
+        dialog.set_suggestions(old, Ok(vec!["bow".to_string()]));
+        assert!(dialog.suggestions.is_empty());
+        dialog.set_suggestions(dialog.suggest_id, Ok(vec!["bodyslam".to_string()]));
+        assert_eq!(dialog.suggestions, ["bodyslam"]);
+
+        for (query, mode) in [
+            ("", PlayMode::Karaoke),
+            ("https://youtu.be/dQw4w9WgXcQ", PlayMode::Karaoke),
+            ("body", PlayMode::Midi),
+        ] {
+            dialog.suggestions = vec!["old".to_string()];
+            (dialog.query, dialog.mode) = (query.to_string(), mode);
+            dialog.query_edited();
+            assert!(dialog.suggestions.is_empty() && dialog.suggest_at.is_none());
         }
     }
 

@@ -555,6 +555,52 @@ pub fn search_row(
     .inner
 }
 
+/// Popular searches in a list over what is below `input`. The one at `picked` is marked.
+/// Returns the place of the list, and the index of the one clicked.
+pub fn suggestion_list(
+    ui: &Ui,
+    input: &Response,
+    suggestions: &[String],
+    picked: Option<usize>,
+) -> (egui::Rect, Option<usize>) {
+    let mut clicked = None;
+    let shown = egui::Popup::from_response(input)
+        // Not the default id, which is that of the field's own menu.
+        .id(input.id.with("suggestions"))
+        .open(true)
+        .close_behavior(egui::PopupCloseBehavior::IgnoreClicks)
+        .layout(Layout::top_down_justified(Align::Min))
+        .gap(4.0)
+        .frame(
+            egui::Frame::popup(ui.style())
+                .fill(pal().card2)
+                .inner_margin(Margin::same(4)),
+        )
+        .show(|ui| {
+            // The margins of the frame are inside the field's width.
+            ui.set_width(input.rect.width() - 10.0);
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for (index, words) in suggestions.iter().enumerate() {
+                let label = format!("{}  {words}", icons::MAGNIFYING_GLASS);
+                let mut row = Button::new(text(label, 13.5, pal().text))
+                    .stroke(Stroke::NONE)
+                    .corner_radius(CornerRadius::same(6))
+                    .min_size(Vec2::new(0.0, 32.0))
+                    .truncate();
+                if picked == Some(index) {
+                    row = row.fill(alpha(pal().accent, 40));
+                } else {
+                    row = row.frame_when_inactive(false);
+                }
+                if ui.add(row).clicked() {
+                    clicked = Some(index);
+                }
+            }
+        });
+    let place = shown.map_or(egui::Rect::NOTHING, |shown| shown.response.rect);
+    (place, clicked)
+}
+
 /// Fixed-height scrolling list for modal results, or a centred `placeholder`.
 ///
 /// `egui::Modal` lays out its first frame inside a default-sized area, and an

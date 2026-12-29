@@ -19,6 +19,7 @@ use crate::model::{Collection, Playlist, SearchKind, SearchPage, SearchResult};
 use crate::youtube::MAX_PLAYLIST_SONGS;
 
 const NOTHING_FOUND: &str = "ไม่พบผลการค้นหา ลองค้นหาด้วยคำอื่น";
+const MAX_SUGGESTIONS: usize = 7;
 const EMPTY_LIST: &str = "ไม่พบเพลงในรายการนี้";
 
 /// The `search` filters, as the chips on music.youtube.com set them.
@@ -84,6 +85,18 @@ impl Ytm {
             return Err(NOTHING_FOUND.to_string());
         }
         Ok(page)
+    }
+
+    /// What others search for that starts like `query`, best first.
+    pub async fn suggest(&self, query: &str) -> Result<Vec<String>, String> {
+        let body = json!({ "input": query });
+        let answer = self
+            .call_briefly("music/get_search_suggestions", body)
+            .await?;
+        let mut found = parse::suggestions(&answer);
+        found.retain(|words| words.to_lowercase() != query.to_lowercase());
+        found.truncate(MAX_SUGGESTIONS);
+        Ok(found)
     }
 
     /// The page after `token`. An empty one is the end, not an error.
@@ -232,6 +245,17 @@ mod tests {
             songs.iter().take(8).for_each(|s| println!("  {s:?}"));
             assert!(songs.len() > 10);
             assert!(songs.iter().all(|s| s.duration_secs.is_some()));
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "hits live YouTube network"]
+    async fn live_suggestions() {
+        let ytm = Ytm::new();
+        for query in ["บอดี้", "coldpl"] {
+            let found = ytm.suggest(query).await.unwrap();
+            println!("{query}: {found:?}");
+            assert!(!found.is_empty());
         }
     }
 

@@ -58,6 +58,8 @@ struct SearchView {
     /// `None` at the end of the results, else "idle", "loading" or "failed".
     more: Option<&'static str>,
     spelling: Option<SpellingView>,
+    /// Popular searches to pick from while typing.
+    suggestions: Vec<String>,
     /// Only while nothing is searched.
     recommend: Option<RecommendView>,
     /// The results can be closed to see the recommended songs again.
@@ -353,6 +355,12 @@ fn search(m: &Model) -> SearchView {
                 query: s.query.clone(),
                 applied: s.applied,
             }),
+        // A search cannot be started while busy, so none is offered.
+        suggestions: if m.adding || m.searching {
+            Vec::new()
+        } else {
+            m.suggestions.clone()
+        },
         playlist: m.playlist.as_ref().map(|list| PlaylistView {
             title: list.title.clone(),
             count: m.results.len(),
