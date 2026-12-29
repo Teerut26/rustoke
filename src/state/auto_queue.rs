@@ -1,5 +1,6 @@
 //! Auto queue: while it is on, songs in the style of those people picked keep
-//! the queue filled. People's own songs always go first (`queue::rr_order`).
+//! the queue filled. People's own songs always go first (`queue::rr_order`). The
+//! same task adds the songs of a radio (`radio.rs`), which take their place.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -9,15 +10,20 @@ use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
 use super::queue::Inner;
+use super::radio::Station;
 use super::recommend::{Known, blend, name_key};
 use super::{RETRY, Shared};
 use crate::config;
 use crate::model::{PlayMode, SearchResult, Song};
+use crate::ytm::RadioPage;
 
 /// Songs kept waiting, those of people included.
 pub const AUTO_QUEUE_SIZE: usize = 10;
 pub(super) const AUTO_OWNER_ID: &str = "auto";
-pub const AUTO_OWNER_NAME: &str = "คิวอัตโนมัติ";
+const AUTO_OWNER_NAME: &str = "คิวอัตโนมัติ";
+const RADIO_OWNER_NAME: &str = "เรดิโอ";
+/// Pages of a radio asked for at once when they bring nothing new.
+const RADIO_PAGES: usize = 4;
 /// How often to look at the queue.
 const POLL: Duration = Duration::from_secs(1);
 
@@ -63,7 +69,7 @@ impl From<&Song> for Seed {
 
 /// What the task remembers between looks at the queue.
 #[derive(Default)]
-struct Filler {
+pub(super) struct Filler {
     /// The songs people have in the queue, or the last ones they had.
     seeds: Vec<Seed>,
     /// Added last by this task; followed when the seeds have nothing new left.
@@ -72,6 +78,10 @@ struct Filler {
     known: Known,
     /// Songs like each seed, by its video.
     radios: HashMap<String, Vec<SearchResult>>,
+    /// `Station::rev` of the radio followed; 0 for none.
+    station: u64,
+    /// Songs of that radio still to be added.
+    page: RadioPage,
     /// Do not add songs before this time.
     hold: Option<Instant>,
 }
@@ -110,8 +120,54 @@ impl Filler {
         unwanted
     }
 
-    /// Forget what was found when the auto queue is turned off, so that it starts
-    /// over the next time.
+    /// Follow `station` from now on, instead of another radio or the picked songs.
+    fn follow(&mut self, station: Option<&Station>) {
+        self.station = station.map_or(0, |s| s.rev);
+        self.page = station.map(|s| s.start.clone()).unwrap_or_default();
+    }
+
+    /// Up to `count` new songs of the radio. It goes on with further pages, and
+    /// after the last one with the radio of the song added last.
+    async fn find_radio(
+        &mut self,
+        shared: &Arc<Shared>,
+        station: &Station,
+        count: usize,
+    ) -> Result<Vec<SearchResult>, String> {
+        for _ in 0..=RADIO_PAGES {
+            let next = blend(&[&self.page.songs], self.known.clone(), count);
+            if !next.is_empty() {
+                let songs = shared.songs_of(&next).await?;
+                // Not again: some have no song, and others are known by another name.
+                let tried = |id: &str| next.iter().any(|s| s.video_id == id);
+                self.page.songs.retain(|s| !tried(&s.video_id));
+                let found = blend(&[&songs], self.known.clone(), count);
+                if !found.is_empty() {
+                    return Ok(found);
+                }
+                continue;
+            }
+            if let Some(page) = shared.ytm.radio_more(&self.page).await? {
+                self.page = page;
+                continue;
+            }
+            let last = self.last_added.as_ref().map(|s| s.meta.video_id.clone());
+            let last = last.unwrap_or_else(|| station.song_id.clone());
+            // The mix of a style ends with the id of its song.
+            let style = station
+                .mix()
+                .and_then(|mix| mix.strip_suffix(&station.song_id));
+            let mix = style.map(|style| format!("{style}{last}"));
+            self.page = shared.ytm.radio(&last, mix.as_deref()).await?;
+            if self.page.songs.is_empty() {
+                self.page = shared.ytm.radio(&last, None).await?;
+            }
+        }
+        Err("ไม่พบเพลงแนวเดียวกันเพิ่ม".to_string())
+    }
+
+    /// Forget what was found when the auto queue is turned off, or a radio starts
+    /// or ends, so that it starts over the next time.
     fn turned_off(&mut self, removed: &[Song]) {
         for song in removed {
             self.known.forget(&song.video_id, &song.title, &song.artist);
@@ -172,16 +228,23 @@ impl Filler {
     }
 
     /// Fill the queue up if songs are missing.
-    async fn fill(&mut self, shared: &Arc<Shared>) {
+    async fn fill(&mut self, shared: &Arc<Shared>, station: Option<&Station>) {
         let waiting = shared.inner.lock().unwrap().waiting().len();
         let missing = AUTO_QUEUE_SIZE.saturating_sub(waiting);
         if missing == 0
-            || self.seeds.is_empty()
+            || (station.is_none() && self.seeds.is_empty())
             || self.hold.is_some_and(|until| Instant::now() < until)
         {
             return;
         }
-        let songs = match self.find(shared, missing).await {
+        let (name, found) = match station {
+            Some(station) => {
+                let found = self.find_radio(shared, station, missing).await;
+                (RADIO_OWNER_NAME, found)
+            }
+            None => (AUTO_OWNER_NAME, self.find(shared, missing).await),
+        };
+        let songs = match found {
             Ok(songs) => songs,
             Err(e) => {
                 eprintln!("[auto] หาเพลงมาเติมคิวไม่สำเร็จ: {e}");
@@ -197,7 +260,7 @@ impl Filler {
                 mode: PlayMode::Karaoke,
                 meta: song.clone(),
             });
-            if let Err(e) = shared.enqueue_auto(song) {
+            if let Err(e) = shared.enqueue_auto(name, song) {
                 eprintln!("[auto] เติมเพลงไม่สำเร็จ: {e}");
             }
         }
@@ -219,29 +282,45 @@ impl Shared {
     pub fn set_auto_queue(&self, on: bool) -> Result<(), String> {
         config::save_auto_queue(on)?;
         self.auto_queue.on.store(on, Ordering::Relaxed);
-        self.auto_queue.failed.store(false, Ordering::Relaxed);
-        self.auto_queue.changed.notify_one();
+        self.wake_auto_queue();
         Ok(())
     }
 
-    async fn auto_queue_round(self: &Arc<Self>, filler: &mut Filler) {
+    /// Have the task look at its settings and the radio again, at once.
+    pub(super) fn wake_auto_queue(&self) {
+        self.auto_queue.failed.store(false, Ordering::Relaxed);
+        self.auto_queue.changed.notify_one();
+    }
+
+    pub(super) async fn auto_queue_round(self: &Arc<Self>, filler: &mut Filler) {
+        let station = self.station();
+        let station = station.as_ref();
         let unwanted = filler.observe(&self.inner.lock().unwrap());
-        if !self.auto_queue() {
+        let on = self.auto_queue() || station.is_some();
+        let other_radio = station.map_or(0, |s| s.rev) != filler.station;
+        if !on || other_radio {
             let added: Vec<Song> = {
                 let inner = self.inner.lock().unwrap();
-                let added = inner.pending.iter().filter(|s| s.is_filler());
+                let is_seed = |s: &Song| station.is_some_and(|st| st.is_seed(&s.video_id));
+                let added = inner
+                    .pending
+                    .iter()
+                    .filter(|s| s.is_filler() && !is_seed(s));
                 added.cloned().collect()
             };
             for song in &added {
                 let _ = self.remove_song("", &song.id, true);
             }
             filler.turned_off(&added);
-            return;
+            filler.follow(station);
+            if !on {
+                return;
+            }
         }
         for id in unwanted {
             let _ = self.remove_song("", &id, true);
         }
-        filler.fill(self).await;
+        filler.fill(self, station).await;
     }
 }
 
@@ -267,6 +346,7 @@ mod tests {
     use super::*;
     use crate::model::SongStatus;
     use crate::state::queue::tests::song;
+    use crate::state::radio::tests::station;
 
     fn found(id: &str) -> SearchResult {
         SearchResult {
@@ -362,6 +442,61 @@ mod tests {
         let inner = shared.inner.lock().unwrap();
         let ids: Vec<_> = inner.pending.iter().map(|s| &s.id[..]).collect();
         assert_eq!(ids, ["id-1", "id-3"]);
+    }
+
+    #[tokio::test]
+    async fn a_radio_takes_the_place_of_the_auto_queue_until_it_stops() {
+        let shared = shared(false);
+        // Nothing is downloaded.
+        let _all = shared.download_sem.acquire_many(2).await.unwrap();
+        let ids = |shared: &Shared| -> Vec<String> {
+            let inner = shared.inner.lock().unwrap();
+            let songs = inner.waiting().into_iter();
+            songs.map(|s| s.video_id.clone()).collect()
+        };
+        let page = |prefix: char| RadioPage {
+            songs: (0..30)
+                .map(|i| found(&format!("{prefix}{i:010}")))
+                .collect(),
+            ..RadioPage::default()
+        };
+        shared.inner.lock().unwrap().pending = vec![
+            song(1, "p", SongStatus::Queued),
+            song(2, AUTO_OWNER_ID, SongStatus::Queued),
+        ];
+        let mut filler = Filler::default();
+        *shared.radio.station.lock().unwrap() = Some(station(1, page('a')));
+        shared.auto_queue_round(&mut filler).await;
+        let first = ids(&shared);
+        assert_eq!(first.len(), AUTO_QUEUE_SIZE);
+        assert_eq!(first[0], "vid000001", "the picked song stays, and first");
+        assert!(first[1..].iter().all(|id| id.starts_with('a')));
+        {
+            let inner = shared.inner.lock().unwrap();
+            let names = inner.pending.iter().filter(|s| s.is_auto());
+            assert!(names.map(|s| &s.owner_name).all(|n| n == RADIO_OWNER_NAME));
+        }
+
+        // Nothing changes until a song has gone.
+        shared.auto_queue_round(&mut filler).await;
+        assert_eq!(ids(&shared), first);
+        let gone = shared.inner.lock().unwrap().waiting()[1].id.clone();
+        shared.remove_song("", &gone, true).unwrap();
+        shared.auto_queue_round(&mut filler).await;
+        assert_eq!(ids(&shared).len(), AUTO_QUEUE_SIZE);
+        assert!(!ids(&shared).contains(&first[1]), "never by itself again");
+
+        // Another style.
+        *shared.radio.station.lock().unwrap() = Some(station(2, page('b')));
+        shared.auto_queue_round(&mut filler).await;
+        let other = ids(&shared);
+        assert_eq!((other.len(), &other[0][..]), (AUTO_QUEUE_SIZE, "vid000001"));
+        assert!(other[1..].iter().all(|id| id.starts_with('b')));
+
+        *shared.radio.station.lock().unwrap() = None;
+        shared.auto_queue_round(&mut filler).await;
+        assert_eq!(ids(&shared), ["vid000001"]);
+        shared.request_shutdown();
     }
 
     #[tokio::test]

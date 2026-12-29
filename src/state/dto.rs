@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::queue::{Inner, owner_order};
-use super::{DESKTOP_CLIENT_ID, HistoryEntry, Shared};
+use super::{DESKTOP_CLIENT_ID, HistoryEntry, RadioDto, Shared};
 use crate::audio::EngineSnapshot;
 use crate::installer::InstallDto;
 use crate::media::Deps;
@@ -23,6 +23,7 @@ pub struct StateDto {
     history: Vec<HistoryEntry>,
     /// Tells the phone when to get `/api/recommend` again.
     recommend_rev: u64,
+    radio: Option<RadioDto>,
     reactions_enabled: bool,
 }
 
@@ -114,14 +115,14 @@ pub struct GuiQueueItem {
     pub play_next: bool,
     /// Added on this machine, so its order can be changed here.
     pub is_desktop: bool,
-    /// Added by the auto queue.
+    /// Added by the auto queue or the radio.
     pub is_auto: bool,
     pub can_up: bool,
     pub can_down: bool,
 }
 
 impl GuiQueueItem {
-    /// The person who picked the song; none for one of the auto queue.
+    /// The person who picked the song; none for one that was added by itself.
     pub fn singer(&self) -> Option<&str> {
         (!self.is_auto).then_some(&self.owner_name)
     }
@@ -269,6 +270,7 @@ impl Shared {
             server: self.server_dto(),
             history: self.history(WEB_HISTORY),
             recommend_rev: self.recommendations().rev,
+            radio: self.radio(client_id),
             reactions_enabled: self.reactions_enabled(),
         }
     }

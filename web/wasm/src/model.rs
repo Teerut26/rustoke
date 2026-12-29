@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+use serde_json::{Value, json};
+
 use crate::api::{Collection, Recommend, SearchPage, SearchResult, Spelling, State};
 use crate::text::{MIDI, MIDI_LINK, looks_like_url};
 
@@ -53,6 +55,8 @@ pub struct Model {
     /// What a karaoke search lists: "songs", "albums", "artists" or "playlists".
     pub kind: String,
     pub adding: bool,
+    /// A radio is being made.
+    pub starting_radio: bool,
     pub removing: HashSet<String>,
     pub install_busy: bool,
     pub mode: String,
@@ -90,6 +94,7 @@ impl Default for Model {
             searched: None,
             kind: "songs".to_string(),
             adding: false,
+            starting_radio: false,
             removing: HashSet::new(),
             install_busy: false,
             mode: "karaoke".to_string(),
@@ -149,6 +154,20 @@ impl Model {
         }
         // A blank query lists the whole library, but finds nothing on YouTube.
         (self.is_midi() || (had_search && !query.is_empty())).then_some(query)
+    }
+
+    /// What to ask the app for to have the song at `index` of the history again.
+    pub fn history_song(&self, index: usize) -> Option<Value> {
+        let song = self.data.as_ref()?.history.get(index)?;
+        Some(json!({
+            "video_id": song.video_id,
+            "title": song.title,
+            "artist": song.artist,
+            "duration_secs": song.duration_secs,
+            "mode": song.mode,
+            "key": song.key,
+            "exact": true,
+        }))
     }
 
     /// Results, or the songs of a list, are on screen.

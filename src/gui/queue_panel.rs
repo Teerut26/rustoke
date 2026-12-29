@@ -5,6 +5,7 @@ use egui_phosphor::regular as icons;
 
 use super::cover::{self, Quality};
 use super::lyrics_dialog::LyricsTarget;
+use super::radio_panel::{RadioPanel, radio_btn};
 use super::theme::*;
 use super::widgets::*;
 use super::{Requests, View};
@@ -13,10 +14,12 @@ use crate::state::{AUTO_QUEUE_SIZE, DESKTOP_CLIENT_ID, GuiQueueItem};
 
 const COVER_SIZE: f32 = 44.0;
 
-pub fn show(ui: &mut Ui, view: &View, requests: &mut Requests) {
+pub fn show(ui: &mut Ui, view: &View, radio: &mut RadioPanel, requests: &mut Requests) {
     let queue = &view.songs.queue;
     let failed = &view.songs.failed;
     auto_queue_switch(ui, view);
+    ui.add_space(6.0);
+    radio.show(ui, view, requests);
     divider(ui, 6.0);
     let summary = format!("{} เพลง · สลับรอบละ 1 เพลงต่อคน", queue.len());
     ui.label(text(summary, 12.5, pal().muted));
@@ -52,6 +55,8 @@ fn auto_queue_switch(ui: &mut Ui, view: &View) {
     let nothing_picked = view.songs.current.is_none() && view.songs.queue.is_empty();
     let hint = if !on {
         format!("เปิดเพื่อเติมเพลงแนวเดียวกับในคิว ให้มีรอครบ {AUTO_QUEUE_SIZE} เพลงเสมอ")
+    } else if view.shared.radio("").is_some() {
+        "ตอนนี้เรดิโอเติมเพลงให้อยู่ คิวอัตโนมัติจะทำงานต่อเมื่อหยุดเรดิโอ".to_string()
     } else if view.shared.auto_queue_failed() {
         "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง".to_string()
     } else if nothing_picked {
@@ -141,7 +146,7 @@ fn queue_row(
                 },
             );
         });
-        song_status(ui, view, item);
+        song_status(ui, view, item, requests);
     });
 }
 
@@ -174,7 +179,7 @@ fn song_names(ui: &mut Ui, item: &GuiQueueItem) {
 }
 
 /// How far the song is and how it will be played, or why it failed.
-fn song_status(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
+fn song_status(ui: &mut Ui, view: &View, item: &GuiQueueItem, requests: &mut Requests) {
     if let Some(error) = item.status.error() {
         truncated(ui, text(error, 12.0, pal().red)).on_hover_text(error);
         return;
@@ -191,6 +196,10 @@ fn song_status(ui: &mut Ui, view: &View, item: &GuiQueueItem) {
         }
         if item.play_next {
             badge(ui, "เล่นถัดไป", pal().accent);
+        }
+        // Here, because the buttons above leave the title no more room.
+        if radio_btn(ui, true, 22.0) {
+            requests.radio = Some(item.into());
         }
     });
     // This machine's own songs can be reordered here, like on a phone.
@@ -296,7 +305,10 @@ mod tests {
                     screen_rect: Some(Rect::from_min_size(Pos2::ZERO, [320.0, 640.0].into())),
                     ..RawInput::default()
                 };
-                let mut out = ctx.run_ui(input, |ui| show(ui, &view, &mut Requests::default()));
+                let mut out = ctx.run_ui(input, |ui| {
+                    let radio = &mut RadioPanel::default();
+                    show(ui, &view, radio, &mut Requests::default());
+                });
                 out.textures_delta.clear();
                 let shapes = out.shapes.iter().filter_map(|c| match &c.shape {
                     Shape::Text(t) if !t.galley.text().is_empty() => {

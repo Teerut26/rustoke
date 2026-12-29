@@ -3,9 +3,10 @@
 use eframe::egui::{self, Ui};
 use egui_phosphor::regular as icons;
 
-use super::View;
+use super::radio_panel::{RowClick, radio_btn};
 use super::theme::*;
 use super::widgets::*;
+use super::{Requests, View};
 use crate::state::HistoryEntry;
 
 /// Newest entries listed.
@@ -19,7 +20,7 @@ pub struct HistoryPanel {
 }
 
 impl HistoryPanel {
-    pub fn show(&mut self, ui: &mut Ui, view: &View) {
+    pub fn show(&mut self, ui: &mut Ui, view: &View, requests: &mut Requests) {
         let entries = view.shared.history(SHOWN);
         if entries.is_empty() {
             ui.add_space(48.0);
@@ -52,8 +53,10 @@ impl HistoryPanel {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 for entry in &entries {
-                    if row(ui, entry) {
-                        self.again(view, entry);
+                    match row(ui, entry) {
+                        Some(RowClick::Add) => self.again(view, entry),
+                        Some(RowClick::Radio) => requests.radio = Some(entry.into()),
+                        None => {}
                     }
                 }
             });
@@ -71,13 +74,13 @@ impl HistoryPanel {
     }
 }
 
-/// Returns true when "sing again" was clicked.
-fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
-    let mut clicked = false;
+/// `RowClick::Add` is "sing again".
+fn row(ui: &mut Ui, entry: &HistoryEntry) -> Option<RowClick> {
+    let mut clicked = None;
     result_row(
         ui,
         Some(&entry.video_id),
-        40.0,
+        76.0,
         52.0,
         |ui| {
             truncated(ui, text(&entry.title, 13.5, pal().text)).on_hover_text(&entry.title);
@@ -98,7 +101,12 @@ fn row(ui: &mut Ui, entry: &HistoryEntry) -> bool {
         },
         |ui| {
             let button = icon_btn(icons::PLUS, 14.0, pal().accent, [30.0, 30.0]);
-            clicked = ui.add(button).on_hover_text("ร้องอีก").clicked();
+            if ui.add(button).on_hover_text("ร้องอีก").clicked() {
+                clicked = Some(RowClick::Add);
+            }
+            if radio_btn(ui, true, 30.0) {
+                clicked = Some(RowClick::Radio);
+            }
         },
     );
     clicked

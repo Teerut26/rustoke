@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Link, ListPlus, LoaderCircle, Search as SearchIcon, S
 import { type FormEvent, Fragment, useEffect, useRef } from 'react'
 import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
+import { RadioButton } from '../components/RadioButton'
 import { Stepper } from '../components/Stepper'
 import { remote } from '../store'
 import type { Kind, Mode, Recommend, Result, Search } from '../types'
@@ -29,7 +30,7 @@ const RESULT_BUTTONS = {
   adding: { label: 'กำลังเพิ่ม...', Icon: null },
 }
 
-export function SearchTab({ search }: { search: Search }) {
+export function SearchTab({ search, canStartRadio }: { search: Search; canStartRadio: boolean }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // Close the phone keyboard so the results are visible.
@@ -120,7 +121,7 @@ export function SearchTab({ search }: { search: Search }) {
           กลับไปเพลงแนะนำ
         </button>
       )}
-      {search.recommend && <Recommended recommend={search.recommend} />}
+      {search.recommend && <Recommended recommend={search.recommend} canStartRadio={canStartRadio} />}
       {(search.results.length > 0 || search.collections.length > 0) && (
         <section className="card list">
           {search.playlist && (
@@ -157,7 +158,13 @@ export function SearchTab({ search }: { search: Search }) {
             </div>
           )}
           {search.results.map((result) => (
-            <ResultRow key={result.video_id} result={result} onAdd={() => remote.add_result(result.video_id)} />
+            <ResultRow
+              key={result.video_id}
+              result={result}
+              onAdd={() => remote.add_result(result.video_id)}
+              // A radio is sung, so it is offered with the songs of that mode.
+              radio={search.mode === 'karaoke' ? canStartRadio : null}
+            />
           ))}
           {search.collections.map((found, index) => (
             <div className="item" key={index}>
@@ -183,7 +190,7 @@ export function SearchTab({ search }: { search: Search }) {
 }
 
 /** What to sing, for those who have nothing in mind to search for. */
-function Recommended({ recommend }: { recommend: Recommend }) {
+function Recommended({ recommend, canStartRadio }: { recommend: Recommend; canStartRadio: boolean }) {
   return (
     <>
       {recommend.sections.map((section, index) => (
@@ -200,7 +207,12 @@ function Recommended({ recommend }: { recommend: Recommend }) {
           {index === 0 && <p className="hint">กด “เข้าคิว” แล้วเพลงจะเข้าคิวทันทีในโหมดคาราโอเกะ</p>}
           <section className="card list">
             {section.songs.map((song) => (
-              <ResultRow key={song.video_id} result={song} onAdd={() => remote.add_recommended(song.video_id)} />
+              <ResultRow
+                key={song.video_id}
+                result={song}
+                onAdd={() => remote.add_recommended(song.video_id)}
+                radio={canStartRadio}
+              />
             ))}
           </section>
         </Fragment>
@@ -255,7 +267,8 @@ function Quota({ left, limit }: { left: number | null; limit: number | null }) {
   )
 }
 
-function ResultRow({ result, onAdd }: { result: Result; onAdd: () => void }) {
+/** `radio`: whether one can be made now, or null where none is offered. */
+function ResultRow({ result, onAdd, radio }: { result: Result; onAdd: () => void; radio: boolean | null }) {
   const { label, Icon } = RESULT_BUTTONS[result.button]
   return (
     <div className="item">
@@ -264,6 +277,7 @@ function ResultRow({ result, onAdd }: { result: Result; onAdd: () => void }) {
         <div className="item-title">{result.title}</div>
         <Meta parts={result.meta} />
       </div>
+      {radio !== null && <RadioButton enabled={radio} onClick={() => remote.radio_from_result(result.video_id)} />}
       <button
         type="button"
         className="btn soft"

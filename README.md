@@ -33,6 +33,7 @@
 - **เพลงแนะนำ**: หน้า “พร้อมร้องเพลง” และแท็บค้นหาบนมือถือแสดงเพลงใหม่ที่คล้ายเพลงที่เพิ่งร้อง กับเพลงฮิตตอนนี้จาก YouTube Music (ตามประเทศที่เปิดใช้) กดครั้งเดียวเข้าคิวแบบคาราโอเกะ กด “สุ่มใหม่” เพื่อดูชุดอื่น และรายการเปลี่ยนเองเมื่อร้องเพลงใหม่ (ต้องต่ออินเทอร์เน็ต) หน้าต่าง “เพิ่มเพลงเข้าคิว” บนเครื่องหลักมีแท็บ “เพลงแนะนำ” ที่เลื่อนดูได้ทุกเพลง
 - **รูปปกเพลง**: แสดงปกจาก YouTube ที่เพลงที่กำลังเล่น เพลงถัดไป คิว ผลค้นหา เพลงแนะนำ และประวัติ ทั้งบนเครื่องหลักและมือถือ เพลง MIDI หรือเพลงที่โหลดรูปไม่ได้จะเป็นรูปโน้ตดนตรี (ต้องต่ออินเทอร์เน็ต)
 - **คิวอัตโนมัติ**: เปิดสวิตช์บนแผงคิวของเครื่องหลัก แล้วแอปจะเติมเพลงคาราโอเกะแนวเดียวกับเพลงที่คนเลือกไว้ในคิวให้มีเพลงรอครบ 10 เพลงเสมอ เพลงที่คนเลือกได้เล่นก่อนเสมอ เมื่อปิด เพลงที่เติมไว้และยังไม่ได้เล่นจะถูกนำออก (ค่าเริ่มต้นปิด ต้องต่ออินเทอร์เน็ต)
+- **เรดิโอ**: กดปุ่มรูปวิทยุที่เพลงไหนก็ได้ (ผลค้นหา เพลงแนะนำ เพลงที่กำลังเล่น คิว หรือประวัติ ทั้งบนเครื่องหลักและมือถือ) เพื่อเติมเพลงแนวเดียวกับเพลงนั้นไปเรื่อย ๆ จนกว่าจะกดหยุด เพลงตั้งต้นเข้าคิวในชื่อคนที่กด (ถ้ายังไม่ได้เล่นหรือรออยู่) เพลงที่คนเลือกได้เล่นก่อนเสมอ เลือกแนวได้ระหว่างเล่น เช่น ยอดนิยม ค้นพบเพลงใหม่ หรือยุค 80 ตามที่ YouTube Music มีให้เพลงนั้น โดยเปลี่ยนเฉพาะเพลงเรดิโอที่ยังไม่ได้เล่น มีเรดิโอได้ครั้งละหนึ่งอัน ใครก็สร้างใหม่แทนได้ แต่ปรับแนวหรือหยุดได้เฉพาะคนที่สร้างและเครื่องหลัก ระหว่างนั้นคิวอัตโนมัติจะพักไว้ก่อน (ต้องต่ออินเทอร์เน็ต)
 - **คิวแฟร์แบบสลับรอบ**: จำกัดเพลงต่อคน (ค่าเริ่มต้น 3 เพลง), คนที่ได้เล่นล่าสุดนานที่สุดได้เล่นก่อน, ภายในคิวของแต่ละคนเรียงตามลำดับที่เพิ่ม
 - **ล็อกอิน YouTube แบบ Smart TV (ไม่ต้องใช้รหัสผ่าน)**: ในหน้าตั้งค่า กด “ล็อกอินด้วยโค้ดจาก TV” → เปิด `google.com/device` แล้วกรอกโค้ด → ระบบเก็บ OAuth token ของ YouTube on TV ไว้ใช้กับ InnerTube (client `TVHTML5`) โดยตรง ไม่แลกคุกกี้เว็บและไม่ใช้ yt-dlp
 - **ค้นหาเพลงจาก YouTube Music (โหมดคาราโอเกะ)**: ค้นหาเพลง อัลบั้ม ศิลปิน หรือเพลย์ลิสต์ แล้วเปิดดูเพลงข้างในได้, เลื่อนลงเพื่อโหลดผลลัพธ์เพิ่ม และแก้คำที่พิมพ์ผิดให้
@@ -256,10 +257,10 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `src/media_session.rs` | แสดงเพลงใน Now Playing ของระบบและรับคำสั่งจากปุ่มสื่อ ผ่าน [`souvlaki`](https://github.com/Sinono3/souvlaki) |
 | `src/video.rs` | ถอดรหัสวิดีโอด้วย ffmpeg ให้ตรงกับเวลาเพลง |
 | `src/installer/` | ติดตั้งอัตโนมัติ: ลำดับงาน/สถานะ (`mod.rs`), ตัวตัดเสียงร้อง (`sing.rs`), `cloudflared.rs`, ตำแหน่งไฟล์ (`paths.rs`), ดาวน์โหลด/แตกไฟล์/รันคำสั่ง (`process.rs`) |
-| `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), เพลงแนะนำ (`recommend.rs`), คิวอัตโนมัติ (`auto_queue.rs`), อีโมจิ (`reactions.rs`), ฟังคนร้องและขึ้นคะแนน (`scoring.rs`), เลือกและทดสอบไมค์ (`microphone.rs`), เตรียมเพลง (`pipeline.rs`), เลือกช่วงที่จะตัดเสียงร้องต่อไป (`separation.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
+| `src/state/` | `Shared` (`mod.rs`), คิว round-robin (`queue.rs`), คำสั่งควบคุม (`control.rs`), ประวัติ (`history.rs`), เพลงแนะนำ (`recommend.rs`), คิวอัตโนมัติ (`auto_queue.rs`), เรดิโอ (`radio.rs`), อีโมจิ (`reactions.rs`), ฟังคนร้องและขึ้นคะแนน (`scoring.rs`), เลือกและทดสอบไมค์ (`microphone.rs`), เตรียมเพลง (`pipeline.rs`), เลือกช่วงที่จะตัดเสียงร้องต่อไป (`separation.rs`), ควบคุมการเล่น (`director.rs`), DTO ของ API/GUI (`dto.rs`), `deps.rs`, `lyrics.rs`, `youtube.rs` |
 | `src/audio/` | `EngineHandle` + Rubber Band realtime (`engine.rs`), ส่งเสียงออกผ่าน rodio/null audio (`output.rs`, `consumer.rs`), ถอดรหัส/resample ระหว่างดาวน์โหลด (`decode.rs`), ไมค์ (`mic.rs`), เสียงล่าสุดที่เล่นและที่ไมค์ได้ยิน (`tape.rs`), EQ (`equalizer.rs`), แปลง sample rate เมื่อเปลี่ยนอุปกรณ์ (`resample.rs`), `snapshot.rs` |
 | `src/score/` | คิดคะแนนร้องเพลงจากทำนองและจังหวะเทียบกับนักร้องต้นฉบับ |
-| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/recommend`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/install/*` |
+| `src/server.rs` | axum routes: `/`, `/api/state`, `/api/recommend`, `/api/search`, `/api/collection`, `/api/queue`, `/api/remove`, `/api/radio/*`, `/api/install/*` |
 | `src/tunnel.rs` | supervisor ของ `cloudflared tunnel --url ...` + parse URL + reconnect |
 | `src/gui/` | หน้าจอ egui: หน้าต่างหลัก (`mod.rs`), จอเนื้อเพลง/วิดีโอ (`stage.rs`), แอนิเมชันเนื้อเพลง (`karaoke.rs`, `blur.rs`), ตัวปรับรูปแบบเนื้อเพลง (`lyric_controls.rs`, ชุดสำเร็จรูปอยู่ที่ `src/lyric_style.rs`), หน้าว่าง (`idle.rs`), รูปปกเพลง (`cover.rs`), หน้าคะแนน (`score.rs`), สถานะว่าได้ยินคนร้องไหม (`singing.rs`), แผงคิว/QR/ตั้งค่า (`*_panel.rs`), EQ และเลือกลำโพง (`sound_controls.rs`), หน้าต่างย่อย (`*_dialog.rs`), เปิดหน้าต่าง/เลือก wgpu หรือ OpenGL (`window.rs`), แปลงสีวิดีโอบน GPU (`yuv.rs`), ปุ่มและกรอบที่ใช้ร่วมกัน (`widgets.rs`), ฟอนต์/ธีม (`theme.rs`) |
 | `src/util.rs` | helper เล็ก ๆ ที่ใช้ร่วมกัน (ตัด ANSI, หาไฟล์, ตัดข้อความ) |
@@ -281,6 +282,9 @@ cloudflared (Quick Tunnel) ──► axum web server 127.0.0.1:8787 (0.0.0.0)
 | `POST /api/control` | `{"client_id","song_id","action","step"}`; `action` = `play` / `pause` / `restart` / `skip` / `key` / `speed` / `vocal` / `lyrics`, `step` = `-1` หรือ `1` | ควบคุมเพลงของตัวเองที่กำลังเล่น |
 | `POST /api/reorder` | `{"client_id","song_id","up"}` | สลับลำดับเพลงของตัวเองในคิว |
 | `POST /api/react` | `{"client_id","name","kind"}`; `kind` = `clap` / `heart` / `fire` / `laugh` / `party` | ส่งอีโมจิขึ้นจอ |
+| `POST /api/radio` | เพลงแบบเดียวกับ `POST /api/queue` (ไม่รับ `url`); `exact: true` = เพลงจากคิว/ประวัติ | สร้างเรดิโอจากเพลงนั้น แทนอันเดิมถ้ามี |
+| `POST /api/radio/style` | `{"client_id","radio_id","style"}`; `style` = ลำดับใน `radio.styles` จาก `/api/state` | เปลี่ยนแนวของเรดิโอที่ตัวเองสร้าง |
+| `POST /api/radio/stop` | `{"client_id","radio_id"}` | หยุดเรดิโอที่ตัวเองสร้าง |
 | `POST /api/install/retry`, `POST /api/install/cancel` | `{}` | เริ่ม/ยกเลิกการติดตั้งเครื่องมืออัตโนมัติ |
 
 ---

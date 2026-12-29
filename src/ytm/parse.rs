@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use super::{RadioPage, RadioStyle};
 use crate::model::{Collection, Playlist, SearchKind, SearchPage, SearchResult, Spelling};
 use crate::youtube::is_valid_video_id;
 
@@ -315,12 +316,20 @@ pub fn playlist_more(v: &Value) -> (Vec<SearchResult>, Option<String>) {
     (songs(arr(&shelf["contents"]), ""), shelf_token(shelf))
 }
 
-/// The songs of a radio, without the videos in it.
-pub fn radio(v: &Value) -> Vec<SearchResult> {
+/// The songs of a radio, or of a further page of one, and the styles offered with
+/// it. `videos`: list music videos too, as the mix of a style is mostly those.
+pub fn radio(v: &Value, videos: bool) -> RadioPage {
     let tabs = &v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]
         ["tabs"];
-    let queue = &tabs[0]["tabRenderer"]["content"]["musicQueueRenderer"]["content"];
-    arr(&queue["playlistPanelRenderer"]["contents"])
+    let queue = &tabs[0]["tabRenderer"]["content"]["musicQueueRenderer"];
+    let panel = [
+        &queue["content"]["playlistPanelRenderer"],
+        &v["continuationContents"]["playlistPanelContinuation"],
+    ]
+    .into_iter()
+    .find(|panel| !panel.is_null())
+    .unwrap_or(&Value::Null);
+    let songs = arr(&panel["contents"])
         .iter()
         .filter_map(|item| {
             // A song that also has a video comes wrapped together with it.
@@ -334,7 +343,7 @@ pub fn radio(v: &Value) -> Vec<SearchResult> {
             // "A & B • Album • 2018"
             let line = text(&row["longBylineText"]).unwrap_or_default();
             let artist = line.split(" • ").next().unwrap_or_default();
-            song.then_some(SearchResult {
+            (song || videos).then_some(SearchResult {
                 video_id: video_id.to_string(),
                 title: text(&row["title"])?,
                 artist: match artist {
@@ -345,7 +354,27 @@ pub fn radio(v: &Value) -> Vec<SearchResult> {
                 song,
             })
         })
-        .collect()
+        .collect();
+    let styles = arr(&queue["subHeaderChipCloud"]["chipCloudRenderer"]["chips"])
+        .iter()
+        .map(|chip| &chip["chipCloudChipRenderer"])
+        .filter_map(|chip| {
+            let update = &chip["navigationEndpoint"]["queueUpdateCommand"];
+            let mix = &update["fetchContentsCommand"]["watchEndpoint"]["playlistId"];
+            Some(RadioStyle {
+                title: text(&chip["text"])?,
+                mix: mix.as_str()?.to_string(),
+                selected: chip["isSelected"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    let next = &panel["continuations"][0]["nextRadioContinuationData"]["continuation"];
+    RadioPage {
+        songs,
+        styles,
+        more: next.as_str().map(str::to_string),
+        videos,
+    }
 }
 
 /// Playlist id of the day's most played songs on the charts page, or of
@@ -537,12 +566,69 @@ mod tests {
                 }}}}
             }}]}}
         }}});
-        let found = radio(&answer);
+        let found = radio(&answer, false).songs;
         let ids: Vec<_> = found.iter().map(|s| s.video_id.as_str()).collect();
         assert_eq!(ids, ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
         assert_eq!(found[0].artist, "Pop & Da");
         assert_eq!(found[0].duration_secs, Some(224.0));
-        assert!(radio(&json!({})).is_empty());
+        let with_videos = radio(&answer, true).songs;
+        assert_eq!(with_videos.len(), 3);
+        assert!(!with_videos[1].song);
+        assert!(radio(&json!({}), false).songs.is_empty());
+    }
+
+    #[test]
+    fn a_radio_offers_styles_and_further_pages() {
+        let chip = |title: &str, selected: bool, command: Value| {
+            json!({ "chipCloudChipRenderer": {
+                "text": { "runs": [{ "text": title }] },
+                "isSelected": selected,
+                "navigationEndpoint": command,
+            }})
+        };
+        let plays = |mix: &str| {
+            json!({ "queueUpdateCommand": { "fetchContentsCommand": {
+                "watchEndpoint": { "playlistId": mix }
+            }}})
+        };
+        let next = json!([{ "nextRadioContinuationData": { "continuation": "next" } }]);
+        let queue = json!({
+            "content": { "playlistPanelRenderer": { "contents": [], "continuations": next } },
+            "subHeaderChipCloud": { "chipCloudRenderer": { "chips": [
+                chip("All", true, plays("RDAMVMa")),
+                chip("Discover", false, plays("RDATiXva")),
+                chip("Not a mix", false, json!({ "browseEndpoint": { "browseId": "FE" } })),
+            ]}},
+        });
+        let page = radio(
+            &json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": {
+                "tabbedRenderer": { "watchNextTabbedResultsRenderer": { "tabs": [{ "tabRenderer": {
+                    "content": { "musicQueueRenderer": queue }
+                }}]}}
+            }}}),
+            false,
+        );
+        let styles: Vec<_> = page
+            .styles
+            .iter()
+            .map(|s| (s.title.as_str(), s.mix.as_str(), s.selected))
+            .collect();
+        assert_eq!(
+            styles,
+            [("All", "RDAMVMa", true), ("Discover", "RDATiXva", false)]
+        );
+        assert_eq!(page.more.as_deref(), Some("next"));
+        let row = json!({ "playlistPanelVideoRenderer": {
+            "videoId": "aaaaaaaaaaa",
+            "title": { "runs": [{ "text": "A" }] },
+            "navigationEndpoint": { "musicVideoType": "MUSIC_VIDEO_TYPE_ATV" },
+        }});
+        let more = json!({ "continuationContents": { "playlistPanelContinuation": {
+            "contents": [row], "continuations": next,
+        }}});
+        let page = radio(&more, false);
+        assert_eq!(page.songs.len(), 1);
+        assert!(page.more.is_some() && page.styles.is_empty());
     }
 
     #[test]

@@ -53,7 +53,7 @@ pub fn show(
             }
         });
         ui.add_space(12.0);
-        recommend.show(ui, view.shared);
+        recommend.show(ui, view.shared, requests);
     });
 }
 

@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "src/config.rs": {
-    "mtime": 1798544878.9231036,
-    "seen": 1798545226.200417,
-    "ast_hash": "19fa201f97bd4452a9e75f1d07a34205",
+    "mtime": 1798550875.7552814,
+    "seen": 1798551171.7052171,
+    "ast_hash": "4248a344b332b7aa9658055f560c46fa",
     "semantic_hash": ""
   },
   "src/main.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798547414.3552132,
-    "seen": 1798547553.154753,
-    "ast_hash": "8331c5ecb8777df402cfe750571b69f5",
+    "mtime": 1798550874.8432684,
+    "seen": 1798551171.705375,
+    "ast_hash": "de68f1b776958f562efa422c4996986a",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -150,15 +150,15 @@
     "semantic_hash": ""
   },
   "src/gui/settings_panel.rs": {
-    "mtime": 1798351451.9353552,
-    "seen": 1798352650.4732642,
-    "ast_hash": "d37a9c0183e4f3a96211fab13629f128",
+    "mtime": 1798550874.8377607,
+    "seen": 1798551171.705239,
+    "ast_hash": "9ce2f97b414695d1ce870829dbf5a4c7",
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
-    "mtime": 1798547270.5820131,
-    "seen": 1798547553.154481,
-    "ast_hash": "871602d8f5b9bd97ed5da702fbbad802",
+    "mtime": 1798550874.8385317,
+    "seen": 1798551171.7052429,
+    "ast_hash": "711722b1338aa46faa6bc7a173231906",
     "semantic_hash": ""
   },
   "src/gui/theme.rs": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "src/state/mod.rs": {
-    "mtime": 1798544878.9225419,
-    "seen": 1798545226.200516,
-    "ast_hash": "65a87282a1265f91dc9f87058d3ab141",
+    "mtime": 1798550874.8324518,
+    "seen": 1798551171.705317,
+    "ast_hash": "86f09641a3d04cf55d804ae8d49b9c1a",
     "semantic_hash": ""
   },
   "src/state/pipeline.rs": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "src/gui/karaoke.rs": {
-    "mtime": 1798307723.4955962,
-    "seen": 1798307763.293718,
-    "ast_hash": "53e41daf64e3fc1dfdf7c288e2aa85d2",
+    "mtime": 1798550875.8509417,
+    "seen": 1798551171.705229,
+    "ast_hash": "1206ee667a9a69888f0e01ddd1302a28",
     "semantic_hash": ""
   },
   "src/lyrics/translate.rs": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "src/state/translation.rs": {
-    "mtime": 1798119749.2321107,
-    "seen": 1798119962.841541,
-    "ast_hash": "5826b7036f567d9fa6ccbd69730c45c9",
+    "mtime": 1798550874.8341289,
+    "seen": 1798551171.7053251,
+    "ast_hash": "cd84d60e2851c501e95bc1d1334040b1",
     "semantic_hash": ""
   },
   "src/lyrics/translation_cache.rs": {
@@ -870,15 +870,15 @@
     "semantic_hash": ""
   },
   "src/gui/lyric_controls.rs": {
-    "mtime": 1798307723.4976213,
-    "seen": 1798307763.293719,
-    "ast_hash": "5c2e80548f47c389f75f404e817c9962",
+    "mtime": 1798550874.8350902,
+    "seen": 1798551171.70523,
+    "ast_hash": "c33e153e620b0227add816391a1838f6",
     "semantic_hash": ""
   },
   "src/lyric_style.rs": {
-    "mtime": 1798307670.1344886,
-    "seen": 1798307763.293739,
-    "ast_hash": "a66e33dcfd89563c77171c3ae9fbade1",
+    "mtime": 1798550874.8291073,
+    "seen": 1798551171.705259,
+    "ast_hash": "f2c2443efa9b9b720dc069e97e2fb85f",
     "semantic_hash": ""
   },
   "src/installer/soundfont.rs": {

@@ -13,6 +13,7 @@ mod microphone;
 mod midi;
 mod pipeline;
 mod queue;
+mod radio;
 mod reactions;
 mod recommend;
 mod scoring;
@@ -51,6 +52,9 @@ pub use history::HistoryEntry;
 pub use microphone::{Hearing, MicTest};
 pub use midi::MidiStatus;
 use queue::Inner;
+pub use radio::RadioDto;
+#[cfg(test)]
+pub use radio::StyleDto;
 use reactions::Reactions;
 pub use reactions::{REACTION_LIFE, Reaction};
 pub use recommend::{Recommendations, recommend_loop};
@@ -99,6 +103,7 @@ pub struct Shared {
     history: Mutex<History>,
     recommend: recommend::Recommend,
     auto_queue: auto_queue::AutoQueue,
+    radio: radio::Radio,
     reactions: Mutex<Reactions>,
     pub engine: EngineHandle,
     pub http: reqwest::Client,
@@ -181,6 +186,7 @@ impl Shared {
             )),
             recommend: recommend::Recommend::default(),
             auto_queue: auto_queue::AutoQueue::new(config::load_saved_auto_queue()),
+            radio: radio::Radio::default(),
             reactions: Mutex::new(Reactions::new(!config::load_saved_reactions_off())),
             engine,
             http,

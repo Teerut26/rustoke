@@ -34,6 +34,9 @@ fn router(shared: Arc<Shared>) -> Router {
         .route("/api/control", post(api_control))
         .route("/api/reorder", post(api_reorder))
         .route("/api/react", post(api_react))
+        .route("/api/radio", post(api_radio))
+        .route("/api/radio/style", post(api_radio_style))
+        .route("/api/radio/stop", post(api_radio_stop))
         .route("/api/install/retry", post(api_install_retry))
         .route("/api/install/cancel", post(api_install_cancel))
         .with_state(shared)
@@ -294,6 +297,72 @@ async fn api_react(
 ) -> Result<Json<OkResp>, ApiError> {
     shared
         .react(req.client_id.trim(), &req.name, &req.kind)
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+/// Make a radio from a listed song (as `api_queue` gets it, without a link).
+async fn api_radio(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<QueueReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    let client_id = req.client_id.unwrap_or_default();
+    let name = req.name.unwrap_or_default();
+    let song = SearchResult {
+        video_id: req.video_id.unwrap_or_default().trim().to_string(),
+        title: req.title.unwrap_or_default(),
+        artist: req.artist.unwrap_or_default(),
+        duration_secs: req.duration_secs,
+        song: !req.playlist,
+    };
+    // A song that was queued before keeps its mode; one just found is sung.
+    let (song, mode) = if req.exact {
+        let mode = PlayMode::parse(req.mode.as_deref()).map_err(bad_request)?;
+        // Only its song has a radio, so a video is not taken for one.
+        (
+            SearchResult {
+                song: false,
+                ..song
+            },
+            mode,
+        )
+    } else {
+        let song = shared.song_for(&song).await.map_err(bad_request)?;
+        (song, PlayMode::Karaoke)
+    };
+    shared
+        .start_radio(&client_id, &name, song, (mode, req.key.unwrap_or(0)))
+        .await
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+#[derive(Deserialize)]
+struct RadioReq {
+    client_id: String,
+    radio_id: u64,
+    /// Place of the style in the list of the radio.
+    #[serde(default)]
+    style: usize,
+}
+
+async fn api_radio_style(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<RadioReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    shared
+        .pick_radio_style(req.client_id.trim(), req.radio_id, req.style, false)
+        .await
+        .map_err(bad_request)?;
+    Ok(Json(OkResp { ok: true }))
+}
+
+async fn api_radio_stop(
+    State(shared): State<Arc<Shared>>,
+    Json(req): Json<RadioReq>,
+) -> Result<Json<OkResp>, ApiError> {
+    shared
+        .stop_radio(req.client_id.trim(), req.radio_id, false)
         .map_err(bad_request)?;
     Ok(Json(OkResp { ok: true }))
 }

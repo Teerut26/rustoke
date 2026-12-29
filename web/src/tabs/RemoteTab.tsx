@@ -1,4 +1,4 @@
-import { Music, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { Music, Pause, Play, Radio, RotateCcw, SkipForward } from 'lucide-react'
 import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
 import { Stepper } from '../components/Stepper'
@@ -14,7 +14,7 @@ const CHEERS = [
   ['party', '🎉', 'ฉลอง'],
 ]
 
-export function RemoteTab({ now, cheers }: { now: NowPlaying | null; cheers: boolean }) {
+export function RemoteTab({ now, cheers, canStartRadio }: { now: NowPlaying | null; cheers: boolean; canStartRadio: boolean }) {
   if (!now) {
     return (
       <section className="card empty">
@@ -39,6 +39,10 @@ export function RemoteTab({ now, cheers }: { now: NowPlaying | null; cheers: boo
             {now.duration && <div className="meta">ความยาว {now.duration}</div>}
           </div>
         </div>
+        <button type="button" className="btn soft" disabled={!canStartRadio} onClick={() => remote.radio_from_now()}>
+          <Radio size={16} aria-hidden />
+          สร้างเรดิโอจากเพลงนี้
+        </button>
       </section>
 
       {now.remote ? (

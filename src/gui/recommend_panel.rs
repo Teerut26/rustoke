@@ -7,6 +7,8 @@ use std::sync::mpsc::{Receiver, channel};
 use eframe::egui::{self, Align, Layout, Ui, Vec2};
 use egui_phosphor::regular as icons;
 
+use super::Requests;
+use super::radio_panel::{RadioSeed, RowClick, radio_btn};
 use super::theme::*;
 use super::widgets::*;
 use crate::model::{PlayMode, SearchResult};
@@ -22,6 +24,7 @@ pub const HITS: &str = "เพลงฮิตตอนนี้";
 enum Action {
     Shuffle,
     Add(SearchResult),
+    Radio(SearchResult),
 }
 
 #[derive(Default)]
@@ -68,7 +71,7 @@ pub fn two_columns(ui: &mut Ui, mut contents: impl FnMut(&mut Ui, usize)) {
 }
 
 impl RecommendPanel {
-    pub fn show(&mut self, ui: &mut Ui, shared: &Arc<Shared>) {
+    pub fn show(&mut self, ui: &mut Ui, shared: &Arc<Shared>, requests: &mut Requests) {
         if let Some(answer) = self.adding.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.adding = None;
             self.status = answer.err().map(|e| Status::new(e, StatusKind::Error));
@@ -80,6 +83,7 @@ impl RecommendPanel {
                 self.status = None;
             }
             Some(Action::Add(song)) => self.add(ui.ctx(), shared, song),
+            Some(Action::Radio(song)) => requests.radio = Some(RadioSeed::found(song, 0)),
             None => {}
         }
     }
@@ -150,8 +154,10 @@ impl RecommendPanel {
             let (title, songs) = &columns[column];
             ui.label(text(*title, 13.0, pal().muted));
             for &song in songs {
-                if row(ui, song, busy, false) {
-                    action = Some(Action::Add(song.clone()));
+                match row(ui, song, busy, false) {
+                    Some(RowClick::Add) => action = Some(Action::Add(song.clone())),
+                    Some(RowClick::Radio) => action = Some(Action::Radio(song.clone())),
+                    None => {}
                 }
             }
         });
@@ -159,13 +165,13 @@ impl RecommendPanel {
     }
 }
 
-/// Returns true when the song is to be added. `added` marks one that already was.
-pub fn row(ui: &mut Ui, song: &SearchResult, busy: bool, added: bool) -> bool {
-    let mut clicked = false;
+/// `added` marks a song that was added already.
+pub fn row(ui: &mut Ui, song: &SearchResult, busy: bool, added: bool) -> Option<RowClick> {
+    let mut clicked = None;
     result_row(
         ui,
         Some(&song.video_id),
-        40.0,
+        76.0,
         36.0,
         |ui| {
             truncated(ui, text(&song.title, 13.5, pal().text)).on_hover_text(&song.title);
@@ -180,7 +186,12 @@ pub fn row(ui: &mut Ui, song: &SearchResult, busy: bool, added: bool) -> bool {
                 (icons::PLUS, "เพิ่มเข้าคิว")
             };
             let button = icon_btn(icon, 14.0, pal().accent, [30.0, 30.0]);
-            clicked = ui.add_enabled(!busy, button).on_hover_text(hint).clicked();
+            if ui.add_enabled(!busy, button).on_hover_text(hint).clicked() {
+                clicked = Some(RowClick::Add);
+            }
+            if radio_btn(ui, !busy, 30.0) {
+                clicked = Some(RowClick::Radio);
+            }
         },
     );
     clicked
@@ -296,6 +307,10 @@ mod tests {
             match click(&ctx, &mut panel, &lists, icons::PLUS) {
                 Some(Action::Add(song)) => assert_eq!(song.video_id, first),
                 _ => panic!("nothing added"),
+            }
+            match click(&ctx, &mut panel, &lists, icons::RADIO) {
+                Some(Action::Radio(song)) => assert_eq!(song.video_id, first),
+                _ => panic!("no radio"),
             }
         }
     }

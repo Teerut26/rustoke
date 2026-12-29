@@ -70,6 +70,15 @@ export interface NowPlaying {
   remote: RemoteControls | null
 }
 
+export interface Radio {
+  cover: string | null
+  title: string
+  meta: string[]
+  hint: string
+  is_mine: boolean
+  styles: { title: string; selected: boolean; loading: boolean }[]
+}
+
 export interface QueueSong {
   id: string
   cover: string | null
@@ -94,6 +103,8 @@ export interface View {
   search: Search
   now: NowPlaying | null
   cheers: boolean
+  radio: Radio | null
+  can_start_radio: boolean
   queue: QueueSong[]
   failed: { id: string; title: string; error: string; removing: boolean }[]
   history: { cover: string | null; title: string; meta: string[] }[]

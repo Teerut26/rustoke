@@ -14,6 +14,7 @@ mod lyrics_dialog;
 mod player_bar;
 mod qr_panel;
 mod queue_panel;
+mod radio_panel;
 mod recommend_panel;
 mod score;
 mod settings_panel;
@@ -45,6 +46,7 @@ use history_panel::HistoryPanel;
 use karaoke::Timeline;
 use lyrics_dialog::{LyricsDialog, LyricsTarget};
 use qr_panel::QrPanel;
+use radio_panel::{RadioPanel, RadioSeed};
 use recommend_panel::RecommendPanel;
 use settings_panel::SettingsPanel;
 use stage::VideoPicture;
@@ -101,11 +103,13 @@ impl View<'_> {
     }
 }
 
-/// Dialogs that widgets asked to open during a frame.
+/// What widgets asked for during a frame.
 #[derive(Default)]
 struct Requests {
     open_add: bool,
     open_lyrics: Option<LyricsTarget>,
+    /// Make a radio from this song. The queue panel tells how it goes.
+    radio: Option<RadioSeed>,
 }
 
 struct RustokeApp {
@@ -117,6 +121,7 @@ struct RustokeApp {
     tab: Option<Tab>,
     qr: QrPanel,
     history: HistoryPanel,
+    radio: RadioPanel,
     recommend: RecommendPanel,
     settings: SettingsPanel,
     add: AddDialog,
@@ -145,6 +150,7 @@ impl RustokeApp {
             tab: None,
             qr: QrPanel::new(),
             history: HistoryPanel::default(),
+            radio: RadioPanel::default(),
             recommend: RecommendPanel::default(),
             settings: SettingsPanel::default(),
             add: AddDialog::new(),
@@ -229,10 +235,10 @@ impl RustokeApp {
         }
         divider(ui, 2.0);
         match tab {
-            Tab::Queue => queue_panel::show(ui, view, requests),
+            Tab::Queue => queue_panel::show(ui, view, &mut self.radio, requests),
             Tab::Qr => self.qr.show(ui, view),
             Tab::Settings => self.settings.show(ui, view),
-            Tab::History => self.history.show(ui, view),
+            Tab::History => self.history.show(ui, view, requests),
         }
     }
 }
@@ -330,6 +336,10 @@ impl eframe::App for RustokeApp {
 
         if requests.open_add {
             self.add.open();
+        }
+        if let Some(seed) = requests.radio {
+            self.tab = Some(Tab::Queue);
+            self.radio.start(&ctx, &shared, seed);
         }
         if let Some(target) = requests.open_lyrics {
             self.lyrics = Some(LyricsDialog::open(&ctx, &shared, target));

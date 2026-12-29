@@ -29,6 +29,27 @@ const ARTISTS: &str = "EgWKAQIgAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
 const OFFICIAL_PLAYLISTS: &str = "EgeKAQQoADgBahIQAxAEEAkQDhAKEAUQERAQEBU%3D";
 const COMMUNITY_PLAYLISTS: &str = "EgeKAQQoAEABahIQAxAEEAkQDhAKEAUQERAQEBU%3D";
 
+/// Another mix of a radio's song: what is popular, a decade, a genre...
+#[derive(Clone, Debug)]
+pub struct RadioStyle {
+    /// In English.
+    pub title: String,
+    pub mix: String,
+    pub selected: bool,
+}
+
+/// Some songs of a radio.
+#[derive(Clone, Debug, Default)]
+pub struct RadioPage {
+    pub songs: Vec<SearchResult>,
+    /// Only with the first page.
+    pub styles: Vec<RadioStyle>,
+    /// Token of the page after this one.
+    pub more: Option<String>,
+    /// Music videos are listed as well.
+    pub videos: bool,
+}
+
 impl Ytm {
     async fn search_filtered(&self, query: &str, params: &str) -> Result<SearchPage, String> {
         let body = json!({ "query": query, "params": params });
@@ -107,13 +128,38 @@ impl Ytm {
     }
 
     /// Songs that go with the song `video_id`, best first. May include itself.
-    pub async fn radio(&self, video_id: &str) -> Result<Vec<SearchResult>, String> {
+    /// `mix`: that of one of its styles, instead of its own.
+    pub async fn radio(&self, video_id: &str, mix: Option<&str>) -> Result<RadioPage, String> {
+        // The first style, which is all of them, is the song's own mix again.
+        let Some(mix) = mix.filter(|mix| !mix.starts_with("RDAMVM")) else {
+            let body = json!({
+                "videoId": video_id,
+                "playlistId": format!("RDAMVM{video_id}"),
+                "isAudioOnly": true,
+            });
+            return Ok(parse::radio(&self.call("next", body).await?, false));
+        };
         let body = json!({
-            "videoId": video_id,
-            "playlistId": format!("RDAMVM{video_id}"),
+            "playlistId": mix,
+            "params": "wAEB",
+            "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true,
         });
-        Ok(parse::radio(&self.call("next", body).await?))
+        Ok(parse::radio(&self.call("next", body).await?, true))
+    }
+
+    /// The page of a radio after `page`. None at its end.
+    pub async fn radio_more(&self, page: &RadioPage) -> Result<Option<RadioPage>, String> {
+        let Some(token) = &page.more else {
+            return Ok(None);
+        };
+        let body = json!({
+            "continuation": token,
+            "enablePersistentPlaylistPanel": true,
+            "isAudioOnly": true,
+        });
+        let next = parse::radio(&self.call("next", body).await?, page.videos);
+        Ok(Some(next).filter(|page| !page.songs.is_empty()))
     }
 
     /// What is played most now in the country this machine is in.
@@ -176,7 +222,10 @@ mod tests {
         let ytm = Ytm::new();
         let found = ytm.search("Palmy ซ่อนกลิ่น", SearchKind::Songs).await.unwrap();
         for songs in [
-            ytm.radio(&found.results[0].video_id).await.unwrap(),
+            ytm.radio(&found.results[0].video_id, None)
+                .await
+                .unwrap()
+                .songs,
             ytm.hits().await.unwrap(),
         ] {
             println!("{} songs", songs.len());

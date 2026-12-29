@@ -18,7 +18,7 @@ use crate::youtube::too_long_error;
 const MAX_SONGS: usize = 30;
 /// Songs sung last that `similar` follows.
 const SEEDS: usize = 5;
-/// Songs of the charts looked up at the same time.
+/// Songs of music videos looked up at the same time.
 const LOOKUPS: usize = 6;
 const HITS_TTL: Duration = Duration::from_secs(6 * 3600);
 
@@ -132,23 +132,63 @@ impl Shared {
         self.recommend.failed.load(Ordering::Relaxed)
     }
 
+    /// The song a queued or sung one is on YouTube Music. None if it is not there.
+    pub(super) async fn song_id(
+        self: &Arc<Self>,
+        mode: PlayMode,
+        meta: &SearchResult,
+    ) -> Result<Option<String>, String> {
+        if mode == PlayMode::Karaoke {
+            return Ok(Some(meta.video_id.clone()));
+        }
+        // A video or a MIDI file: go by the song it is of.
+        match self.song_for(meta).await {
+            Ok(song) => Ok(Some(song.video_id)),
+            Err(e) if e.starts_with("ไม่พบ") => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Songs that go with a queued or sung one. None if YouTube Music does not have it.
     pub(super) async fn songs_like(
         self: &Arc<Self>,
         mode: PlayMode,
         meta: &SearchResult,
     ) -> Result<Vec<SearchResult>, String> {
-        let video_id = if mode == PlayMode::Karaoke {
-            meta.video_id.clone()
-        } else {
-            // A video or a MIDI file: go by the song it is of.
-            match self.song_for(meta).await {
-                Ok(song) => song.video_id,
-                Err(e) if e.starts_with("ไม่พบ") => return Ok(Vec::new()),
-                Err(e) => return Err(e),
+        match self.song_id(mode, meta).await? {
+            Some(id) => Ok(self.ytm.radio(&id, None).await?.songs),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The songs music videos are of, without those that have none. An error if
+    /// there are none at all.
+    pub(super) async fn songs_of(
+        self: &Arc<Self>,
+        videos: &[SearchResult],
+    ) -> Result<Vec<SearchResult>, String> {
+        let mut songs = Vec::new();
+        let mut error = None;
+        for videos in videos.chunks(LOOKUPS) {
+            let lookups: Vec<_> = videos
+                .iter()
+                .map(|video| {
+                    let (shared, video) = (self.clone(), video.clone());
+                    tokio::spawn(async move { shared.song_for(&video).await })
+                })
+                .collect();
+            for lookup in lookups {
+                match lookup.await {
+                    Ok(Ok(song)) => songs.push(song),
+                    Ok(Err(e)) => error = Some(e),
+                    Err(e) => error = Some(e.to_string()),
+                }
             }
-        };
-        self.ytm.radio(&video_id).await
+        }
+        match error {
+            Some(error) if songs.is_empty() => Err(error),
+            _ => Ok(songs),
+        }
     }
 
     /// `radios` keeps the songs like each seed, so that only new seeds are asked for.
@@ -185,27 +225,10 @@ impl Shared {
     /// added, so that what is shown is what will be sung.
     async fn refresh_hits(self: &Arc<Self>) -> Result<(), String> {
         let chart = blend(&[&self.ytm.hits().await?], Known::default(), MAX_SONGS);
-        let mut songs = Vec::new();
-        let mut error = None;
-        for videos in chart.chunks(LOOKUPS) {
-            let lookups: Vec<_> = videos
-                .iter()
-                .map(|video| {
-                    let (shared, video) = (self.clone(), video.clone());
-                    tokio::spawn(async move { shared.song_for(&video).await })
-                })
-                .collect();
-            for lookup in lookups {
-                match lookup.await {
-                    Ok(Ok(song)) => songs.push(song),
-                    Ok(Err(e)) => error = Some(e),
-                    Err(e) => error = Some(e.to_string()),
-                }
-            }
-        }
         // A few videos have no song; without any, something else is wrong.
+        let songs = self.songs_of(&chart).await?;
         if songs.is_empty() {
-            return Err(error.unwrap_or_else(|| "ชาร์ตเพลงฮิตว่างเปล่า".to_string()));
+            return Err("ชาร์ตเพลงฮิตว่างเปล่า".to_string());
         }
         let hits = blend(&[&songs], Known::default(), MAX_SONGS);
         self.recommend.update(|lists| lists.hits = hits);

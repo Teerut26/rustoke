@@ -112,6 +112,14 @@ h2 { display: flex; align-items: center; justify-content: space-between; margin-
 .modes input:checked + span { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .modes input:focus-visible + span { outline: 2px solid var(--accent); }
 
+/* One row that scrolls sideways to the edges of its card. */
+.styles { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+.styles button {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px;
+  background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px;
+}
+.styles button[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
+
 .hint { color: var(--muted); font-size: 12.5px; }
 .hint b { color: var(--text); }
 .status-line { color: var(--muted); font-size: 13px; text-align: center; }

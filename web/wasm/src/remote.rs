@@ -349,8 +349,63 @@ impl Remote {
             if m.adding {
                 return;
             }
-            let entry = m.data.as_ref().and_then(|d| d.history.get(index));
-            entry.map(|s| {
+            m.history_song(index)
+        };
+        let Some(song) = song else { return };
+        if !self.0.require_name() {
+            return;
+        }
+        let app = self.0.clone();
+        spawn_local(async move {
+            let _ = app.submit_song(song).await;
+        });
+    }
+
+    /// Make a radio from a search result or a recommended song.
+    pub fn radio_from_result(&self, video_id: String) {
+        let song = {
+            let m = self.0.model.borrow();
+            let lists = [&m.results, &m.recommend.similar, &m.recommend.hits];
+            let found = lists.into_iter().flatten().find(|r| r.video_id == video_id);
+            found.map(|song| {
+                json!({
+                    "video_id": song.video_id,
+                    "title": song.title,
+                    "artist": song.artist,
+                    "duration_secs": song.duration_secs,
+                    "key": m.key,
+                    // The app then swaps a music video for its song.
+                    "playlist": !song.song,
+                })
+            })
+        };
+        self.0.start_radio(song);
+    }
+
+    /// Make a radio from the playing song.
+    pub fn radio_from_now(&self) {
+        let song = {
+            let m = self.0.model.borrow();
+            let now = m.data.as_ref().and_then(|d| d.now_playing.as_ref());
+            now.map(|s| {
+                json!({
+                    "video_id": s.video_id,
+                    "title": s.title,
+                    "artist": s.artist,
+                    "mode": s.mode,
+                    "exact": true,
+                })
+            })
+        };
+        self.0.start_radio(song);
+    }
+
+    /// Make a radio from a waiting song.
+    pub fn radio_from_queue(&self, song_id: String) {
+        let song = {
+            let m = self.0.model.borrow();
+            let mut queue = m.data.iter().flat_map(|d| &d.queue);
+            queue.find(|s| s.id == song_id).map(|s| {
                 json!({
                     "video_id": s.video_id,
                     "title": s.title,
@@ -362,14 +417,26 @@ impl Remote {
                 })
             })
         };
-        let Some(song) = song else { return };
-        if !self.0.require_name() {
-            return;
+        self.0.start_radio(song);
+    }
+
+    /// Make a radio from the song at `index` of the history.
+    pub fn radio_from_history(&self, index: usize) {
+        let song = self.0.model.borrow().history_song(index);
+        self.0.start_radio(song);
+    }
+
+    /// Change the radio to the style at `index`.
+    pub fn pick_radio_style(&self, index: usize) {
+        if let Some(body) = self.0.radio_body(index) {
+            self.0.post_and_refresh("/radio/style", body);
         }
-        let app = self.0.clone();
-        spawn_local(async move {
-            let _ = app.submit_song(song).await;
-        });
+    }
+
+    pub fn stop_radio(&self) {
+        if let Some(body) = self.0.radio_body(0) {
+            self.0.post_and_refresh("/radio/stop", body);
+        }
     }
 
     /// One button of the owner's remote.
@@ -567,6 +634,36 @@ impl App {
             if let Ok(recommend) = answer {
                 m.set_recommend(recommend);
             }
+        });
+    }
+
+    fn radio_body(&self, style: usize) -> Option<Value> {
+        let m = self.model.borrow();
+        let radio = m.data.as_ref()?.radio.as_ref()?;
+        Some(json!({ "client_id": self.client_id, "radio_id": radio.id, "style": style }))
+    }
+
+    fn start_radio(self: &Rc<Self>, song: Option<Value>) {
+        let Some(mut body) = song.filter(|_| !self.model.borrow().starting_radio) else {
+            return;
+        };
+        if !self.require_name() {
+            return;
+        }
+        body["client_id"] = self.client_id.clone().into();
+        body["name"] = self.model.borrow().name.clone().into();
+        self.update(|m| m.starting_radio = true);
+        self.toast("กำลังสร้างเรดิโอ...", false);
+        let app = self.clone();
+        spawn_local(async move {
+            match browser::post::<Value>("/radio", &body).await {
+                Ok(_) => {
+                    app.toast("เริ่มเรดิโอแล้ว ปรับแนวเพลงได้ที่แท็บคิว", false);
+                    app.refresh().await;
+                }
+                Err(message) => app.toast(message, true),
+            }
+            app.update(|m| m.starting_radio = false);
         });
     }
 

@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::api::{NowPlaying, QueueItem, SearchResult, Server, State};
+use crate::api::{NowPlaying, QueueItem, Radio, RadioStyle, SearchResult, Server, State};
 use crate::model::{Model, RECOMMEND_SHOWN, Tone};
 use crate::text::*;
 
@@ -15,6 +15,9 @@ pub struct View {
     search: SearchView,
     now: Option<NowView>,
     cheers: bool,
+    radio: Option<RadioView>,
+    /// Another radio can be asked for now.
+    can_start_radio: bool,
     queue: Vec<QueueView>,
     failed: Vec<FailedView>,
     history: Vec<HistoryView>,
@@ -132,6 +135,17 @@ struct RemoteView {
 }
 
 #[derive(Serialize)]
+struct RadioView {
+    cover: Option<String>,
+    title: String,
+    meta: Vec<String>,
+    hint: &'static str,
+    /// It can be stopped and changed from this phone.
+    is_mine: bool,
+    styles: Vec<RadioStyle>,
+}
+
+#[derive(Serialize)]
 struct QueueView {
     id: String,
     cover: Option<String>,
@@ -189,6 +203,8 @@ pub fn view(m: &Model) -> View {
         search: search(m),
         now: data.now_playing.as_ref().map(now),
         cheers: data.now_playing.is_some() && data.reactions_enabled,
+        radio: data.radio.as_ref().map(radio),
+        can_start_radio: !m.starting_radio,
         queue: data.queue.iter().map(|item| queue_item(m, item)).collect(),
         failed: data
             .my_failed
@@ -441,6 +457,24 @@ fn now(np: &NowPlaying) -> NowView {
                 .synced_lyrics
                 .then(|| format!("{} วิ", signed(np.lyrics_offset_ms as f64 / 1000.0))),
         }),
+    }
+}
+
+fn radio(radio: &Radio) -> RadioView {
+    RadioView {
+        cover: cover_url(&radio.video_id),
+        title: radio.title.clone(),
+        meta: parts([
+            radio.artist.clone(),
+            format!("สร้างโดย {}", radio.owner_name),
+        ]),
+        hint: if radio.failed {
+            "หาเพลงมาเติมไม่สำเร็จ จะลองใหม่เอง"
+        } else {
+            "เติมเพลงแนวเดียวกันให้เรื่อย ๆ · เพลงที่คนเลือกได้เล่นก่อนเสมอ"
+        },
+        is_mine: radio.is_mine,
+        styles: radio.styles.clone(),
     }
 }
 

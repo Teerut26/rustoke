@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronUp, LoaderCircle, Repeat, TriangleAlert, X } from 'lucide-react'
 import { Cover } from '../components/Cover'
 import { Meta } from '../components/Meta'
+import { RadioButton } from '../components/RadioButton'
+import { RadioCard } from '../components/RadioCard'
 import { remote } from '../store'
 import type { QueueSong, View } from '../types'
 
@@ -23,13 +25,15 @@ export function QueueTab({ view }: { view: View }) {
         </section>
       )}
 
+      {view.radio && <RadioCard radio={view.radio} />}
+
       <h2>
         คิวถัดไป <span className="pill">{queue.length}</span>
       </h2>
       <section className="card list">
         {queue.length === 0 && <div className="empty">ยังไม่มีเพลงในคิว — เพิ่มเพลงแรกได้เลย!</div>}
         {queue.map((song, index) => (
-          <QueueRow key={song.id} song={song} number={index + 1} />
+          <QueueRow key={song.id} song={song} number={index + 1} canStartRadio={view.can_start_radio} />
         ))}
       </section>
 
@@ -46,6 +50,7 @@ export function QueueTab({ view }: { view: View }) {
                   <div className="item-title">{song.title}</div>
                   <Meta parts={song.meta} />
                 </div>
+                <RadioButton enabled={view.can_start_radio} onClick={() => remote.radio_from_history(index)} />
                 <button type="button" className="btn soft" disabled={view.search.busy} onClick={() => remote.sing_again(index)}>
                   <Repeat size={16} aria-hidden />
                   ร้องอีก
@@ -59,7 +64,8 @@ export function QueueTab({ view }: { view: View }) {
   )
 }
 
-function QueueRow({ song, number }: { song: QueueSong; number: number }) {
+function QueueRow({ song, number, canStartRadio }: { song: QueueSong; number: number; canStartRadio: boolean }) {
+  const radio = <RadioButton enabled={canStartRadio} onClick={() => remote.radio_from_queue(song.id)} />
   return (
     <div className={song.is_mine ? 'item mine' : 'item'}>
       <span className="number">{number}</span>
@@ -78,6 +84,7 @@ function QueueRow({ song, number }: { song: QueueSong; number: number }) {
         )}
         {song.is_mine && (
           <div className="item-actions">
+            {radio}
             {song.movable && (
               <>
                 <button type="button" className="icon-btn" aria-label="เลื่อนเพลงของฉันขึ้น" disabled={!song.can_up} onClick={() => remote.move_song(song.id, true)}>
@@ -92,6 +99,7 @@ function QueueRow({ song, number }: { song: QueueSong; number: number }) {
           </div>
         )}
       </div>
+      {!song.is_mine && radio}
     </div>
   )
 }

@@ -44,8 +44,8 @@ export function App() {
 
       <main>
         <Banners view={view} />
-        {tab === 'search' && <SearchTab search={view.search} />}
-        {tab === 'remote' && <RemoteTab now={view.now} cheers={view.cheers} />}
+        {tab === 'search' && <SearchTab search={view.search} canStartRadio={view.can_start_radio} />}
+        {tab === 'remote' && <RemoteTab now={view.now} cheers={view.cheers} canStartRadio={view.can_start_radio} />}
         {tab === 'queue' && <QueueTab view={view} />}
       </main>
 

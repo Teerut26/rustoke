@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::auto_queue::{AUTO_OWNER_ID, AUTO_OWNER_NAME};
+use super::auto_queue::AUTO_OWNER_ID;
 use super::pipeline::{prepare_song, song_log};
 use super::{DESKTOP_CLIENT_ID, DESKTOP_OWNER_NAME, Shared};
 use crate::model::{MAX_KEY, PlayMode, SearchResult, Song, SongStatus};
@@ -101,7 +101,7 @@ impl Inner {
 }
 
 impl Song {
-    /// Added by the auto queue, not by a person.
+    /// Added by the auto queue or the radio, not by a person.
     pub fn is_auto(&self) -> bool {
         self.owner_id == AUTO_OWNER_ID
     }
@@ -129,6 +129,19 @@ pub(super) fn clean_name(raw: &str) -> String {
         .take(MAX_NAME_CHARS)
         .collect();
     name.trim().to_string()
+}
+
+/// The id and name of somebody who asks for songs.
+pub(super) fn check_owner(client_id: &str, raw_name: &str) -> Result<(String, String), String> {
+    let client_id = client_id.trim();
+    if client_id.is_empty() || client_id.len() > MAX_CLIENT_ID_LEN {
+        return Err("ไม่พบรหัสอุปกรณ์ผู้ใช้ กรุณารีเฟรชหน้าเว็บ".to_string());
+    }
+    let owner_name = clean_name(raw_name);
+    if owner_name.is_empty() {
+        return Err("กรุณาตั้งชื่อเล่นก่อนเพิ่มเพลง".to_string());
+    }
+    Ok((client_id.to_string(), owner_name))
 }
 
 impl Shared {
@@ -182,13 +195,17 @@ impl Shared {
         )
     }
 
-    /// Add a song the auto queue found.
-    pub(super) fn enqueue_auto(self: &Arc<Self>, meta: SearchResult) -> Result<String, String> {
+    /// Add a song the auto queue or the radio (`name`) found.
+    pub(super) fn enqueue_auto(
+        self: &Arc<Self>,
+        name: &str,
+        meta: SearchResult,
+    ) -> Result<String, String> {
         let how = (PlayMode::Karaoke, 0);
-        self.enqueue_with_limit(AUTO_OWNER_ID, AUTO_OWNER_NAME, meta, how, None)
+        self.enqueue_with_limit(AUTO_OWNER_ID, name, meta, how, None)
     }
 
-    fn enqueue_with_limit(
+    pub(super) fn enqueue_with_limit(
         self: &Arc<Self>,
         client_id: &str,
         raw_name: &str,
@@ -196,14 +213,7 @@ impl Shared {
         (mode, key): (PlayMode, i32),
         limit: Option<usize>,
     ) -> Result<String, String> {
-        let client_id = client_id.trim();
-        if client_id.is_empty() || client_id.len() > MAX_CLIENT_ID_LEN {
-            return Err("ไม่พบรหัสอุปกรณ์ผู้ใช้ กรุณารีเฟรชหน้าเว็บ".to_string());
-        }
-        let owner_name = clean_name(raw_name);
-        if owner_name.is_empty() {
-            return Err("กรุณาตั้งชื่อเล่นก่อนเพิ่มเพลง".to_string());
-        }
+        let (client_id, owner_name) = check_owner(client_id, raw_name)?;
         let meta = if mode == PlayMode::Midi {
             self.midi_song(meta.video_id.trim())?
         } else {
@@ -237,7 +247,7 @@ impl Shared {
                 },
             ),
             duration_secs: meta.duration_secs.filter(|d| d.is_finite() && *d > 0.0),
-            owner_id: client_id.to_string(),
+            owner_id: client_id.clone(),
             owner_name,
             added_seq: 0,
             mode,
@@ -266,7 +276,7 @@ impl Shared {
                     && s.video_id == song.video_id)
             });
             if let Some(limit) = limit
-                && inner.owner_pending(client_id) >= limit
+                && inner.owner_pending(&client_id) >= limit
             {
                 return Err(format!("คุณเพิ่มเพลงครบ {limit} เพลงแล้ว — รอเพลงในคิวเล่นก่อนนะ"));
             }

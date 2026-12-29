@@ -396,3 +396,40 @@ fn songs_from_youtube_have_covers() {
         assert_eq!(cover_url(id), None, "{id}");
     }
 }
+
+#[test]
+fn a_radio_is_shown_and_controlled_by_its_maker() {
+    let radio = |is_mine: bool, failed: bool| {
+        model(json!({ "radio": {
+            "id": 1, "video_id": "dQw4w9WgXcQ", "title": "T", "artist": "A",
+            "owner_name": "B", "is_mine": is_mine, "failed": failed,
+            "styles": [
+                { "title": "ทั้งหมด", "selected": true, "loading": false },
+                { "title": "ยุค 80", "selected": false, "loading": true },
+            ],
+        }}))
+    };
+    assert!(render(&model(json!({})))["radio"].is_null());
+    let view = render(&radio(true, false))["radio"].clone();
+    assert_eq!(view["is_mine"], true);
+    assert_eq!(view["meta"], json!(["A", "สร้างโดย B"]));
+    assert_eq!(view["styles"][1]["loading"], true);
+    assert!(view["cover"].is_string());
+    let failed = render(&radio(false, true))["radio"].clone();
+    assert_eq!(failed["is_mine"], false);
+    assert_ne!(failed["hint"], view["hint"]);
+
+    let mut m = radio(true, false);
+    assert_eq!(render(&m)["can_start_radio"], true);
+    m.starting_radio = true;
+    assert_eq!(render(&m)["can_start_radio"], false);
+}
+
+#[test]
+fn a_sung_song_is_asked_for_as_it_was() {
+    let m = model(json!({ "history": [{ "video_id": "a", "mode": "video", "key": 2 }] }));
+    let song = m.history_song(0).unwrap();
+    assert_eq!((&song["mode"], &song["key"]), (&json!("video"), &json!(2)));
+    assert_eq!(song["exact"], true);
+    assert!(m.history_song(1).is_none());
+}

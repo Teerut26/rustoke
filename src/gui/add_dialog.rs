@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use eframe::egui::{self, Ui};
 use egui_phosphor::regular as icons;
 
+use super::radio_panel::{RadioSeed, RowClick, radio_btn};
 use super::recommend_panel::{self, HITS, SIMILAR};
 use super::theme::*;
 use super::widgets::*;
@@ -46,6 +47,8 @@ enum Msg {
         mode: PlayMode,
         result: Result<(), String>,
     },
+    /// A radio was made, or not, from a song of this tab.
+    Radio(Tab, Result<(), String>),
     LinkAdded {
         mode: PlayMode,
         result: Result<(), String>,
@@ -63,6 +66,8 @@ enum Action {
     Add(SearchResult),
     /// A suggested song, which is added in karaoke mode whatever mode is chosen.
     AddRecommended(SearchResult),
+    /// Make a radio from it.
+    Radio(SearchResult),
     AddAll,
     ChooseKind(SearchKind),
     /// Search for these words instead.
@@ -291,6 +296,12 @@ impl AddDialog {
                     result: Err(err),
                     ..
                 } => self.set_status_in(tab, err, StatusKind::Error),
+                Msg::Radio(tab, Ok(())) => {
+                    self.key = 0;
+                    let message = "เริ่มเรดิโอแล้ว ✓ ปรับแนวเพลงหรือหยุดได้ที่แผงคิว";
+                    self.set_status_in(tab, message, StatusKind::Ok);
+                }
+                Msg::Radio(tab, Err(err)) => self.set_status_in(tab, err, StatusKind::Error),
                 Msg::LinkAdded {
                     mode,
                     result: Ok(()),
@@ -599,6 +610,18 @@ impl AddDialog {
         });
     }
 
+    fn start_radio(&mut self, ctx: &egui::Context, shared: &Arc<Shared>, song: SearchResult) {
+        let tab = self.tab;
+        let title = truncate_chars(&song.title, 48);
+        self.set_status_in(
+            tab,
+            format!("กำลังสร้างเรดิโอจาก “{title}”..."),
+            StatusKind::Info,
+        );
+        let made = RadioSeed::found(song, self.key).start(shared.clone());
+        self.spawn(ctx, shared, async move { Msg::Radio(tab, made.await) });
+    }
+
     pub fn show(&mut self, ctx: &egui::Context, shared: &Arc<Shared>) {
         if !self.open {
             return;
@@ -626,6 +649,7 @@ impl AddDialog {
             Some(Action::AddRecommended(song)) => {
                 self.add_result(ctx, shared, song, Tab::Recommended);
             }
+            Some(Action::Radio(song)) => self.start_radio(ctx, shared, song),
             Some(Action::AddAll) => self.add_all(ctx, shared),
             Some(Action::ChooseKind(kind)) => self.kind = kind,
             Some(Action::SearchFor(query)) => {
@@ -790,8 +814,10 @@ impl AddDialog {
             placeholder,
             |ui| {
                 for song in &self.results {
-                    if self.song_row(ui, song) {
-                        action = Some(Action::Add(song.clone()));
+                    match self.song_row(ui, song) {
+                        Some(RowClick::Add) => action = Some(Action::Add(song.clone())),
+                        Some(RowClick::Radio) => action = Some(Action::Radio(song.clone())),
+                        None => {}
                     }
                 }
                 for found in collections {
@@ -850,8 +876,12 @@ impl AddDialog {
             recommend_panel::two_columns(ui, |ui, column| {
                 for song in &columns[column].1 {
                     let added = self.added.contains(&song.video_id);
-                    if recommend_panel::row(ui, song, self.busy, added) {
-                        picked = Some(Action::AddRecommended(song.clone()));
+                    match recommend_panel::row(ui, song, self.busy, added) {
+                        Some(RowClick::Add) => {
+                            picked = Some(Action::AddRecommended(song.clone()));
+                        }
+                        Some(RowClick::Radio) => picked = Some(Action::Radio(song.clone())),
+                        None => {}
                     }
                 }
             });
@@ -976,14 +1006,15 @@ impl AddDialog {
         });
     }
 
-    /// Returns true when the add button was clicked.
-    fn song_row(&self, ui: &mut Ui, song: &SearchResult) -> bool {
+    fn song_row(&self, ui: &mut Ui, song: &SearchResult) -> Option<RowClick> {
         let already = self.added.contains(&song.video_id);
-        let mut clicked = false;
+        // A radio is sung, so it is offered with the songs of that mode.
+        let has_radio = self.mode == PlayMode::Karaoke;
+        let mut clicked = None;
         result_row(
             ui,
             Some(&song.video_id),
-            108.0,
+            if has_radio { 150.0 } else { 108.0 },
             42.0,
             |ui| {
                 truncated(ui, text(&song.title, 13.5, pal().text));
@@ -1003,12 +1034,17 @@ impl AddDialog {
                     soft_btn("+ เข้าคิว", size)
                 };
                 let response = ui.add_enabled(!self.busy, button);
-                clicked = if already {
+                let response = if already {
                     response.on_hover_text("เพิ่มเข้าคิวไปแล้ว กดเพื่อเพิ่มซ้ำ")
                 } else {
                     response
+                };
+                if response.clicked() {
+                    clicked = Some(RowClick::Add);
                 }
-                .clicked();
+                if has_radio && radio_btn(ui, !self.busy, 30.0) {
+                    clicked = Some(RowClick::Radio);
+                }
             },
         );
         clicked

@@ -58,11 +58,11 @@ pub fn artist_or_default(artist: &str, mode: PlayMode) -> &str {
     }
 }
 
-/// Whose turn it is with a song; none for one of the auto queue.
+/// Whose turn it is with a song; none for one that was added by itself.
 pub fn singer_line(singer: Option<&str>) -> String {
     match singer {
         Some(name) => format!("ร้องโดย {name}"),
-        None => "เพลงจากคิวอัตโนมัติ".to_string(),
+        None => "เพลงที่เติมให้อัตโนมัติ".to_string(),
     }
 }
 

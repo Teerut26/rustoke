@@ -14,6 +14,29 @@ pub struct State {
     pub reactions_enabled: bool,
     /// Changes with the recommended songs; 0 while there are none.
     pub recommend_rev: u64,
+    pub radio: Option<Radio>,
+}
+
+/// The radio that is on: songs like this one keep the queue filled.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Radio {
+    pub id: u64,
+    pub video_id: String,
+    pub title: String,
+    pub artist: String,
+    pub owner_name: String,
+    pub is_mine: bool,
+    pub failed: bool,
+    pub styles: Vec<RadioStyle>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct RadioStyle {
+    pub title: String,
+    pub selected: bool,
+    pub loading: bool,
 }
 
 #[derive(Deserialize, Default)]
