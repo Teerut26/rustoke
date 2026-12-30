@@ -58,6 +58,10 @@ ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+[build-dependencies]
+# Version details of the Windows .exe.
+winresource = { version = "0.1.34", default-features = false }
+
 # .deb metadata, used by packaging/build-linux.sh. ffmpeg is not listed: the app downloads it.
 [package.metadata.deb]
 maintainer = "Teerut26 <Teerut26@users.noreply.github.com>"

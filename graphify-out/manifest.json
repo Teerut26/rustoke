@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1798626591.8961787,
-    "seen": 1798627114.9283662,
-    "ast_hash": "d92213b80389b0948093c30840525875",
+    "mtime": 1798628070.8716862,
+    "seen": 1798628106.577043,
+    "ast_hash": "a29358f7daa63ca59cfd9e8673b96810",
     "semantic_hash": ""
   },
   "src/config.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798627418.6641598,
-    "seen": 1798627514.59654,
-    "ast_hash": "cc7b9814d39ee40eae12f5787df45cce",
+    "mtime": 1798628070.872425,
+    "seen": 1798628106.57718,
+    "ast_hash": "d4a9d8030dbd2e3175258ac6671d43f4",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release-app.yml": {
-    "mtime": 1798119030.3235972,
-    "seen": 1798119431.596179,
-    "ast_hash": "249c093ee3f5489fa3c790e176a73213",
+    "mtime": 1798628070.8728025,
+    "seen": 1798628106.577179,
+    "ast_hash": "f59c639dfa909121b22c1a1f48fbe3b1",
     "semantic_hash": ""
   },
   "src/video.rs": {
@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "build.rs": {
-    "mtime": 1797963562.2667964,
-    "seen": 1797963632.806942,
-    "ast_hash": "6ab64ebfd614ef2e868fe213fb560adc",
+    "mtime": 1798628070.8733237,
+    "seen": 1798628106.577046,
+    "ast_hash": "89070a3b17df6914248d0339acde79d1",
     "semantic_hash": ""
   },
   "web/package.json": {

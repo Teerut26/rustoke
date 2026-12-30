@@ -120,7 +120,7 @@ push แท็ก `v*` (`./push-tag.sh`) แล้ว CI จะสร้าง�
 | macOS (Apple Silicon / Intel) | `rustoke-<ver>-macos-arm64.dmg` / `-x64.dmg` | เปิดแล้วลาก Rustoke ไปที่ Applications — แอปไม่ได้ notarize ครั้งแรกต้องไปกด “Open Anyway” ที่ System Settings → Privacy & Security |
 | Debian / Ubuntu 22.04+ | `rustoke-<ver>-linux-x64.deb` | `sudo apt install ./rustoke-<ver>-linux-x64.deb` |
 | Linux อื่น ๆ | `rustoke-<ver>-linux-x64.AppImage` | `chmod +x` แล้วรัน (บางดิสโทรต้องมี `libfuse2`) |
-| Windows | `rustoke-windows-x64.exe` | รันได้เลย |
+| Windows | `rustoke-<ver>-windows-x64.exe` | รันได้เลย (ดูเวอร์ชันได้ที่คลิกขวา → Properties → Details) |
 
 สคริปต์แพ็กเกจอยู่ใน `packaging/`
 

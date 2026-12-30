@@ -6,7 +6,11 @@ use std::process::Command;
 
 fn main() {
     let root = PathBuf::from(env("CARGO_MANIFEST_DIR"));
-    println!("cargo:rustc-env=RUSTOKE_VERSION={}", version(&root));
+    let version = version(&root);
+    println!("cargo:rustc-env=RUSTOKE_VERSION={version}");
+    if env("CARGO_CFG_TARGET_OS") == "windows" {
+        embed_windows_version(&version);
+    }
     let web = root.join("web");
     let out = PathBuf::from(env("OUT_DIR")).join("web");
 
@@ -61,6 +65,36 @@ fn version(root: &Path) -> String {
         .and_then(|output| String::from_utf8(output.stdout).ok())
         .unwrap_or_else(|| env("CARGO_PKG_VERSION"));
     format!("{}-dev", latest.trim().trim_start_matches('v'))
+}
+
+/// Fills in the details Windows shows for the .exe (Properties > Details).
+fn embed_windows_version(version: &str) {
+    // The numeric fields hold four 16-bit parts and cannot carry a suffix such as `-dev`.
+    let mut parts = version
+        .split('-')
+        .next()
+        .unwrap_or_default()
+        .split('.')
+        .map(|part| part.parse::<u16>().unwrap_or(0));
+    let number = (0..4).fold(0, |number, _| {
+        (number << 16) | u64::from(parts.next().unwrap_or(0))
+    });
+
+    let mut resource = winresource::WindowsResource::new();
+    resource
+        .set("ProductName", "Rustoke")
+        .set("FileDescription", "Rustoke")
+        .set("ProductVersion", version)
+        .set("FileVersion", version)
+        .set_version_info(winresource::VersionInfo::PRODUCTVERSION, number)
+        .set_version_info(winresource::VersionInfo::FILEVERSION, number);
+    if let Err(e) = resource.compile() {
+        // Checking the Windows target from another system may lack a resource compiler.
+        if cfg!(windows) {
+            panic!("cannot embed the version in the .exe: {e}");
+        }
+        println!("cargo:warning=the .exe has no version details: {e}");
+    }
 }
 
 fn env(name: &str) -> String {
