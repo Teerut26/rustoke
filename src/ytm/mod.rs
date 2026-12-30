@@ -10,8 +10,9 @@
 mod api;
 mod parse;
 mod player;
+mod thai;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub use api::Ytm;
 
@@ -59,6 +60,17 @@ impl Ytm {
 
     /// The first page of a search.
     pub async fn search(&self, query: &str, kind: SearchKind) -> Result<SearchPage, String> {
+        let mut page = self.search_in_english(query, kind).await?;
+        self.title_in_thai(&mut page.results).await;
+        Ok(page)
+    }
+
+    /// Like `search`, with Thai songs under the names they have in English.
+    pub async fn search_in_english(
+        &self,
+        query: &str,
+        kind: SearchKind,
+    ) -> Result<SearchPage, String> {
         let page = match kind {
             SearchKind::Songs => self.search_filtered(query, SONGS).await?,
             SearchKind::Albums => self.search_filtered(query, ALBUMS).await?,
@@ -106,10 +118,11 @@ impl Ytm {
         if page.is_empty() {
             page.more = None;
         }
+        self.title_in_thai(&mut page.results).await;
         Ok(page)
     }
 
-    async fn browse(&self, id: &str) -> Result<serde_json::Value, String> {
+    async fn browse(&self, id: &str) -> Result<Value, String> {
         self.call("browse", json!({ "browseId": id })).await
     }
 
@@ -135,9 +148,11 @@ impl Ytm {
                 })
             }
         };
-        found
+        let mut list = found
             .filter(|list| !list.songs.is_empty())
-            .ok_or_else(|| EMPTY_LIST.to_string())
+            .ok_or_else(|| EMPTY_LIST.to_string())?;
+        self.title_in_thai(&mut list.songs).await;
+        Ok(list)
     }
 
     /// Songs that go with the song `video_id`, best first. May include itself.
@@ -150,7 +165,7 @@ impl Ytm {
                 "playlistId": format!("RDAMVM{video_id}"),
                 "isAudioOnly": true,
             });
-            return Ok(parse::radio(&self.call("next", body).await?, false));
+            return self.radio_page(body, false).await;
         };
         let body = json!({
             "playlistId": mix,
@@ -158,7 +173,13 @@ impl Ytm {
             "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true,
         });
-        Ok(parse::radio(&self.call("next", body).await?, true))
+        self.radio_page(body, true).await
+    }
+
+    async fn radio_page(&self, body: Value, videos: bool) -> Result<RadioPage, String> {
+        let mut page = parse::radio(&self.call("next", body).await?, videos);
+        self.title_in_thai(&mut page.songs).await;
+        Ok(page)
     }
 
     /// The page of a radio after `page`. None at its end.
@@ -171,7 +192,7 @@ impl Ytm {
             "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true,
         });
-        let next = parse::radio(&self.call("next", body).await?, page.videos);
+        let next = self.radio_page(body, page.videos).await?;
         Ok(Some(next).filter(|page| !page.songs.is_empty()))
     }
 

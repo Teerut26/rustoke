@@ -20,6 +20,9 @@ const PAGE_RETRY: Duration = Duration::from_secs(10 * 60);
 const FRESH_FOR: Duration = Duration::from_secs(10);
 /// YouTube refuses the odd request at random and takes it a moment later.
 const RETRY_WAITS: [u64; 3] = [500, 1_500, 3_000];
+/// What pages are asked for in, because the parser tells kinds of rows apart by
+/// a few words. Many Thai songs are then named in Latin letters.
+const ENGLISH: &str = "en";
 
 #[derive(Clone)]
 struct Web {
@@ -143,7 +146,7 @@ impl Ytm {
 
     /// POST `body` to `/youtubei/v1/<endpoint>`.
     pub(super) async fn call(&self, endpoint: &str, body: Value) -> Result<Value, String> {
-        let mut last = match self.call_once(endpoint, &body, false).await {
+        let mut last = match self.call_once(endpoint, &body, ENGLISH, false).await {
             Ok(answer) => return Ok(answer),
             Err(e) => e,
         };
@@ -153,7 +156,7 @@ impl Ytm {
             }
             tokio::time::sleep(Duration::from_millis(wait)).await;
             let fresh = last.stale || attempt + 1 == RETRY_WAITS.len();
-            last = match self.call_once(endpoint, &body, fresh).await {
+            last = match self.call_once(endpoint, &body, ENGLISH, fresh).await {
                 Ok(answer) => return Ok(answer),
                 Err(e) => e,
             };
@@ -163,7 +166,13 @@ impl Ytm {
 
     /// Like `call`, but for answers not worth waiting for: tried only once.
     pub(super) async fn call_briefly(&self, endpoint: &str, body: Value) -> Result<Value, String> {
-        let answer = self.call_once(endpoint, &body, false).await;
+        let answer = self.call_once(endpoint, &body, ENGLISH, false).await;
+        answer.map_err(|e| e.message)
+    }
+
+    /// Like `call_briefly`, with names in Thai where YouTube Music knows them.
+    pub(super) async fn call_in_thai(&self, endpoint: &str, body: Value) -> Result<Value, String> {
+        let answer = self.call_once(endpoint, &body, "th", false).await;
         answer.map_err(|e| e.message)
     }
 
@@ -171,12 +180,11 @@ impl Ytm {
         &self,
         endpoint: &str,
         body: &Value,
+        language: &str,
         fresh: bool,
     ) -> Result<Value, CallError> {
         let web = self.web(fresh).await;
         let mut payload = body.clone();
-        // English, because the parser tells kinds of rows apart by a few words.
-        // Titles and names stay as they were released.
         payload["context"] = json!({
             "client": {
                 "clientName": "WEB_REMIX",
@@ -184,7 +192,7 @@ impl Ytm {
                 "platform": "DESKTOP",
                 "originalUrl": ORIGIN,
                 "visitorData": web.visitor_data,
-                "hl": "en",
+                "hl": language,
                 "gl": "US",
             },
             "request": { "useSsl": true },

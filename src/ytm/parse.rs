@@ -1,5 +1,7 @@
 //! Reads songs, albums, artists and playlists out of YouTube Music's answers.
 
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use super::{RadioPage, RadioStyle};
@@ -325,6 +327,27 @@ pub fn playlist_more(v: &Value) -> (Vec<SearchResult>, Option<String>) {
     (songs(arr(&shelf["contents"]), ""), shelf_token(shelf))
 }
 
+/// The song of a queue's item.
+fn queue_row(item: &Value) -> Option<&Value> {
+    // A song that also has a video comes wrapped together with it.
+    let wrapped = &item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"];
+    [item, wrapped]
+        .into_iter()
+        .map(|i| &i["playlistPanelVideoRenderer"])
+        .find(|row| !row.is_null())
+}
+
+/// The titles in a `music/get_queue` answer, by video id.
+pub fn queue_titles(v: &Value) -> HashMap<String, String> {
+    arr(&v["queueDatas"])
+        .iter()
+        .filter_map(|item| {
+            let row = queue_row(&item["content"])?;
+            Some((row["videoId"].as_str()?.to_string(), text(&row["title"])?))
+        })
+        .collect()
+}
+
 /// The songs of a radio, or of a further page of one, and the styles offered with
 /// it. `videos`: list music videos too, as the mix of a style is mostly those.
 pub fn radio(v: &Value, videos: bool) -> RadioPage {
@@ -341,12 +364,7 @@ pub fn radio(v: &Value, videos: bool) -> RadioPage {
     let songs = arr(&panel["contents"])
         .iter()
         .filter_map(|item| {
-            // A song that also has a video comes wrapped together with it.
-            let wrapped = &item["playlistPanelVideoWrapperRenderer"]["primaryRenderer"];
-            let row = [item, wrapped]
-                .into_iter()
-                .map(|i| &i["playlistPanelVideoRenderer"])
-                .find(|row| !row.is_null())?;
+            let row = queue_row(item)?;
             let song = video_type(&row["navigationEndpoint"]) == Some("MUSIC_VIDEO_TYPE_ATV");
             let video_id = row["videoId"].as_str().filter(|id| is_valid_video_id(id))?;
             // "A & B • Album • 2018"
@@ -702,5 +720,25 @@ mod tests {
         assert_eq!(found[0].artist, "Palmy");
         assert_eq!(found[0].duration_secs, Some(3723.0));
         assert!(!found[0].song);
+    }
+
+    #[test]
+    fn titles_of_a_queue_are_read_wrapped_or_not() {
+        let row = |id: &str, title: &str| {
+            json!({ "playlistPanelVideoRenderer": {
+                "videoId": id,
+                "title": { "runs": [{ "text": title }] },
+            } })
+        };
+        let titles = queue_titles(&json!({ "queueDatas": [
+            { "content": row("pJt9T_w8sN0", "ทะเลใจ") },
+            { "content": { "playlistPanelVideoWrapperRenderer": {
+                "primaryRenderer": row("BhFshe3ImDo", "เมด อิน ไทยแลนด์"),
+            } } },
+            { "content": {} },
+        ] }));
+        assert_eq!(titles.len(), 2);
+        assert_eq!(titles["pJt9T_w8sN0"], "ทะเลใจ");
+        assert_eq!(titles["BhFshe3ImDo"], "เมด อิน ไทยแลนด์");
     }
 }

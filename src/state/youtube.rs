@@ -262,8 +262,17 @@ impl Shared {
                 .await
             {
                 Ok(page) => {
-                    if let Some(song) = pick_song(video, page.results) {
+                    if let Some(song) = pick_song(video, page.results.clone()) {
                         return Ok(song);
+                    }
+                    // The video may carry the song's name in English instead.
+                    let english = self.ytm.search_in_english(&keywords, SearchKind::Songs);
+                    if let Ok(plain) = english.await
+                        && let Some(song) = pick_song(video, plain.results)
+                    {
+                        let mut listed = page.results.into_iter();
+                        let in_thai = listed.find(|s| s.video_id == song.video_id);
+                        return Ok(in_thai.unwrap_or(song));
                     }
                 }
                 Err(err) if !err.starts_with("ไม่พบ") => return Err(err),
