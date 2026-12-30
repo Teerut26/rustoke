@@ -50,6 +50,7 @@ use radio_panel::{RadioPanel, RadioSeed};
 use recommend_panel::RecommendPanel;
 use settings_panel::SettingsPanel;
 use stage::VideoPicture;
+use stage_window::StageWindow;
 use theme::*;
 use widgets::*;
 pub use window::run;
@@ -116,8 +117,8 @@ struct RustokeApp {
     shared: Arc<Shared>,
     audio: Arc<AudioHost>,
     fullscreen: bool,
-    /// The separate karaoke window is open.
-    stage_window: bool,
+    /// The separate karaoke window, while it is open.
+    stage_window: Option<StageWindow>,
     tab: Option<Tab>,
     qr: QrPanel,
     history: HistoryPanel,
@@ -146,7 +147,7 @@ impl RustokeApp {
         Self {
             audio: Arc::new(audio),
             fullscreen: false,
-            stage_window: false,
+            stage_window: None,
             tab: None,
             qr: QrPanel::new(),
             history: HistoryPanel::default(),
@@ -176,7 +177,13 @@ impl RustokeApp {
         }
     }
 
-    fn top_bar(&mut self, ui: &mut Ui, queue_len: usize, requests: &mut Requests) {
+    fn top_bar(
+        &mut self,
+        ui: &mut Ui,
+        frame: &eframe::Frame,
+        queue_len: usize,
+        requests: &mut Requests,
+    ) {
         ui.horizontal(|ui| {
             ui.set_min_height(34.0);
             ui.label(text(icons::MICROPHONE_STAGE, 20.0, pal().accent));
@@ -211,13 +218,16 @@ impl RustokeApp {
                 }
                 let label = format!("{}  จอแยก", icons::MONITOR);
                 if ui
-                    .add(tab_btn(label, self.stage_window))
+                    .add(tab_btn(label, self.stage_window.is_some()))
                     .on_hover_text(
-                        "เปิด/ปิดหน้าต่างคาราโอเกะ สำหรับลากไปจอที่สอง (ดับเบิลคลิกหรือ F11 เพื่อเต็มจอ)",
+                        "เปิด/ปิดหน้าจอคาราโอเกะ เต็มจอที่สองถ้าต่อไว้ (ดับเบิลคลิกหรือ F11 เพื่อสลับเต็มจอ)",
                     )
                     .clicked()
                 {
-                    self.stage_window = !self.stage_window;
+                    self.stage_window = match self.stage_window {
+                        Some(_) => None,
+                        None => Some(StageWindow::open(frame)),
+                    };
                 }
             });
         });
@@ -244,7 +254,7 @@ impl RustokeApp {
 }
 
 impl eframe::App for RustokeApp {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         theme::begin_frame(ui, self.shared.theme());
         self.add.poll();
@@ -275,7 +285,7 @@ impl eframe::App for RustokeApp {
             )
             .resizable(false)
             .show(ui, |ui| {
-                self.top_bar(ui, view.songs.queue.len(), &mut requests);
+                self.top_bar(ui, frame, view.songs.queue.len(), &mut requests);
             });
         // Added before the side panel so that it spans the whole window and the
         // transport buttons stay in place when a panel opens.
@@ -322,16 +332,16 @@ impl eframe::App for RustokeApp {
             .response
             .rect;
 
-        if self.stage_window {
-            self.stage_window = stage_window::show(
+        self.stage_window.take_if(|window| {
+            !window.show(
                 &ctx,
                 &view,
                 &self.picture,
                 &mut self.qr,
                 &reactions,
                 opacity,
-            );
-        }
+            )
+        });
         cheers::paint(&ctx, stage, &reactions);
 
         if requests.open_add {

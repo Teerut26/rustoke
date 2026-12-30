@@ -8,6 +8,7 @@ mod beat;
 mod config;
 mod gui;
 mod installer;
+mod keep_awake;
 mod lyric_style;
 mod lyrics;
 mod media;
@@ -79,6 +80,7 @@ fn run(cfg: Config) -> Result<(), String> {
         .build()
         .map_err(|e| format!("เริ่ม tokio runtime ไม่สำเร็จ: {e}"))?;
     shared.set_runtime_handle(runtime.handle().clone());
+    keep_awake::start(shared.clone(), runtime.handle().clone());
     let separation = (shared.clone(), runtime.handle().clone());
     std::thread::Builder::new()
         .name("rustoke-separation".to_string())

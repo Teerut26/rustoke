@@ -13,6 +13,8 @@ egui = "0.38"
 egui-phosphor = { version = "0.15", features = ["fill"] }
 flate2 = "1"
 innertube-rs = "0.14.1"
+# Stops the system from sleeping while the app is open.
+keepawake = "0.6.1"
 quick-xml = "0.41"
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 # ONNX Runtime for vocal separation, loaded only in the worker process (src/sing/worker.rs)

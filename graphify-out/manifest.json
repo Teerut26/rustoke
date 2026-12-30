@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1798546485.8007605,
-    "seen": 1798547553.154367,
-    "ast_hash": "447339c179fcdcc2818f478b2be81a29",
+    "mtime": 1798626591.8961787,
+    "seen": 1798627114.9283662,
+    "ast_hash": "d92213b80389b0948093c30840525875",
     "semantic_hash": ""
   },
   "src/config.rs": {
@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "src/main.rs": {
-    "mtime": 1798544878.9227157,
-    "seen": 1798545226.200477,
-    "ast_hash": "0d7510cd06d877ac75579b548ed19138",
+    "mtime": 1798626591.8966897,
+    "seen": 1798627114.928436,
+    "ast_hash": "0576afbaf7b834b622ad092e8fbbdb2e",
     "semantic_hash": ""
   },
   "src/media.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798558269.1218233,
-    "seen": 1798559605.73054,
-    "ast_hash": "ec0e160bf72e247a4c29bbba3dfdc889",
+    "mtime": 1798626591.898432,
+    "seen": 1798627114.928509,
+    "ast_hash": "4e96f75a806db07785ffbb6a9bf9d850",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/gui/mod.rs": {
-    "mtime": 1798552851.726634,
-    "seen": 1798553586.221534,
-    "ast_hash": "c4250f9857657762f9d2a34de9b08173",
+    "mtime": 1798626591.9226007,
+    "seen": 1798627114.9283998,
+    "ast_hash": "db847b1e3c071f99e23567396e10fbba",
     "semantic_hash": ""
   },
   "src/gui/qr_panel.rs": {
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "src/gui/stage_window.rs": {
-    "mtime": 1798306806.7028124,
-    "seen": 1798306859.5342348,
-    "ast_hash": "878159e23add7395841d6f0b0516bf8f",
+    "mtime": 1798626592.4424095,
+    "seen": 1798627114.928409,
+    "ast_hash": "3ce29fe77bf71608e7c936364b69872f",
     "semantic_hash": ""
   },
   "src/gui/cheers.rs": {
@@ -987,6 +987,12 @@
     "mtime": 1798556346.9531012,
     "seen": 1798556606.086315,
     "ast_hash": "d181a286053a535056f86b5934a719e7",
+    "semantic_hash": ""
+  },
+  "src/keep_awake.rs": {
+    "mtime": 1798627173.0838628,
+    "seen": 1798627193.368265,
+    "ast_hash": "1ecf726c76c2272cb91958c6ed4ce2a9",
     "semantic_hash": ""
   }
 }
