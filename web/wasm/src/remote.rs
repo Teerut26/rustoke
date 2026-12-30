@@ -463,12 +463,12 @@ impl Remote {
         }
     }
 
-    /// One button of the owner's remote.
+    /// One button of the remote. The server refuses what only the owner may do.
     pub fn control(&self, action: String, step: i32) {
         let song_id = {
             let m = self.0.model.borrow();
             let now = m.data.as_ref().and_then(|d| d.now_playing.as_ref());
-            now.filter(|n| n.is_mine).map(|n| n.id.clone())
+            now.map(|n| n.id.clone())
         };
         let Some(song_id) = song_id else { return };
         if action == "skip" && !browser::confirm("ข้ามเพลงนี้เลยไหม?")

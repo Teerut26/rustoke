@@ -51,7 +51,6 @@ export interface Search {
 }
 
 export interface RemoteControls {
-  ready: boolean
   key: string
   speed: string
   vocal: string | null
@@ -68,6 +67,7 @@ export interface NowPlaying {
   mode: string
   duration: string
   paused: boolean
+  ready: boolean
   remote: RemoteControls | null
 }
 

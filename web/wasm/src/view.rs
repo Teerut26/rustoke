@@ -122,13 +122,14 @@ struct NowView {
     mode: String,
     duration: String,
     paused: bool,
-    /// Only for the owner of the playing song.
+    /// Loaded, so that it can be paused.
+    ready: bool,
+    /// How it sounds. Only for the owner of the playing song.
     remote: Option<RemoteView>,
 }
 
 #[derive(Serialize)]
 struct RemoteView {
-    ready: bool,
     key: String,
     speed: String,
     vocal: Option<String>,
@@ -445,8 +446,8 @@ fn now(np: &NowPlaying) -> NowView {
             String::new()
         },
         paused: np.paused,
+        ready: np.ready,
         remote: np.is_mine.then(|| RemoteView {
-            ready: np.ready,
             key: signed(np.key),
             speed: format!("{:.2}x", np.speed),
             vocal: np.cuts_vocals.then(|| {

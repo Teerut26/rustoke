@@ -1,4 +1,4 @@
-//! Changes to songs that are already queued or playing: the owner's phone
+//! Changes to songs that are already queued or playing: the phone
 //! remote, lyric timing, and queue order.
 
 use super::queue::owner_order;
@@ -39,6 +39,11 @@ impl Control {
             _ => return Err("ไม่รู้จักคำสั่งควบคุม".to_string()),
         })
     }
+
+    /// Anyone may stop, resume or skip a song. How it sounds is up to its owner.
+    fn for_everyone(self) -> bool {
+        matches!(self, Control::Play | Control::Pause | Control::Skip)
+    }
 }
 
 fn shift(song: &mut Song, steps: i32) {
@@ -47,15 +52,16 @@ fn shift(song: &mut Song, steps: i32) {
 }
 
 impl Shared {
-    /// Run a phone command. Only the owner of the playing song may control it.
+    /// Run a phone command on the playing song.
     pub fn control(&self, client_id: &str, song_id: &str, command: Control) -> Result<(), String> {
         // Held until the command is applied, so the song cannot change under it.
         let mut inner = self.inner.lock().unwrap();
         let Some(song) = inner.current.as_mut().filter(|s| s.id == song_id) else {
             return Err("เพลงนี้ไม่ได้กำลังเล่นแล้ว".to_string());
         };
-        if client_id.is_empty() || song.owner_id != client_id {
-            return Err("ควบคุมได้เฉพาะตอนเพลงของคุณกำลังเล่น".to_string());
+        let is_mine = !client_id.is_empty() && song.owner_id == client_id;
+        if !is_mine && !command.for_everyone() {
+            return Err("ปรับเพลงได้เฉพาะตอนเพลงของคุณกำลังเล่น".to_string());
         }
         if command == Control::Skip {
             let _ = self.cmd_tx.send(Cmd::Skip(Some(song.id.clone())));
@@ -142,5 +148,49 @@ impl Shared {
         drop(inner);
         self.notify.notify_one();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config;
+    use crate::model::SongStatus;
+    use crate::state::queue::tests::song;
+    use tokio::sync::mpsc;
+
+    #[test]
+    fn everyone_can_pause_and_skip_but_only_the_owner_can_adjust() {
+        let (engine, _host) = crate::audio::init_null_audio(None);
+        let (cmd_tx, mut commands) = mpsc::unbounded_channel();
+        let shared = Shared::new(config::Config::default(), engine, cmd_tx);
+        let playing = song(1, "a", SongStatus::Ready);
+        let id = playing.id.clone();
+        shared.inner.lock().unwrap().current = Some(playing);
+
+        // Nothing is loaded, so a command that is allowed gets as far as this.
+        let loading = Err("กำลังโหลดเพลง รอสักครู่".to_string());
+        for client in ["a", "b", ""] {
+            assert_eq!(shared.control(client, &id, Control::Pause), loading);
+            assert_eq!(shared.control(client, &id, Control::Play), loading);
+            assert_eq!(shared.control(client, &id, Control::Skip), Ok(()));
+            assert!(matches!(commands.try_recv(), Ok(Cmd::Skip(Some(song))) if song == id));
+        }
+        for command in [
+            Control::Restart,
+            Control::Key(1),
+            Control::Speed(1),
+            Control::Vocal(1),
+            Control::Lyrics(1),
+        ] {
+            assert_eq!(shared.control("a", &id, command), loading);
+            for client in ["b", ""] {
+                let refused = shared.control(client, &id, command);
+                assert!(refused.is_err() && refused != loading, "{command:?}");
+            }
+        }
+        // The song changed while the phone was asking for confirmation.
+        assert!(shared.control("b", "other", Control::Skip).is_err());
+        assert!(commands.try_recv().is_err());
     }
 }

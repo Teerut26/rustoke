@@ -45,11 +45,14 @@ export function RemoteTab({ now, cheers, canStartRadio }: { now: NowPlaying | nu
         </button>
       </section>
 
-      {now.remote ? (
-        <Controls controls={now.remote} paused={now.paused} />
-      ) : (
-        <p className="status-line">ควบคุมได้เฉพาะตอนเพลงของคุณกำลังเล่น</p>
-      )}
+      <section className="card">
+        <Transport now={now} />
+        {now.remote ? (
+          <Adjustments controls={now.remote} off={!now.ready} />
+        ) : (
+          <p className="status-line">ปรับคีย์และเสียงได้เฉพาะตอนเพลงของคุณกำลังเล่น</p>
+        )}
+      </section>
 
       {cheers && (
         <section className="cheers" aria-label="ส่งเชียร์">
@@ -64,25 +67,33 @@ export function RemoteTab({ now, cheers, canStartRadio }: { now: NowPlaying | nu
   )
 }
 
-function Controls({ controls, paused }: { controls: RemoteControls; paused: boolean }) {
-  const off = !controls.ready
-  const step = (action: string) => (by: number) => remote.control(action, by)
+/** Everyone can pause and skip; only the owner can start over. */
+function Transport({ now: { paused, ready, remote: mine } }: { now: NowPlaying }) {
+  const off = !ready
   return (
-    <section className="card">
-      <div className="transport">
+    <div className={mine ? 'transport' : 'transport two'}>
+      {mine && (
         <button type="button" className="btn ghost" disabled={off} onClick={() => remote.control('restart', 0)}>
           <RotateCcw size={22} aria-hidden />
           เริ่มใหม่
         </button>
-        <button type="button" className="btn primary" disabled={off} onClick={() => remote.control(paused ? 'play' : 'pause', 0)}>
-          {paused ? <Play size={28} aria-hidden /> : <Pause size={28} aria-hidden />}
-          {paused ? 'เล่นต่อ' : 'หยุด'}
-        </button>
-        <button type="button" className="btn ghost" onClick={() => remote.control('skip', 0)}>
-          <SkipForward size={22} aria-hidden />
-          ข้าม
-        </button>
-      </div>
+      )}
+      <button type="button" className="btn primary" disabled={off} onClick={() => remote.control(paused ? 'play' : 'pause', 0)}>
+        {paused ? <Play size={28} aria-hidden /> : <Pause size={28} aria-hidden />}
+        {paused ? 'เล่นต่อ' : 'หยุด'}
+      </button>
+      <button type="button" className="btn ghost" onClick={() => remote.control('skip', 0)}>
+        <SkipForward size={22} aria-hidden />
+        ข้าม
+      </button>
+    </div>
+  )
+}
+
+function Adjustments({ controls, off }: { controls: RemoteControls; off: boolean }) {
+  const step = (action: string) => (by: number) => remote.control(action, by)
+  return (
+    <>
       <Stepper label="คีย์" value={controls.key} onStep={step('key')} disabled={off} />
       <Stepper label="ความเร็ว" value={controls.speed} onStep={step('speed')} disabled={off} />
       {controls.vocal !== null && (
@@ -98,6 +109,6 @@ function Controls({ controls, paused }: { controls: RemoteControls; paused: bool
           plus="ช้าลง"
         />
       )}
-    </section>
+    </>
   )
 }

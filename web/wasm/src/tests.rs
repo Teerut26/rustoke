@@ -60,14 +60,16 @@ fn added_songs_can_be_added_again() {
 }
 
 #[test]
-fn only_the_owner_gets_the_remote() {
+fn everyone_can_pause_but_only_the_owner_can_adjust() {
     let song = |is_mine| {
         model(json!({ "now_playing": {
-            "id": "1", "is_mine": is_mine, "speed": 1.0, "cuts_vocals": false,
+            "id": "1", "is_mine": is_mine, "ready": true, "speed": 1.0, "cuts_vocals": false,
             "synced_lyrics": true, "lyrics_offset_ms": -500,
         }}))
     };
-    assert!(render(&song(false))["now"]["remote"].is_null());
+    let others = render(&song(false))["now"].clone();
+    assert!(others["remote"].is_null());
+    assert_eq!(others["ready"], true);
     let remote = render(&song(true))["now"]["remote"].clone();
     assert_eq!(remote["speed"], "1.00x");
     assert!(remote["vocal"].is_null());
