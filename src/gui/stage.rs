@@ -162,7 +162,6 @@ fn title_and_buttons(
 /// Nudge lyrics that run ahead of or behind the music. Laid out right to left.
 fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
     ui.add_space(8.0);
-    let offset = song.lyrics_offset_secs();
     if ui
         .add(small_btn("ช้าลง"))
         .on_hover_text("ให้เนื้อเพลงขึ้นช้าลง 0.5 วินาที")
@@ -170,14 +169,12 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
     {
         view.shared.shift_lyrics(&song.id, 1);
     }
-    let label = if song.lyrics_offset_ms == 0 {
-        text("จังหวะเนื้อ", 12.0, pal().muted)
-    } else {
-        text(format!("{offset:+.1} วิ"), 12.0, pal().accent)
-    };
+    let (label, hint) = timing_label(song.lyrics_offset_ms, song.lyrics_synced_ms);
+    let changed = song.lyrics_offset_ms != 0 || song.lyrics_synced_ms.is_some();
+    let color = if changed { pal().accent } else { pal().muted };
     if ui
-        .add(egui::Label::new(label).sense(Sense::click()))
-        .on_hover_text("กดเพื่อคืนค่าเดิม")
+        .add(egui::Label::new(text(label, 12.0, color)).sense(Sense::click()))
+        .on_hover_text(hint)
         .clicked()
     {
         view.shared.shift_lyrics(&song.id, 0);
@@ -188,6 +185,28 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
         .clicked()
     {
         view.shared.shift_lyrics(&song.id, -1);
+    }
+}
+
+/// What is between the timing buttons, and its hint: `offset_ms` was set by hand,
+/// `synced_ms` is the largest move of a line by the automatic timing.
+fn timing_label(offset_ms: i64, synced_ms: Option<i64>) -> (String, String) {
+    let secs = |ms: i64| format!("{:+.1} วิ", ms as f64 / 1000.0);
+    let synced = synced_ms.map(|ms| {
+        let most = secs(ms);
+        format!("ปรับเวลาเนื้อเพลงตามเสียงร้องให้แล้ว (มากสุด {most}) · ปิดได้ในหน้าตั้งค่า")
+    });
+    match (offset_ms, synced) {
+        (0, None) => ("จังหวะเนื้อ".into(), "กดเพื่อคืนค่าเดิม".into()),
+        (0, Some(hint)) => (format!("{} ปรับตามเสียงร้อง", icons::WAVEFORM), hint),
+        (by_hand, None) => (secs(by_hand), "กดเพื่อคืนค่าเดิม".into()),
+        (by_hand, Some(hint)) => (
+            format!("{} {}", icons::WAVEFORM, secs(by_hand)),
+            format!(
+                "{hint}\nเลื่อนเองเพิ่มอีก {} · กดเพื่อยกเลิกส่วนที่เลื่อนเอง",
+                secs(by_hand)
+            ),
+        ),
     }
 }
 
@@ -360,5 +379,21 @@ fn lyrics_view(
                 wrapped(ui, text(hint, 13.0, pal().muted));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_timing_label_tells_what_was_moved() {
+        let label = |offset, synced| timing_label(offset, synced).0;
+        assert_eq!(label(0, None), "จังหวะเนื้อ");
+        assert_eq!(label(-500, None), "-0.5 วิ");
+        let synced = format!("{} ปรับตามเสียงร้อง", icons::WAVEFORM);
+        assert_eq!(label(0, Some(600)), synced);
+        assert_eq!(label(500, Some(600)), format!("{} +0.5 วิ", icons::WAVEFORM));
+        assert!(timing_label(0, Some(600)).1.contains("+0.6 วิ"));
     }
 }

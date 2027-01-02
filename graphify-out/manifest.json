@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "src/model.rs": {
-    "mtime": 1798865577.5077925,
-    "seen": 1798866272.002128,
-    "ast_hash": "dbc425aad089bc2bf5ba2a81fb748e6e",
+    "mtime": 1798868124.7648892,
+    "seen": 1798868415.725727,
+    "ast_hash": "39af5abbbe3b5e6b4d390b224c86575d",
     "semantic_hash": ""
   },
   "src/server.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798865979.9171185,
-    "seen": 1798866272.002199,
-    "ast_hash": "653e6ffaabdbe7f1530ff569cd69dd5c",
+    "mtime": 1798868269.4167807,
+    "seen": 1798868415.7257879,
+    "ast_hash": "fe91a3992a995bc161759860aa2136aa",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
-    "mtime": 1798550874.8385317,
-    "seen": 1798866272.002083,
-    "ast_hash": "711722b1338aa46faa6bc7a173231906",
+    "mtime": 1798868342.381143,
+    "seen": 1798868415.7256901,
+    "ast_hash": "c01d0793f927454c9ebb24d2bedf8f77",
     "semantic_hash": ""
   },
   "src/gui/theme.rs": {
@@ -216,9 +216,9 @@
     "semantic_hash": ""
   },
   "src/state/lyrics.rs": {
-    "mtime": 1798118221.3313458,
-    "seen": 1798866272.002147,
-    "ast_hash": "8f8a42bee4888ae5b4ff953237dd960c",
+    "mtime": 1798868124.76605,
+    "seen": 1798868415.725743,
+    "ast_hash": "beb506bba704ba09abd8cd276b4bec1f",
     "semantic_hash": ""
   },
   "src/state/mod.rs": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/state/queue.rs": {
-    "mtime": 1798556358.526822,
-    "seen": 1798866272.002151,
-    "ast_hash": "89fcf0146069b398067c087fd1280e5c",
+    "mtime": 1798868124.7655547,
+    "seen": 1798868415.7257469,
+    "ast_hash": "8178acf746994d3a0b3ab2866e14c329",
     "semantic_hash": ""
   },
   "src/state/youtube.rs": {
@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "src/state/lyric_sync.rs": {
-    "mtime": 1798865979.9176116,
-    "seen": 1798866272.002146,
-    "ast_hash": "47060e643c4e08dfc1639cf270b9a66a",
+    "mtime": 1798868124.7665522,
+    "seen": 1798868415.725743,
+    "ast_hash": "ef001923985dc015309b3c3d3837f2de",
     "semantic_hash": ""
   }
 }

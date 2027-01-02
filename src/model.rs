@@ -305,6 +305,8 @@ pub struct Song {
     pub key: i32,
     /// Lyric timing correction; positive shows lines later.
     pub lyrics_offset_ms: i64,
+    /// The largest move of a line when they were timed by the vocal. `None`: they were not.
+    pub lyrics_synced_ms: Option<i64>,
     /// Set by the host to play this song next; the highest goes first.
     pub boost: Option<u64>,
     /// Set when YouTube refused the song: it waits behind all others, the

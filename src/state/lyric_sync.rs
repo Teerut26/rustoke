@@ -84,6 +84,13 @@ fn retimed(shown: &Lyrics, times: &[i64], now_ms: Option<i64>) -> Option<Lyrics>
     moved.then_some(lyrics)
 }
 
+/// How far the line that moved most is from where it was.
+fn largest_move(found: &Lyrics, shown: &Lyrics) -> Option<i64> {
+    let lines = found.synced.iter().zip(&shown.synced);
+    let moves = lines.map(|(a, b)| b.t_ms - a.t_ms);
+    moves.max_by_key(|ms| ms.abs()).filter(|ms| *ms != 0)
+}
+
 /// Put the lyrics of `song` at the times found. Returns whether any line moved.
 fn apply(song: &mut Song, track: &mut Track, position_secs: Option<f64>) -> bool {
     let Some(times) = &track.times else {
@@ -109,6 +116,7 @@ fn apply(song: &mut Song, track: &mut Track, position_secs: Option<f64>) -> bool
     }
     track.shown = Arc::new(lyrics);
     song.lyrics = track.shown.clone();
+    song.lyrics_synced_ms = largest_move(&track.found, &track.shown);
     true
 }
 
@@ -192,9 +200,7 @@ impl Shared {
             };
             if apply(song, track, position) && !track.logged {
                 track.logged = true;
-                let (found, shown) = (&track.found.synced, &track.shown.synced);
-                let moves = found.iter().zip(shown).map(|(a, b)| b.t_ms - a.t_ms);
-                let most = moves.max_by_key(|ms| ms.abs()).unwrap_or(0) as f64 / 1000.0;
+                let most = song.lyrics_synced_ms.unwrap_or(0) as f64 / 1000.0;
                 song_log(
                     &song.id,
                     format!("✓ ปรับเวลาเนื้อเพลงตามเสียงร้อง (มากสุด {most:+.1} วิ)"),
@@ -209,6 +215,7 @@ impl Shared {
             self.change_song(&id, |song| {
                 if Arc::ptr_eq(&song.lyrics, &track.shown) {
                     song.lyrics = track.found;
+                    song.lyrics_synced_ms = None;
                 }
             });
         }
@@ -336,11 +343,13 @@ mod tests {
         song.lyrics_offset_ms = 1500;
         let mut track = Track::new(&song.lyrics);
         assert!(!apply(&mut song, &mut track, Some(3.0)));
+        assert_eq!(song.lyrics_synced_ms, None);
         track.times = Some(vec![3000, 7000, 11_000]);
         // The first line is on screen at 2.5 s.
         assert!(apply(&mut song, &mut track, Some(3.0)));
         assert_eq!(song.lyrics_offset_ms, 0);
         assert_eq!(times(&song.lyrics), [2500, 7000, 11_000]);
+        assert_eq!(song.lyrics_synced_ms, Some(2000));
         // A later one is kept on top.
         song.lyrics_offset_ms = -500;
         assert!(!apply(&mut song, &mut track, Some(3.0)));

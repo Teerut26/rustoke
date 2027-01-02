@@ -66,6 +66,7 @@ impl Shared {
             song.lyrics = Arc::new(lyrics);
             song.translation = None;
             song.lyrics_offset_ms = 0;
+            song.lyrics_synced_ms = None;
         });
         found.then_some(()).ok_or_else(|| SONG_GONE.to_string())
     }
