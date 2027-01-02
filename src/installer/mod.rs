@@ -21,7 +21,7 @@ pub use ffmpeg::ensure_ffmpeg_ready;
 pub use lyric_sync::ensure_lyric_sync_ready;
 pub use paths::{app_data_dir, resolve_cloudflared, resolve_ffmpeg};
 use process::or_cancelled;
-pub use sing::{ensure_beat_ready, ensure_separation_ready, remove_damaged};
+pub use sing::{ensure_beat_ready, ensure_openthai_ready, ensure_separation_ready, remove_damaged};
 pub use soundfont::ensure_soundfont_ready;
 
 /// Something the installer can set up.

@@ -1,11 +1,13 @@
 //! Times lyrics by the vocal of their song: TinyASR
 //! (<https://github.com/dkaraush/tinyasr>, Apache-2.0) listens to the separated vocal,
 //! and what it heard is matched to the lyrics (`align`). Only times change, never words.
-//! Songs without lyrics get what was heard instead (`phrases`).
+//! Songs without lyrics get what was heard instead (`phrases`), in Thai also by a larger
+//! model (`openthai`).
 //! `state::lyric_sync` decides what to listen to next.
 
 mod align;
 pub mod files;
+pub mod openthai;
 mod phrases;
 
 use tinyasr::{DEFAULT_BEAM, Models, SAMPLE_RATE, Transcription};
@@ -14,9 +16,7 @@ use crate::model::{LyricLine, Lyrics};
 use crate::score::Resampler;
 
 pub use align::{Letter, line_times, place};
-#[cfg(test)]
-pub use phrases::Word;
-pub use phrases::{LEAD_SECS, Phrase, WINDOW_SECS, lines};
+pub use phrases::{LEAD_SECS, Phrase, WINDOW_SECS, Word, lines};
 
 /// The vocal is listened to in parts this long.
 pub const PART_SECS: f64 = 12.0;
@@ -78,6 +78,46 @@ impl Tongue {
         }
         (words > 0 && f64::from(common as u32) >= COMMON_SHARE * f64::from(words as u32))
             .then_some(Self::English)
+    }
+}
+
+/// What writes down Thai songs without lyrics. TinyASR does everything else.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Writer {
+    #[default]
+    OpenThai,
+    TinyAsr,
+}
+
+impl Writer {
+    pub const ALL: [Self; 2] = [Self::OpenThai, Self::TinyAsr];
+
+    /// Its name in the saved settings.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::OpenThai => "openthai2.1-asr-edge",
+            Self::TinyAsr => "tinyasr",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|writer| writer.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OpenThai => "OpenThai 2.1 ASR Edge",
+            Self::TinyAsr => "TinyASR",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::OpenThai => {
+                "โมเดลภาษาไทยโดย iApp Technology · ดาวน์โหลดราว 141 MB ใช้แรมราว 0.5 GB ระหว่างทำเนื้อ · เพลงอังกฤษใช้ TinyASR ให้เอง"
+            }
+            Self::TinyAsr => "เล็กและเบา ดาวน์โหลดราว 35 MB ต่อภาษา ใช้ได้ทั้งเพลงไทยและอังกฤษ",
+        }
     }
 }
 
@@ -156,6 +196,12 @@ fn resampled(rate: u32, vocal: &[f32]) -> Vec<f32> {
     sound
 }
 
+/// For a recognizer. The rest is for separating the vocal and drawing the lyrics.
+fn threads() -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    if cores >= 4 { 2 } else { 1 }
+}
+
 /// The recognizer for one language, loaded.
 pub struct Ear {
     models: Models,
@@ -166,9 +212,7 @@ impl Ear {
     pub fn load(tongue: Tongue) -> Result<Self, String> {
         let (words, voice) = (files::words(tongue).path(), files::VOICE.path());
         let mut models = Models::load_file(words, voice)?;
-        // The rest is for separating the vocal and drawing the lyrics.
-        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        models.set_threads(if cores >= 4 { 2 } else { 1 });
+        models.set_threads(threads());
         Ok(Self { models, tongue })
     }
 

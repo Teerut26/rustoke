@@ -13,11 +13,11 @@ use super::pipeline::song_log;
 use super::queue::{Inner, rr_order};
 use crate::installer;
 use crate::lyric_sync::{
-    Ear, LEAD_SECS, Language, Letter, PAD_SECS, PART_SECS, Phrase, Tongue, WINDOW_SECS, files,
-    guessed, line_times, lines, place,
+    Ear, LEAD_SECS, Language, Letter, PAD_SECS, PART_SECS, Phrase, Tongue, WINDOW_SECS, Writer,
+    files, guessed, line_times, lines, openthai, place,
 };
 use crate::model::{Heard, LyricLine, Lyrics, Song};
-use crate::sing::Stems;
+use crate::sing::{self, Stems};
 
 const POLL: Duration = Duration::from_millis(100);
 const RETRY: Duration = Duration::from_secs(20);
@@ -108,6 +108,7 @@ struct Track {
     language: Language,
     /// Until when its sound told nothing about the language.
     unclear_until: f64,
+    writer: Writer,
     work: Work,
     /// In seconds.
     length: f64,
@@ -116,7 +117,7 @@ struct Track {
 }
 
 impl Track {
-    fn new(song: &Song, length: f64) -> Self {
+    fn new(song: &Song, length: f64, writer: Writer) -> Self {
         let lyrics = &song.lyrics;
         let of = |tongue: Option<Tongue>| tongue.map_or(Language::Other, Language::Known);
         let (language, work) = if !lyrics.synced.is_empty() {
@@ -136,6 +137,7 @@ impl Track {
             shown: lyrics.clone(),
             language,
             unclear_until: 0.0,
+            writer,
             work,
             length,
             logged: false,
@@ -145,6 +147,14 @@ impl Track {
 
     fn moves(&self) -> bool {
         matches!(self.work, Work::Move { .. })
+    }
+
+    /// Use `writer` from now on. Returns whether what is written has to be written again.
+    fn write_with(&mut self, writer: Writer) -> bool {
+        let other = self.writer != writer;
+        self.writer = writer;
+        let thai = self.language == Language::Known(Tongue::Thai);
+        other && thai && matches!(self.work, Work::Write { .. })
     }
 
     /// Nothing will come of it.
@@ -171,9 +181,15 @@ impl Track {
                 let part = parts.find(|part| !heard.contains_key(part))?;
                 Some(Task::Part(tongue, part))
             }
-            Work::Time { heard, .. } | Work::Write { heard } => heard
-                .next(from, self.length, WINDOW_SECS)
-                .map(|(span, last)| Task::Phrases(tongue, span, last)),
+            Work::Time { heard, .. } | Work::Write { heard } => {
+                let writes = matches!(self.work, Work::Write { .. });
+                let by = match (tongue, self.writer) {
+                    (Tongue::Thai, Writer::OpenThai) if writes => By::OpenThai,
+                    _ => By::TinyAsr(tongue),
+                };
+                let (span, last) = heard.next(from, self.length, WINDOW_SECS)?;
+                Some(Task::Phrases(by, span, last))
+            }
         }
     }
 
@@ -279,6 +295,20 @@ fn show_made(song: &mut Song, track: &mut Track) {
     }
 }
 
+/// Write the lyrics of `song` again from nothing.
+fn start_over(song: &mut Song, track: &mut Track) {
+    if !Arc::ptr_eq(&song.lyrics, &track.shown) {
+        return;
+    }
+    let heard = Listened::default();
+    track.work = Work::Write { heard };
+    track.failed = false;
+    track.shown = track.found.clone();
+    song.lyrics = track.found.clone();
+    song.lyrics_heard = Some(Heard::Writing);
+    song.translation = None;
+}
+
 /// `shown` with its lines at `times`, or `None` if that changes nothing. `now_ms`: the time
 /// in the lyrics while the song plays. Lines shown by then stay, and none moves into the past.
 fn retimed(shown: &Lyrics, times: &[i64], now_ms: Option<i64>) -> Option<Lyrics> {
@@ -343,6 +373,7 @@ fn apply(song: &mut Song, track: &mut Track, position_secs: Option<f64>) -> bool
 struct Wanted {
     moving: bool,
     writing: bool,
+    writer: Writer,
 }
 
 /// How long `song` is, if its lyrics can be worked on: its vocal is separated, and no
@@ -376,7 +407,7 @@ fn follow(inner: &mut Inner, tracks: &mut HashMap<String, Track>, wanted: Wanted
         let Some(length) = length(song, wanted) else {
             continue;
         };
-        let track = Track::new(song, length);
+        let track = Track::new(song, length, wanted.writer);
         if matches!(track.work, Work::Write { .. }) && !track.is_hopeless() {
             song.lyrics_heard = Some(Heard::Writing);
         }
@@ -384,19 +415,28 @@ fn follow(inner: &mut Inner, tracks: &mut HashMap<String, Track>, wanted: Wanted
     }
 }
 
+/// What listens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum By {
+    TinyAsr(Tongue),
+    OpenThai,
+}
+
 /// Something to listen to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Task {
     Part(Tongue, usize),
     /// From one second to another, and whether the next was listened to or is the end.
-    Phrases(Tongue, (f64, f64), bool),
+    Phrases(By, (f64, f64), bool),
     Language(f64, f64),
 }
 
 impl Task {
-    fn tongue(self) -> Option<Tongue> {
+    /// What has to listen, or `None` for what tells languages apart.
+    fn by(self) -> Option<By> {
         match self {
-            Task::Part(tongue, _) | Task::Phrases(tongue, ..) => Some(tongue),
+            Task::Part(tongue, _) => Some(By::TinyAsr(tongue)),
+            Task::Phrases(by, ..) => Some(by),
             Task::Language(..) => None,
         }
     }
@@ -406,9 +446,9 @@ impl Task {
         let middle = |start: f64, end: f64| (start + end) / 2.0;
         match self {
             Task::Part(..) => None,
-            Task::Phrases(tongue, (start, end), _) => {
+            Task::Phrases(by, (start, end), _) => {
                 let span = (start, middle(start, end));
-                Some(Task::Phrases(tongue, span, false))
+                Some(Task::Phrases(by, span, false))
             }
             Task::Language(start, end) => Some(Task::Language(start, middle(start, end))),
         }
@@ -442,11 +482,67 @@ struct Job {
     lines: Arc<Vec<LyricLine>>,
 }
 
+/// The recognizers, each loaded once it is needed.
+#[derive(Default)]
+struct Ears {
+    tiny: Option<Ear>,
+    openthai: Option<openthai::Worker>,
+}
+
+impl Ears {
+    /// Have what `by` needs loaded. Files that it cannot be loaded from are deleted.
+    fn load(&mut self, by: Option<By>) -> Result<(), String> {
+        match by {
+            Some(By::TinyAsr(tongue)) => {
+                if self.tiny.as_ref().is_none_or(|ear| ear.tongue != tongue) {
+                    self.tiny = None;
+                    let ear = Ear::load(tongue);
+                    self.tiny = Some(ear.inspect_err(|_| files::remove(Some(tongue)))?);
+                }
+            }
+            Some(By::OpenThai) if self.openthai.is_none() => {
+                let worker = openthai::Worker::start();
+                self.openthai = Some(worker.inspect_err(|_| {
+                    installer::remove_damaged(files::openthai_plan());
+                })?);
+            }
+            Some(By::OpenThai) | None => {}
+        }
+        Ok(())
+    }
+}
+
+fn installed(by: Option<By>) -> bool {
+    match by {
+        Some(By::OpenThai) => files::openthai_installed(),
+        Some(By::TinyAsr(tongue)) => files::installed(Some(tongue)),
+        None => files::installed(None),
+    }
+}
+
+async fn install(shared: &Shared, by: Option<By>) -> Result<(), String> {
+    let tongue = match by {
+        Some(By::OpenThai) => {
+            return installer::ensure_openthai_ready(shared, &shared.shutdown).await;
+        }
+        Some(By::TinyAsr(tongue)) => Some(tongue),
+        None => None,
+    };
+    installer::ensure_lyric_sync_ready(shared, tongue, &shared.shutdown).await
+}
+
 impl Job {
-    /// `ear` understands the language of the task, if it has one.
-    fn run(self, ear: Option<&Ear>) -> Result<Found, String> {
+    /// `ears` have what the task needs.
+    fn run(self, ears: &mut Ears) -> Result<Found, String> {
         let (vocal, rate) = (self.vocal?, self.stems.rate);
-        match (self.task, ear) {
+        if let (Task::Phrases(By::OpenThai, span, last), Some(worker)) =
+            (self.task, &mut ears.openthai)
+        {
+            let heard = worker.phrases(span, last, rate, &vocal);
+            let (phrases, end) = heard.inspect_err(|_| ears.openthai = None)?;
+            return Ok(Found::Phrases(phrases, end));
+        }
+        match (self.task, &ears.tiny) {
             (Task::Part(_, part), Some(ear)) => {
                 let letters = ear.hear(part, rate, &vocal, &self.lines)?;
                 Ok(Found::Letters(letters))
@@ -535,6 +631,15 @@ impl Shared {
         }
     }
 
+    /// Write lyrics again that another writer made.
+    fn change_lyric_writer(&self, tracks: &mut HashMap<String, Track>, writer: Writer) {
+        for (id, track) in tracks {
+            if track.write_with(writer) {
+                self.change_song(id, |song| start_over(song, track));
+            }
+        }
+    }
+
     /// Give songs the lyrics back as they were found, where that is not wanted any more.
     fn undo_lyrics(&self, tracks: &mut HashMap<String, Track>, wanted: Wanted) {
         let unwanted = |track: &Track| {
@@ -557,17 +662,26 @@ impl Shared {
 
 /// Runs until the program closes. Blocking: needs its own thread.
 pub fn lyric_sync_loop(shared: &Arc<Shared>, runtime: &tokio::runtime::Handle) {
-    let mut ear: Option<Ear> = None;
+    let mut ears = Ears::default();
     let mut tracks: HashMap<String, Track> = HashMap::new();
     let mut last_used = Instant::now();
     while !shared.shutdown.is_cancelled() {
         let wanted = Wanted {
             moving: shared.lyric_sync(),
             writing: shared.lyric_writing(),
+            writer: if sing::files::supported() {
+                shared.lyric_writer()
+            } else {
+                Writer::TinyAsr
+            },
         };
         shared.undo_lyrics(&mut tracks, wanted);
+        shared.change_lyric_writer(&mut tracks, wanted.writer);
+        if !wanted.writing || wanted.writer != Writer::OpenThai {
+            ears.openthai = None;
+        }
         if !wanted.moving && !wanted.writing {
-            ear = None;
+            ears.tiny = None;
             thread::sleep(POLL);
             continue;
         }
@@ -582,37 +696,27 @@ pub fn lyric_sync_loop(shared: &Arc<Shared>, runtime: &tokio::runtime::Handle) {
         shared.apply_lyric_times(&mut tracks);
         let Some(job) = next_job(&songs, &tracks) else {
             if last_used.elapsed() > IDLE {
-                ear = None;
+                ears = Ears::default();
             }
             thread::sleep(POLL);
             continue;
         };
         last_used = Instant::now();
-        let tongue = job.task.tongue();
-        if !files::installed(tongue) {
-            let ready = installer::ensure_lyric_sync_ready(shared, tongue, &shared.shutdown);
-            if let Err(e) = runtime.block_on(ready) {
+        let by = job.task.by();
+        if !installed(by) {
+            if let Err(e) = runtime.block_on(install(shared, by)) {
                 eprintln!("[lyric-sync] เตรียมตัวฟังเสียงร้องไม่สำเร็จ: {e}");
                 wait_after_failure(shared);
             }
             continue;
         }
-        if let Some(tongue) = tongue
-            && ear.as_ref().is_none_or(|ear| ear.tongue != tongue)
-        {
-            ear = None;
-            match Ear::load(tongue) {
-                Ok(loaded) => ear = Some(loaded),
-                Err(e) => {
-                    eprintln!("[lyric-sync] เปิดตัวฟังเสียงร้องไม่สำเร็จ: {e}");
-                    files::remove(Some(tongue));
-                    wait_after_failure(shared);
-                    continue;
-                }
-            }
+        if let Err(e) = ears.load(by) {
+            eprintln!("[lyric-sync] เปิดตัวฟังเสียงร้องไม่สำเร็จ: {e}");
+            wait_after_failure(shared);
+            continue;
         }
         let (song_id, task) = (job.song_id.clone(), job.task);
-        let found = job.run(ear.as_ref());
+        let found = job.run(&mut ears);
         let Some(track) = tracks.get_mut(&song_id) else {
             continue;
         };
@@ -664,6 +768,7 @@ mod tests {
     const ALL: Wanted = Wanted {
         moving: true,
         writing: true,
+        writer: Writer::TinyAsr,
     };
 
     fn lyrics(times: &[i64]) -> Arc<Lyrics> {
@@ -702,7 +807,7 @@ mod tests {
         let mut song = song(1, "a", SongStatus::Ready);
         song.lyrics = lyrics(&[1000, 5000, 9000]);
         song.lyrics_offset_ms = 1500;
-        let mut track = Track::new(&song, 20.0);
+        let mut track = Track::new(&song, 20.0, Writer::TinyAsr);
         assert!(!apply(&mut song, &mut track, Some(3.0)));
         assert_eq!(song.lyrics_heard, None);
         track.work = Work::Move {
@@ -780,6 +885,7 @@ mod tests {
             text: text.into(),
             start,
             end: start + 2.0,
+            join: false,
         }];
         Phrase { words }
     }
@@ -818,7 +924,7 @@ mod tests {
         assert_eq!(song.lyrics_heard, Some(Heard::Writing));
 
         // From where it plays, then the start.
-        let thai = Tongue::Thai;
+        let thai = By::TinyAsr(Tongue::Thai);
         assert_eq!(
             track.next(30.0),
             Some(Task::Phrases(thai, (30.0, 50.0), false))
@@ -857,6 +963,55 @@ mod tests {
     }
 
     #[test]
+    fn another_writer_starts_thai_lyrics_over() {
+        let openthai = Wanted {
+            writer: Writer::OpenThai,
+            ..ALL
+        };
+        let (mut inner, mut tracks, dir) = playing(Lyrics::default());
+        follow(&mut inner, &mut tracks, openthai);
+        let track = tracks.get_mut("id-1").unwrap();
+        let song = inner.current.as_mut().unwrap();
+        let all = Some(Task::Phrases(By::OpenThai, (0.0, 20.0), false));
+        assert_eq!(track.next(0.0), all);
+        track.add_phrases((0.0, 60.0), vec![phrase(5.0, "หนึ่ง")]);
+        show_made(song, track);
+        assert_eq!(song.lyrics_heard, Some(Heard::Written));
+        // The same one changes nothing.
+        assert!(!track.write_with(Writer::OpenThai));
+        assert!(track.write_with(Writer::TinyAsr));
+        start_over(song, track);
+        assert!(song.lyrics.is_empty());
+        assert_eq!(song.lyrics_heard, Some(Heard::Writing));
+        let thai = By::TinyAsr(Tongue::Thai);
+        let all = Some(Task::Phrases(thai, (0.0, 20.0), false));
+        assert_eq!(track.next(0.0), all);
+
+        // Lyrics somebody picked stay.
+        song.lyrics = lyrics(&[1000]);
+        start_over(song, track);
+        assert_eq!(times(&song.lyrics), [1000]);
+
+        // English is always written by the same one.
+        track.language = Language::Known(Tongue::English);
+        assert!(!track.write_with(Writer::OpenThai));
+        let english = By::TinyAsr(Tongue::English);
+        let all = Some(Task::Phrases(english, (0.0, 20.0), false));
+        assert_eq!(track.next(0.0), all);
+        std::fs::remove_dir_all(dir).unwrap();
+
+        // So is giving times to lyrics that are known.
+        let (mut inner, mut tracks, dir) = playing(Lyrics {
+            synced: Vec::new(),
+            plain: Some("ลมอ่อนพัดโชยมา".into()),
+        });
+        follow(&mut inner, &mut tracks, openthai);
+        let all = Some(Task::Phrases(thai, (0.0, 20.0), false));
+        assert_eq!(tracks["id-1"].next(0.0), all);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn less_is_listened_to_while_little_is_separated() {
         let (mut inner, mut tracks, dir) = playing(Lyrics::default());
         follow(&mut inner, &mut tracks, ALL);
@@ -867,7 +1022,7 @@ mod tests {
         assert_eq!(task(), None);
         let regions = |secs: f64| (secs * f64::from(stems.rate)) as usize / stems.step() + 1;
         stems.fake(0..regions(10.0), 0.1);
-        let thai = Tongue::Thai;
+        let thai = By::TinyAsr(Tongue::Thai);
         assert_eq!(task(), Some(Task::Phrases(thai, (0.0, 10.0), false)));
         stems.fake(0..regions(20.0), 0.1);
         assert_eq!(task(), Some(Task::Phrases(thai, (0.0, 20.0), false)));

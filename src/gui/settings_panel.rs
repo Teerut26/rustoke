@@ -11,6 +11,7 @@ use egui_phosphor::regular as icons;
 use super::theme::*;
 use super::widgets::*;
 use super::{View, lyric_controls, sound_controls};
+use crate::lyric_sync::Writer;
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
@@ -233,6 +234,24 @@ fn lyric_writing_section(ui: &mut Ui, view: &View) {
         && let Err(error) = view.shared.set_lyric_writing(on)
     {
         eprintln!("[settings] {error}");
+    }
+    if on {
+        ui.add_space(4.0);
+        ui.label(text("โมเดลสำหรับเพลงไทย", 12.5, pal().muted));
+        let current = view.shared.lyric_writer();
+        for writer in Writer::ALL {
+            let label = text(writer.label(), 12.5, pal().text);
+            if ui.radio(writer == current, label).clicked()
+                && writer != current
+                && let Err(error) = view.shared.set_lyric_writer(writer)
+            {
+                eprintln!("[settings] {error}");
+            }
+        }
+        ui.add_space(4.0);
+        wrapped(ui, text(current.description(), 12.0, pal().muted));
+        let hint = "เปลี่ยนแล้วจะเขียนเนื้อใหม่ให้เพลงที่เล่นอยู่และเพลงในคิวทันที · ครั้งแรกที่ใช้แต่ละโมเดลต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลด";
+        wrapped(ui, text(hint, 12.0, pal().dim));
     }
     ui.add_space(4.0);
     let hint = "AI ในเครื่องฟังเสียงร้องแล้วเขียนเนื้อให้ อาจมีคำเพี้ยนหรือหายบ้าง โดยเฉพาะเพลงไทย · ถ้าเจอเนื้อที่ไม่มีเวลา จะใช้คำเดิมแล้วใส่เวลาให้ · เพลงไทยและอังกฤษในโหมดคาราโอเกะ";

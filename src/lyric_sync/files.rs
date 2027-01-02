@@ -1,9 +1,11 @@
-//! The TinyASR models, each pinned to its SHA-256. `installer::lyric_sync` downloads them.
+//! The TinyASR models, each pinned to its SHA-256, which `installer::lyric_sync` downloads,
+//! and those of OpenThai, which `installer::sing` does.
 
 use std::path::PathBuf;
 
 use super::Tongue;
 use crate::installer::app_data_dir;
+use crate::sing::files as onnx;
 
 /// A gzipped file to download.
 #[derive(Debug)]
@@ -49,7 +51,7 @@ const ENGLISH: Asset = Asset {
 
 impl Asset {
     pub fn path(&self) -> PathBuf {
-        app_data_dir().join("lyric-sync").join(self.file)
+        path(self.file)
     }
 
     /// The file is there at its size. Its hash is checked as it is downloaded.
@@ -57,6 +59,64 @@ impl Asset {
         let found = self.path().metadata();
         found.is_ok_and(|m| m.is_file() && m.len() == self.size)
     }
+}
+
+fn path(file: &str) -> PathBuf {
+    app_data_dir().join("lyric-sync").join(file)
+}
+
+/// A file of OpenThai2.1 ASR Edge.
+pub struct OpenThai(pub onnx::Asset);
+
+impl OpenThai {
+    pub fn path(&self) -> PathBuf {
+        path(self.0.file)
+    }
+}
+
+macro_rules! openthai {
+    ($remote:literal, $file:literal, $size:literal, $sha256:literal) => {
+        OpenThai(onnx::Asset {
+            file: $file,
+            url: concat!(
+                "https://huggingface.co/iapp/OpenThai2.1-ASR-Edge-20261205/resolve/3791e157165e9f72d1c7010858de5228203be860/onnx/",
+                $remote
+            ),
+            entry: None,
+            size: $size,
+            download: $size,
+            sha256: $sha256,
+        })
+    };
+}
+
+pub const OPENTHAI_ENCODER: OpenThai = openthai!(
+    "encoder.onnx",
+    "openthai2.1-edge-encoder.onnx",
+    115_283_854,
+    "8a0ea0e3d1b840b69cbc2feeabbf00e11a7c15ca9acc5928b88788cdaa7917e1"
+);
+pub const OPENTHAI_DECODER: OpenThai = openthai!(
+    "decoder_joint.onnx",
+    "openthai2.1-edge-decoder.onnx",
+    25_941_828,
+    "e6639872668e2707c9af28f59abca759940e5b5d308972df3fa077d25456c9e2"
+);
+pub const OPENTHAI_TOKENS: OpenThai = openthai!(
+    "tokenizer.model",
+    "openthai2.1-edge-tokenizer.model",
+    41_929,
+    "c822212df292d1f21ed12733a45e5c6dc646e9cb566026f88f47ec7827b6f3a6"
+);
+
+/// Every file OpenThai needs, and where it goes. It uses the runtime of separation.
+pub fn openthai_plan() -> Vec<(PathBuf, onnx::Asset)> {
+    let files = [OPENTHAI_ENCODER, OPENTHAI_DECODER, OPENTHAI_TOKENS];
+    onnx::with_runtime(files.map(|file| (file.path(), file.0)))
+}
+
+pub fn openthai_installed() -> bool {
+    onnx::all_in_place(&openthai_plan())
 }
 
 /// Tells languages apart.

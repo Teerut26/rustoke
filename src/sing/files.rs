@@ -162,7 +162,7 @@ pub fn beat_model_path() -> PathBuf {
 
 /// Every file the beat counter needs, and where it goes.
 pub fn beat_plan() -> Vec<(PathBuf, Asset)> {
-    with_runtime(beat_model_path(), BEAT_MODEL)
+    with_runtime([(beat_model_path(), BEAT_MODEL)])
 }
 
 /// Every file `model` needs, and where it goes.
@@ -175,17 +175,18 @@ pub fn plan(model: &Model) -> Vec<(PathBuf, Asset)> {
         download: model.size,
         sha256: model.sha256,
     };
-    with_runtime(model_path(model), weights)
+    with_runtime([(model_path(model), weights)])
 }
 
-fn with_runtime(path: PathBuf, weights: Asset) -> Vec<(PathBuf, Asset)> {
+/// What a model needs, whose own files are `model`.
+pub fn with_runtime(model: impl IntoIterator<Item = (PathBuf, Asset)>) -> Vec<(PathBuf, Asset)> {
     let Some(runtime) = &RUNTIME else {
         return Vec::new();
     };
     let runtime = runtime.assets.iter();
     runtime
         .map(|asset| (runtime_dir().join(asset.file), *asset))
-        .chain([(path, weights)])
+        .chain(model)
         .collect()
 }
 
@@ -203,7 +204,7 @@ pub fn beat_installed() -> bool {
     all_in_place(&beat_plan())
 }
 
-fn all_in_place(plan: &[(PathBuf, Asset)]) -> bool {
+pub fn all_in_place(plan: &[(PathBuf, Asset)]) -> bool {
     supported() && plan.iter().all(|(path, asset)| in_place(path, asset))
 }
 

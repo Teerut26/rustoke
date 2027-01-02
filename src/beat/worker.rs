@@ -112,32 +112,18 @@ impl Model {
 struct LogMel {
     fft: Arc<dyn RealToComplex<f32>>,
     window: Vec<f32>,
-    /// For each band, its first bin and the weights from there on.
-    bands: Vec<(usize, Vec<f32>)>,
+    bands: Vec<Band>,
 }
 
 impl LogMel {
     fn new() -> Self {
         let turn = 2.0 * std::f32::consts::PI / N_FFT as f32;
-        let (low, high) = (to_mel(LOWEST_HZ), to_mel(HIGHEST_HZ));
-        let edge = |i: usize| to_hz(low + (high - low) * i as f64 / (BANDS + 1) as f64);
-        let hz = |bin: usize| bin as f64 * f64::from(MODEL_RATE) / N_FFT as f64;
-        let bands = (0..BANDS).map(|band| {
-            let (from, top, to) = (edge(band), edge(band + 1), edge(band + 2));
-            let weight =
-                |bin: usize| ((hz(bin) - from) / (top - from)).min((to - hz(bin)) / (to - top));
-            let mut bins = (0..=N_FFT / 2).filter(|&bin| weight(bin) > 0.0);
-            let first = bins.next().unwrap_or(0);
-            let count = bins.count() + 1;
-            let weights = (first..first + count).map(|bin| weight(bin).max(0.0) as f32);
-            (first, weights.collect())
-        });
         Self {
             fft: RealFftPlanner::new().plan_fft_forward(N_FFT),
             window: (0..N_FFT)
                 .map(|i| 0.5 - 0.5 * (turn * i as f32).cos())
                 .collect(),
-            bands: bands.collect(),
+            bands: mel_bands(MODEL_RATE, N_FFT, BANDS, (LOWEST_HZ, HIGHEST_HZ)),
         }
     }
 
@@ -159,14 +145,44 @@ impl LogMel {
                 *value = sound[from.clamp(0, last) as usize] * self.window[i];
             }
             let _ = self.fft.process(&mut frame, &mut bins);
-            out.extend(self.bands.iter().map(|(first, weights)| {
-                let bins = bins[*first..].iter().zip(weights);
+            out.extend(self.bands.iter().map(|band| {
+                let bins = bins[band.first..].iter().zip(&band.weights);
                 let sum: f32 = bins.map(|(bin, weight)| bin.norm() * weight).sum();
                 (1000.0 * sum * scale).ln_1p()
             }));
         }
         out
     }
+}
+
+/// One band of a mel spectrogram.
+pub struct Band {
+    /// Its first bin, and the weights from there on.
+    pub first: usize,
+    pub weights: Vec<f32>,
+    pub width_hz: f64,
+}
+
+/// `count` triangles between two frequencies, evenly spread on Slaney's scale.
+pub fn mel_bands(rate: u32, n_fft: usize, count: usize, (low, high): (f64, f64)) -> Vec<Band> {
+    let (low, high) = (to_mel(low), to_mel(high));
+    let edge = |i: usize| to_hz(low + (high - low) * i as f64 / (count + 1) as f64);
+    let hz = |bin: usize| bin as f64 * f64::from(rate) / n_fft as f64;
+    let band = |band: usize| {
+        let (from, top, to) = (edge(band), edge(band + 1), edge(band + 2));
+        let weight =
+            |bin: usize| ((hz(bin) - from) / (top - from)).min((to - hz(bin)) / (to - top));
+        let mut bins = (0..=n_fft / 2).filter(|&bin| weight(bin) > 0.0);
+        let first = bins.next().unwrap_or(0);
+        let count = bins.count() + 1;
+        let weights = (first..first + count).map(|bin| weight(bin).max(0.0) as f32);
+        Band {
+            first,
+            weights: weights.collect(),
+            width_hz: to - from,
+        }
+    };
+    (0..count).map(band).collect()
 }
 
 const MEL_HZ: f64 = 200.0 / 3.0;

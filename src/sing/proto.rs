@@ -2,7 +2,8 @@
 //! Little-endian. The worker first answers with `READY` (or `ERROR`). Each request is one
 //! stereo segment, planar (all of the left channel, then the right), at the song's rate.
 //! The answer is the segment's vocal, the same length and layout. The beat worker
-//! (`crate::beat`) talks the same way, but answers two values for each of its frames.
+//! (`crate::beat`) talks the same way, but answers two values for each of its frames, and so
+//! does the one that writes lyrics (`crate::lyric_sync::openthai`), for each token.
 
 use std::io::{self, Read, Write};
 

@@ -49,6 +49,8 @@ ureq = { version = "3", default-features = false, features = ["native-tls", "jso
 uuid = { version = "1", features = ["v4"] }
 # Song covers.
 zune-jpeg = "0.5"
+# Finds the words in Thai lyrics written from the vocal.
+icu_segmenter = "2.4"
 
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }

@@ -18,18 +18,20 @@ use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use super::client::{Ep, Planar};
 use super::{MODEL_RATE, Model, SEGMENT, proto};
 use crate::beat::worker as beat;
+use crate::lyric_sync::openthai;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub const FLAG: &str = "--sing-worker";
 
-/// Run a worker, for separation or for beats, if the app was started as one. Never
+/// Run a worker, for separation, beats or lyrics, if the app was started as one. Never
 /// returns then.
 pub fn run_if_asked() {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let work = match args.first().and_then(|a| a.to_str()) {
         Some(FLAG) => main,
         Some(beat::FLAG) => beat::main,
+        Some(openthai::FLAG) => openthai::main,
         _ => return,
     };
     lower_priority();

@@ -32,7 +32,7 @@ use state::{Cmd, Shared};
 use tokio::sync::mpsc;
 
 fn main() {
-    // Started by this program itself, to separate vocals or to find beats.
+    // Started by this program itself, to separate vocals, find beats or write lyrics.
     sing::worker::run_if_asked();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().skip(1).any(|a| a == "--help" || a == "-h") {

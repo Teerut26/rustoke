@@ -36,6 +36,7 @@ use crate::audio::{EngineHandle, EqSetting, Normalize};
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::lyric_style::{LyricLook, LyricStyle};
+use crate::lyric_sync::Writer;
 use crate::media::Deps;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::video::{VideoPlayer, VideoQuality};
@@ -140,6 +141,7 @@ pub struct Shared {
     beat_counter: AtomicBool,
     lyric_sync: AtomicBool,
     lyric_writing: AtomicBool,
+    lyric_writer: Mutex<Writer>,
     stage_qr: AtomicBool,
     scoring: scoring::Scoring,
     microphone: microphone::Microphone,
@@ -227,6 +229,7 @@ impl Shared {
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             lyric_sync: AtomicBool::new(!config::load_saved_lyric_sync_off()),
             lyric_writing: AtomicBool::new(!config::load_saved_lyric_writing_off()),
+            lyric_writer: Mutex::new(config::load_saved_lyric_writer()),
             stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
             equalizer: Mutex::new(EqSetting::default()),
             normalize: Mutex::default(),
@@ -378,6 +381,19 @@ impl Shared {
     pub fn set_lyric_writing(&self, on: bool) -> Result<(), String> {
         config::save_lyric_writing_off(!on)?;
         self.lyric_writing.store(on, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// What writes the lyrics of Thai songs that have none.
+    pub fn lyric_writer(&self) -> Writer {
+        *self.lyric_writer.lock().unwrap()
+    }
+
+    /// Persist another one. Lyrics written for the song playing and those waiting are
+    /// written again.
+    pub fn set_lyric_writer(&self, writer: Writer) -> Result<(), String> {
+        config::save_lyric_writer(writer)?;
+        *self.lyric_writer.lock().unwrap() = writer;
         Ok(())
     }
 

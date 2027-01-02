@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::process::{Download, TempDir, failed, or_cancelled};
 use super::{InstallError, Tool, set_progress};
+use crate::lyric_sync::files::openthai_plan;
 use crate::sing::Model;
 use crate::sing::files::{self, Asset};
 use crate::state::Shared;
@@ -30,11 +31,12 @@ pub(super) async fn install(
     model: &'static Model,
     cancel: &CancellationToken,
 ) -> Result<(), InstallError> {
-    fetch(shared, files::plan(model), cancel).await
+    fetch(shared, Tool::Separation, files::plan(model), cancel).await
 }
 
 async fn fetch(
     shared: &Shared,
+    tool: Tool,
     mut missing: Vec<(PathBuf, Asset)>,
     cancel: &CancellationToken,
 ) -> Result<(), InstallError> {
@@ -53,7 +55,7 @@ async fn fetch(
         match asset.entry {
             Some(entry) => {
                 let message = format!("กำลังดาวน์โหลด {}...", asset.file);
-                set_progress(shared, Tool::Separation, &message, from);
+                set_progress(shared, tool, &message, from);
                 let bytes = fetch_entry(&shared.http, &asset, entry, cancel).await?;
                 fs::write(&part, bytes)
                     .await
@@ -61,7 +63,7 @@ async fn fetch(
             }
             None => {
                 Download {
-                    tool: Tool::Separation,
+                    tool,
                     label: asset.file,
                     url: asset.url,
                     progress: from..from + share,
@@ -106,7 +108,16 @@ pub async fn ensure_separation_ready(
 /// The same for the beat counter.
 pub async fn ensure_beat_ready(shared: &Shared, cancel: &CancellationToken) -> Result<(), String> {
     let _guard = or_cancelled(cancel, shared.install_lock.lock()).await?;
-    Ok(fetch(shared, files::beat_plan(), cancel).await?)
+    Ok(fetch(shared, Tool::Separation, files::beat_plan(), cancel).await?)
+}
+
+/// The same for writing lyrics with OpenThai.
+pub async fn ensure_openthai_ready(
+    shared: &Shared,
+    cancel: &CancellationToken,
+) -> Result<(), String> {
+    let _guard = or_cancelled(cancel, shared.install_lock.lock()).await?;
+    Ok(fetch(shared, Tool::LyricSync, openthai_plan(), cancel).await?)
 }
 
 /// Delete files that are not what they should be, so that they are downloaded

@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "src/config.rs": {
-    "mtime": 1798870105.8569524,
-    "seen": 1798872040.129775,
-    "ast_hash": "8e5404ad78b4dbdb078ccc7b35741a45",
+    "mtime": 1798892298.552415,
+    "seen": 1798892544.880615,
+    "ast_hash": "4bb8eff831bb1f7c8fc494fb9ceac977",
     "semantic_hash": ""
   },
   "src/main.rs": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798871980.7397125,
-    "seen": 1798872040.129893,
-    "ast_hash": "70524763d42a71ef141f0f19179fb914",
+    "mtime": 1798892525.7310336,
+    "seen": 1798892544.880735,
+    "ast_hash": "a5f6644f7e86591a69b1ab2829a71c90",
     "semantic_hash": ""
   },
   "assets/NOTICE.txt": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "src/audio/consumer.rs": {
-    "mtime": 1798174471.1304717,
-    "seen": 1798866272.0020502,
-    "ast_hash": "5795116fcecec96a958de2347fe5d729",
+    "mtime": 1798892427.0007339,
+    "seen": 1798892544.8806021,
+    "ast_hash": "017f398a029d97fa6cdae1ecd6b4aa3d",
     "semantic_hash": ""
   },
   "src/audio/decode.rs": {
@@ -90,15 +90,15 @@
     "semantic_hash": ""
   },
   "src/audio/engine.rs": {
-    "mtime": 1798351117.229862,
-    "seen": 1798866272.002052,
-    "ast_hash": "19f5e04e7d9b85962e3ef301881cafe5",
+    "mtime": 1798892298.550745,
+    "seen": 1798892544.8806028,
+    "ast_hash": "13077b46dc785ebfe7b8d7b5731a1e7e",
     "semantic_hash": ""
   },
   "src/audio/mod.rs": {
-    "mtime": 1798188526.2260568,
-    "seen": 1798866272.002055,
-    "ast_hash": "70229e9a56aac4b2b50b6a2c92af91bd",
+    "mtime": 1798892298.548679,
+    "seen": 1798892544.880608,
+    "ast_hash": "c74f64483bd245456bb0a8f791f39636",
     "semantic_hash": ""
   },
   "src/audio/output.rs": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "src/audio/snapshot.rs": {
-    "mtime": 1798174260.443123,
-    "seen": 1798866272.002058,
-    "ast_hash": "28a37a211e9d82102cc89e1cbd161eec",
+    "mtime": 1798892298.5491428,
+    "seen": 1798892544.8806112,
+    "ast_hash": "a8e0ec76bfa39888008632541d537400",
     "semantic_hash": ""
   },
   "src/gui/add_dialog.rs": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/gui/settings_panel.rs": {
-    "mtime": 1798870105.8618746,
-    "seen": 1798872040.129791,
-    "ast_hash": "83a194bda926972cb9f344520718501a",
+    "mtime": 1798892298.554064,
+    "seen": 1798892544.88063,
+    "ast_hash": "90f94de02d80e383271013410ec72996",
     "semantic_hash": ""
   },
   "src/gui/stage.rs": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "src/state/mod.rs": {
-    "mtime": 1798891480.539139,
-    "seen": 1798891635.44821,
-    "ast_hash": "238c01c92c47430511bd52725739ebf8",
+    "mtime": 1798892298.5529244,
+    "seen": 1798892544.880689,
+    "ast_hash": "e4f1f02b1bff292410b26e0cecd869fc",
     "semantic_hash": ""
   },
   "src/state/pipeline.rs": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/gui/player_bar.rs": {
-    "mtime": 1798351550.5785303,
-    "seen": 1798866272.002074,
-    "ast_hash": "0f802544a56188619342320d6d9d3f3e",
+    "mtime": 1798892427.0000498,
+    "seen": 1798892544.880625,
+    "ast_hash": "66bc4586cecab3c0269c08f4a00c0b5e",
     "semantic_hash": ""
   },
   "packaging/build-linux.sh": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "src/ytm/player.rs": {
-    "mtime": 1798053944.292104,
-    "seen": 1798866272.00217,
-    "ast_hash": "9ca9a381b0d6f65d72e088eeb49626a6",
+    "mtime": 1798892501.6844573,
+    "seen": 1798892544.88071,
+    "ast_hash": "ac0b2ba2988681a4c5750b0adf9d5bc4",
     "semantic_hash": ""
   },
   "src/installer/sing.rs": {
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "src/sing/stems.rs": {
-    "mtime": 1798865577.5091295,
-    "seen": 1798866272.0021381,
-    "ast_hash": "35e5f092aad0203a721a49f4eaa79656",
+    "mtime": 1798892427.3465588,
+    "seen": 1798892544.880679,
+    "ast_hash": "5e7634930b02ec2eadaf8e3bbb7ed020",
     "semantic_hash": ""
   },
   "src/sing/worker.rs": {
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "src/gui/up_next.rs": {
-    "mtime": 1798546485.813256,
-    "seen": 1798866272.002086,
-    "ast_hash": "ed387c924220f598a27b8d469ef7f907",
+    "mtime": 1798892427.0004032,
+    "seen": 1798892544.8806348,
+    "ast_hash": "39599d827ff6ad02dab1b7096e2fe840",
     "semantic_hash": ""
   },
   "src/media_session.rs": {
@@ -852,9 +852,9 @@
     "semantic_hash": ""
   },
   "src/gui/sound_controls.rs": {
-    "mtime": 1798307566.0003798,
-    "seen": 1798866272.002082,
-    "ast_hash": "6f0d29d24e82e941bb1364d87d4273a4",
+    "mtime": 1798892298.5534282,
+    "seen": 1798892544.8806322,
+    "ast_hash": "2d7377914ccfdbe62cf933f3a9f75322",
     "semantic_hash": ""
   },
   "src/state/microphone.rs": {
@@ -1035,6 +1035,18 @@
     "mtime": 1798871798.7672307,
     "seen": 1798872040.1298099,
     "ast_hash": "2f15937e5b082727b00e83e55da6bc87",
+    "semantic_hash": ""
+  },
+  "src/audio/leveler.rs": {
+    "mtime": 1798892298.4324307,
+    "seen": 1798892544.880606,
+    "ast_hash": "baae8cf7f4af9675b062da18639f3e50",
+    "semantic_hash": ""
+  },
+  "src/audio/loudness.rs": {
+    "mtime": 1798892298.4305258,
+    "seen": 1798892544.880606,
+    "ast_hash": "4bbcb2980e0fd28cfc42a20b71addf89",
     "semantic_hash": ""
   }
 }

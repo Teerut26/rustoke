@@ -49,6 +49,8 @@ pub struct Word {
     /// From the start of the song.
     pub start: f64,
     pub end: f64,
+    /// Thai has no space before most words.
+    pub join: bool,
 }
 
 /// What was sung in one breath.
@@ -105,72 +107,93 @@ fn sung(sound: &[f32]) -> Vec<(usize, usize)> {
 }
 
 impl Ear {
-    /// The phrases sung from `start` to `end`, and until when they were listened to: a phrase
-    /// that goes on after `end` is left for next time, unless this is the `last` time. `vocal`
-    /// starts `LEAD_SECS` before `start`, or at the start of the song, and stops at `end`.
-    /// `known`: lines that are probably sung, with a guess when.
+    /// What `listen` finds. `known`: lines that are probably sung, with a guess when.
     pub fn phrases(
         &self,
-        (start, end): (f64, f64),
+        span: (f64, f64),
         last: bool,
         rate: u32,
         vocal: &[f32],
         known: &[LyricLine],
     ) -> Result<(Vec<Phrase>, f64), String> {
-        let sound = resampled(rate, vocal);
-        let from = (start - LEAD_SECS).max(0.0);
-        let secs = |step: usize| from + step as f64 / STEPS_PER_SEC;
-        let steps = ((end - from) * STEPS_PER_SEC).round() as usize;
-        let lead = ((start - from) * STEPS_PER_SEC).round() as usize;
-        let hints = hints(self.tongue, known, start, HINT_SECS);
+        let hints = hints(self.tongue, known, span.0, HINT_SECS);
         let hints: Vec<&str> = hints.iter().map(String::as_str).collect();
-        let mut found = Vec::new();
-        for (a, b) in sung(&sound) {
-            // Listened to before.
-            if b <= lead {
-                continue;
-            }
-            let a = a.max(lead);
-            if !last && b + PAUSE > steps && a > lead {
-                return Ok((found, secs(a)));
-            }
-            if b - a < SHORTEST {
-                continue;
-            }
-            let first = a.saturating_sub(EDGE);
-            let some = &sound[first * STEP..((b + EDGE) * STEP).min(sound.len())];
+        listen(span, last, rate, vocal, |sound| {
             let silence = [0.0; SILENCE];
-            let mut words = Transcription::new(&self.models, self.tongue.code(), DEFAULT_BEAM)?;
-            words.set_context_phrases(&hints, 0.0);
-            words.push(&silence);
-            words.push(some);
-            words.push(&silence);
-            words.finish();
-            let zero = secs(first) - SILENCE as f64 / f64::from(SAMPLE_RATE);
-            let within = |at: f32| (zero + f64::from(at)).clamp(secs(a), secs(b));
-            let mut phrase = Phrase::default();
-            for word in words.flatten() {
+            let mut heard = Transcription::new(&self.models, self.tongue.code(), DEFAULT_BEAM)?;
+            heard.set_context_phrases(&hints, 0.0);
+            heard.push(&silence);
+            heard.push(sound);
+            heard.push(&silence);
+            heard.finish();
+            let at = |secs: f32| f64::from(secs) - SILENCE as f64 / f64::from(SAMPLE_RATE);
+            let mut words: Vec<Word> = Vec::new();
+            for word in heard.flatten() {
                 let text = tidy(&word.text);
                 if text.is_empty() {
                     continue;
                 }
-                let (start, end) = (within(word.start), within(word.end));
-                match phrase.words.last_mut() {
+                match words.last_mut() {
                     Some(before) if word.join => {
                         before.text += &text;
-                        before.end = end;
+                        before.end = at(word.end);
                     }
-                    _ => phrase.words.push(Word { text, start, end }),
+                    _ => words.push(Word {
+                        text,
+                        start: at(word.start),
+                        end: at(word.end),
+                        join: false,
+                    }),
                 }
             }
-            if let Some(word) = phrase.words.first_mut() {
-                // Found by its sound, which is more exact.
-                word.start = secs(a);
-                found.push(phrase);
-            }
-        }
-        Ok((found, end))
+            Ok(words)
+        })
     }
+}
+
+/// The phrases sung from `start` to `end`, and until when they were listened to: a phrase
+/// that goes on after `end` is left for next time, unless this is the `last` time. `vocal`
+/// starts `LEAD_SECS` before `start`, or at the start of the song, and stops at `end`.
+/// `hear` gives the words in the sound of a phrase, timed from its start.
+pub fn listen(
+    (start, end): (f64, f64),
+    last: bool,
+    rate: u32,
+    vocal: &[f32],
+    mut hear: impl FnMut(&[f32]) -> Result<Vec<Word>, String>,
+) -> Result<(Vec<Phrase>, f64), String> {
+    let sound = resampled(rate, vocal);
+    let from = (start - LEAD_SECS).max(0.0);
+    let secs = |step: usize| from + step as f64 / STEPS_PER_SEC;
+    let steps = ((end - from) * STEPS_PER_SEC).round() as usize;
+    let lead = ((start - from) * STEPS_PER_SEC).round() as usize;
+    let mut found = Vec::new();
+    for (a, b) in sung(&sound) {
+        // Listened to before.
+        if b <= lead {
+            continue;
+        }
+        let a = a.max(lead);
+        if !last && b + PAUSE > steps && a > lead {
+            return Ok((found, secs(a)));
+        }
+        if b - a < SHORTEST {
+            continue;
+        }
+        let first = a.saturating_sub(EDGE);
+        let mut words = hear(&sound[first * STEP..((b + EDGE) * STEP).min(sound.len())])?;
+        for word in &mut words {
+            let within = |at: f64| (secs(first) + at).clamp(secs(a), secs(b));
+            (word.start, word.end) = (within(word.start), within(word.end));
+        }
+        if let Some(word) = words.first_mut() {
+            // Found by its sound, which is more exact.
+            word.start = secs(a);
+            word.join = false;
+            found.push(Phrase { words });
+        }
+    }
+    Ok((found, end))
 }
 
 /// A word without the marks that end a sentence, which the recognizer adds at every breath.
@@ -189,9 +212,27 @@ pub fn lines(phrases: &[Phrase]) -> Vec<LyricLine> {
     let length = |word: &Word| word.text.chars().map(char_ms).sum::<i64>();
     let mut lines = Vec::new();
     let mut line: Vec<&Word> = Vec::new();
-    for word in phrases.iter().flat_map(|phrase| &phrase.words) {
+    let words = phrases.iter().flat_map(|phrase| {
+        // Without spaces nothing tells where a long phrase is best broken: into even parts,
+        // so that no word is left alone.
+        let whole: i64 = phrase.words.iter().map(length).sum();
+        let joined = phrase.words.iter().any(|word| word.join);
+        let parts = if joined { whole / LINE_MS + 1 } else { 1 };
+        let mut sung = 0;
+        phrase.words.iter().map(move |word| {
+            let middle = sung + length(word) / 2;
+            sung += length(word);
+            (word, (parts > 1).then(|| middle * parts / whole))
+        })
+    });
+    let mut part_before = None;
+    for (word, part) in words {
         let sung: i64 = line.iter().map(|word| length(word)).sum();
-        let full = sung + length(word) > LINE_MS;
+        let full = match part {
+            Some(part) => part > 0 && part_before != Some(part),
+            None => sung + length(word) > LINE_MS,
+        };
+        part_before = part;
         let ends = |last: &&Word| {
             let pause = word.start - last.end;
             let usual = if word.text.is_ascii() {
@@ -224,13 +265,16 @@ fn starts_sentence(word: &str) -> bool {
 fn written(words: &[&Word]) -> LyricLine {
     let ms = |secs: f64| (secs * 1000.0).round() as i64;
     let start = ms(words[0].start);
-    let text: Vec<&str> = words.iter().map(|word| word.text.as_str()).collect();
-    let mut line = LyricLine::new(start, text.join(" "));
-    let last = words.len() - 1;
+    let spaced = |i: usize| {
+        let space = words.get(i + 1).is_some_and(|next| !next.join);
+        format!("{}{}", words[i].text, if space { " " } else { "" })
+    };
+    let text: String = (0..words.len()).map(spaced).collect();
+    let mut line = LyricLine::new(start, text);
     let timed = words.iter().enumerate().map(|(i, word)| LyricWord {
         start_ms: ms(word.start) - start,
         end_ms: ms(word.end) - start,
-        text: format!("{}{}", word.text, if i < last { " " } else { "" }),
+        text: spaced(i),
     });
     line.words = timed.collect();
     line
@@ -279,6 +323,7 @@ mod tests {
             text: text.into(),
             start,
             end,
+            join: false,
         };
         let phrase = Phrase {
             words: vec![
@@ -296,12 +341,37 @@ mod tests {
     }
 
     #[test]
+    fn thai_words_have_no_spaces_and_long_lines_end_between_them() {
+        let word = |i: u32| Word {
+            text: "หัวใจ".into(),
+            start: f64::from(i),
+            end: f64::from(i) + 1.0,
+            join: i > 0,
+        };
+        let phrase = |words| Phrase { words };
+        let short = lines(&[phrase(vec![word(0), word(1)])]);
+        assert_eq!(short.len(), 1);
+        assert_eq!(short[0].text, "หัวใจหัวใจ");
+        // One word more than fits in a line.
+        let fits = (LINE_MS / "หัวใจ".chars().map(char_ms).sum::<i64>()) as u32;
+        let long = lines(&[phrase((0..=fits).map(word).collect())]);
+        assert_eq!(long.len(), 2);
+        assert!(long[0].words.len().abs_diff(long[1].words.len()) <= 1);
+        for line in long {
+            assert_eq!(line.text.replace("หัวใจ", ""), "");
+            let words: String = line.words.iter().map(|w| w.text.as_str()).collect();
+            assert_eq!(words, line.text);
+        }
+    }
+
+    #[test]
     fn a_sentence_starts_a_line() {
         let words = "I heard that your dreams came true Guess she gave you things I didn't";
         let word = |(i, text): (usize, &str)| Word {
             text: text.into(),
             start: i as f64 * 0.5,
             end: i as f64 * 0.5 + 0.5,
+            join: false,
         };
         let words = words.split(' ').enumerate().map(word).collect();
         let lines = lines(&[Phrase { words }]);

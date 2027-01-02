@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, Normalize, OutputDevice};
 use crate::lyric_style::{LyricStyle, TRANSLATION_SIZE, TRANSLATION_SIZE_RANGE};
+use crate::lyric_sync::Writer;
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
 use crate::score::SHOW_CHOICES;
@@ -78,6 +79,8 @@ struct SavedSettings {
     lyric_sync_off: bool,
     #[serde(default)]
     lyric_writing_off: bool,
+    /// What writes Thai lyrics.
+    lyric_writer: Option<String>,
     #[serde(default)]
     stage_qr: bool,
     #[serde(default)]
@@ -268,6 +271,22 @@ pub fn load_saved_lyric_writing_off() -> bool {
 pub fn save_lyric_writing_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "lyric_writing_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าทำเนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+/// What writes Thai lyrics by listening to the vocal.
+pub fn load_saved_lyric_writer() -> Writer {
+    load_lyric_writer_from(&saved_settings_path())
+}
+
+fn load_lyric_writer_from(path: &Path) -> Writer {
+    read_settings(path)
+        .and_then(|s| Writer::from_key(&s.lyric_writer?))
+        .unwrap_or_default()
+}
+
+pub fn save_lyric_writer(writer: Writer) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "lyric_writer", writer.key().into())
+        .map_err(|e| format!("บันทึกการตั้งค่าโมเดลทำเนื้อเพลงไม่สำเร็จ: {e}"))
 }
 
 /// Whether the host wants the QR code on the stage while a song plays.
@@ -662,6 +681,22 @@ mod tests {
         write_setting(&path, "use_lan_link", true.into()).unwrap();
         assert!(load_use_lan_link_from(&path));
         assert_eq!(model(), Some("UVR_MDXNET_KARA_2"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saved_lyric_writer_defaults_to_openthai() {
+        let path = std::env::temp_dir().join(format!(
+            "rustoke-settings-test-{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        assert_eq!(load_lyric_writer_from(&path), Writer::OpenThai);
+        for writer in Writer::ALL {
+            write_setting(&path, "lyric_writer", writer.key().into()).unwrap();
+            assert_eq!(load_lyric_writer_from(&path), writer);
+        }
+        write_setting(&path, "lyric_writer", "gone".into()).unwrap();
+        assert_eq!(load_lyric_writer_from(&path), Writer::OpenThai);
         let _ = std::fs::remove_file(&path);
     }
 
