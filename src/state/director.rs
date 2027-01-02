@@ -125,8 +125,8 @@ impl Shared {
         self.notify.notify_one();
     }
 
-    /// One scheduler pass: finish current if ended; start the next ready song in
-    /// round-robin fairness order when idle.
+    /// One scheduler pass: finish current if ended; start the next song
+    /// (`pick_candidate`) when idle.
     async fn director_tick(self: &Arc<Self>, rx: &mut mpsc::UnboundedReceiver<Cmd>) {
         if self.engine.snapshot().ended {
             self.finish_current(None);

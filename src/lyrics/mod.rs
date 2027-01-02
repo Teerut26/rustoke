@@ -1,4 +1,5 @@
-//! Lyrics lookup: every provider is asked at once and the best answer wins.
+//! Lyrics lookup: every provider is asked at once. LRCLIB wins if it has the
+//! song with timed lines, otherwise the best answer does.
 
 mod lrc;
 pub mod matching;
@@ -7,6 +8,7 @@ mod timing;
 mod translate;
 mod translation_cache;
 
+use std::cmp::Ordering;
 use std::time::Duration;
 
 use crate::model::{LyricLine, Lyrics};
@@ -94,6 +96,18 @@ impl LyricsCandidate {
             0
         }
     }
+
+    /// Best first: the wanted recording, then lines with times over plain text,
+    /// then LRCLIB over the others, whether or not they time each word.
+    fn order(&self, other: &Self) -> Ordering {
+        let rank = |c: &Self| {
+            let timed = !c.found.synced.is_empty();
+            (c.confidence(), timed, c.source == Provider::Lrclib)
+        };
+        rank(other)
+            .cmp(&rank(self))
+            .then(other.score.total_cmp(&self.score))
+    }
 }
 
 /// Song headers and credits that some catalogs put in as timed lines.
@@ -144,11 +158,7 @@ fn best(candidates: &[LyricsCandidate]) -> Option<&LyricsCandidate> {
     candidates
         .iter()
         .filter(|c| c.confidence() > 0)
-        .min_by(|a, b| {
-            (b.confidence(), b.score)
-                .partial_cmp(&(a.confidence(), a.score))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
+        .min_by(|a, b| a.order(b))
 }
 
 /// Ask every provider at once. Returns the candidates, best first, and the
@@ -176,7 +186,7 @@ async fn gather(http: &reqwest::Client, query: &Query) -> (Vec<LyricsCandidate>,
             _ => failed.push(provider),
         }
     }
-    candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
+    candidates.sort_by(LyricsCandidate::order);
     (candidates, failed)
 }
 
@@ -300,6 +310,28 @@ mod tests {
             candidate(Provider::Kugou, words),
         ];
         assert_eq!(best(&candidates).unwrap().source, Provider::Kugou);
+    }
+
+    #[test]
+    fn lrclib_wins_when_it_has_the_song_with_times() {
+        let mut words = found("Artist", 200.0, "[00:01.00]hi");
+        words.synced = timing::parse_pieces("[1000,500](1000,500,0)hi", false);
+        let other = candidate(Provider::BiniLyrics, words);
+        let lrclib = |lrc| candidate(Provider::Lrclib, found("Artist", 203.0, lrc));
+        let candidates = [other.clone(), lrclib("[00:01.00]hi")];
+        assert_eq!(best(&candidates).unwrap().source, Provider::Lrclib);
+
+        // Without times it only wins over others that have none either.
+        let plain = |source, secs| {
+            let mut plain = found("Artist", secs, "");
+            plain.plain = Some("hi".into());
+            candidate(source, plain)
+        };
+        let lrclib = plain(Provider::Lrclib, 203.0);
+        let candidates = [other, lrclib.clone()];
+        assert_eq!(best(&candidates).unwrap().source, Provider::BiniLyrics);
+        let candidates = [plain(Provider::Genie, 200.0), lrclib];
+        assert_eq!(best(&candidates).unwrap().source, Provider::Lrclib);
     }
 
     #[test]

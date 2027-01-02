@@ -189,17 +189,21 @@ impl Shared {
             .unwrap_or_else(|_| reqwest::Client::new());
         let model = config.separation_model;
         let queue_limit = AtomicUsize::new(config.queue_limit);
+        let auto_queue = config::load_saved_auto_queue();
         let shared = Arc::new(Self {
             config,
             queue_limit,
             separation_model: AtomicUsize::new(0),
             separation_error: Mutex::new(None),
-            inner: Mutex::new(Inner::default()),
+            inner: Mutex::new(Inner {
+                first_come: auto_queue,
+                ..Inner::default()
+            }),
             history: Mutex::new(History::load(
                 installer::app_data_dir().join("history.json"),
             )),
             recommend: recommend::Recommend::default(),
-            auto_queue: auto_queue::AutoQueue::new(config::load_saved_auto_queue()),
+            auto_queue: auto_queue::AutoQueue::new(auto_queue),
             radio: radio::Radio::default(),
             reactions: Mutex::new(Reactions::new(!config::load_saved_reactions_off())),
             engine,

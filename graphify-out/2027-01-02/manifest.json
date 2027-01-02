@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "src/state/lyric_sync.rs": {
-    "mtime": 1798871546.3323822,
-    "seen": 1798872040.129848,
-    "ast_hash": "345dd46e46b05c055c28b14c217e8b87",
+    "mtime": 1798872044.687214,
+    "seen": 1798872087.7834508,
+    "ast_hash": "ef32b27708d20c8ddca96bead3478dad",
     "semantic_hash": ""
   },
   "src/lyric_sync/phrases.rs": {

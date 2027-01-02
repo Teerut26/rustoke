@@ -29,7 +29,7 @@ mod window;
 mod yuv;
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Frame, Key, Margin, Ui, ViewportCommand, ViewportId};
 use egui_phosphor::regular as icons;
@@ -57,9 +57,12 @@ pub use window::run;
 
 /// Repaint intervals. Input, finished background work and new video frames
 /// repaint immediately; these only cover clocks and changes made by others.
-/// Pause between frames while lyrics are wiping or gliding. With the time to
-/// draw one, this comes to about 60 frames a second.
+/// Time from the start of one frame to the next while lyrics are wiping or
+/// gliding. A little less than a 60 Hz screen takes, so that no refresh is missed;
+/// the screen itself holds the frames back.
 const ANIMATION_REPAINT: Duration = Duration::from_millis(14);
+/// A request without any pause would draw every frame twice.
+const MIN_REPAINT: Duration = Duration::from_millis(1);
 const VIDEO_REPAINT: Duration = Duration::from_millis(1);
 const PLAYING_REPAINT: Duration = Duration::from_millis(100);
 const IDLE_REPAINT: Duration = Duration::from_millis(200);
@@ -255,6 +258,7 @@ impl RustokeApp {
 
 impl eframe::App for RustokeApp {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        let started = Instant::now();
         let ctx = ui.ctx().clone();
         theme::begin_frame(ui, self.shared.theme());
         self.add.poll();
@@ -362,7 +366,9 @@ impl eframe::App for RustokeApp {
         } else {
             repaint_delay(&view, current)
         };
-        ctx.request_repaint_after(delay);
+        // Drawing takes longer with the separate window open, which is painted above.
+        // Added to the pause, that time would make the lyrics miss refreshes.
+        ctx.request_repaint_after(delay.saturating_sub(started.elapsed()).max(MIN_REPAINT));
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

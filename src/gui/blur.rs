@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use eframe::egui::epaint::text::{FontPriority, Fonts, FontsView, TextOptions};
 use eframe::egui::{
     self, Color32, ColorImage, Galley, Id, Rect, TextureHandle, TextureId, TextureOptions, Vec2,
     pos2, vec2,
@@ -13,6 +14,9 @@ use eframe::egui::{
 const KEEP_SECS: f64 = 2.0;
 /// Guards against absurd window sizes.
 const MAX_PIXELS: usize = 4_000_000;
+/// Side of the font texture kept for blurring. Holds a few lines of the largest
+/// lyrics; it is cleared when it is nearly full.
+const ATLAS_SIDE: usize = 4096;
 
 struct Entry {
     texture: TextureHandle,
@@ -20,7 +24,67 @@ struct Entry {
     used_at: f64,
 }
 
-type Cache = HashMap<(u64, u32, u32), Entry>;
+#[derive(Default)]
+struct Cache {
+    pictures: HashMap<(u64, u32, u32), Entry>,
+    letters: Option<Letters>,
+}
+
+/// The fonts of the app with a font texture of their own. That of egui can only
+/// be read by copying all of it, and it keeps growing with every new letter and
+/// size: after some songs, each blurred line would copy 64 MB or more.
+struct Letters {
+    fonts: Fonts,
+    /// How many fonts of the system egui had found.
+    found: usize,
+}
+
+impl Letters {
+    fn new(egui: &FontsView) -> Self {
+        let mut definitions = egui.definitions().clone();
+        for font in egui.discovered_fonts() {
+            let data = Arc::new(font.data.clone());
+            definitions.font_data.insert(font.name.clone(), data);
+            for place in &font.families {
+                let family = definitions
+                    .families
+                    .entry(place.family.clone())
+                    .or_default();
+                match place.priority {
+                    FontPriority::Highest => family.insert(0, font.name.clone()),
+                    FontPriority::Lowest => family.push(font.name.clone()),
+                }
+            }
+        }
+        Self {
+            fonts: Fonts::new(Self::options(egui), definitions),
+            found: egui.discovered_fonts().len(),
+        }
+    }
+
+    fn options(egui: &FontsView) -> TextOptions {
+        let options = *egui.options();
+        TextOptions {
+            max_texture_side: options.max_texture_side.min(ATLAS_SIDE),
+            ..options
+        }
+    }
+
+    fn blurred(
+        &mut self,
+        egui: &FontsView,
+        galley: &Galley,
+        sigma: f32,
+        ppp: f32,
+    ) -> Option<(ColorImage, Rect)> {
+        // Makes room when the texture is nearly full.
+        self.fonts
+            .begin_pass(Self::options(egui), Default::default());
+        let job = (*galley.job).clone();
+        let galley = self.fonts.with_pixels_per_point(ppp).layout_job(job);
+        render(self.fonts.texture_atlas().image(), &galley, sigma, ppp)
+    }
+}
 
 /// `galley` in white, blurred by `sigma` points, and where the picture goes in
 /// the galley's own coordinates. `key` identifies the text and its layout.
@@ -38,16 +102,22 @@ pub fn blurred(
     let now = ctx.input(|i| i.time);
     let ppp = ctx.pixels_per_point();
     let key = (key, sigma.to_bits(), ppp.to_bits());
-    if let Some(entry) = cache.get_mut(&key) {
+    let Cache { pictures, letters } = &mut *cache;
+    if let Some(entry) = pictures.get_mut(&key) {
         entry.used_at = now;
         return Some((entry.texture.id(), entry.rect));
     }
     // Only when a line is new, so this costs nothing in most frames.
-    cache.retain(|_, entry| now - entry.used_at < KEEP_SECS);
-    let (image, rect) = render(&ctx.fonts(|fonts| fonts.image()), galley, sigma, ppp)?;
+    pictures.retain(|_, entry| now - entry.used_at < KEEP_SECS);
+    let (image, rect) = ctx.fonts(|egui| {
+        letters.take_if(|letters| letters.found != egui.discovered_fonts().len());
+        letters
+            .get_or_insert_with(|| Letters::new(egui))
+            .blurred(egui, galley, sigma, ppp)
+    })?;
     let texture = ctx.load_texture("blurred_text", image, TextureOptions::LINEAR);
     let id = texture.id();
-    cache.insert(
+    pictures.insert(
         key,
         Entry {
             texture,
@@ -152,6 +222,70 @@ pub fn full_uv() -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eframe::egui::FontId;
+
+    /// A context whose font texture has grown as it does in a long session.
+    fn with_used_fonts(test: impl FnOnce(&egui::Context)) {
+        let ctx = egui::Context::default();
+        crate::gui::theme::setup(&ctx);
+        let input = egui::RawInput {
+            max_texture_side: Some(16 * 1024),
+            ..Default::default()
+        };
+        let mut test = Some(test);
+        let mut output = ctx.run_ui(input, |ui| {
+            let Some(test) = test.take() else { return };
+            let letters: String = ('ก'..='ฮ').chain('a'..='z').chain('A'..='Z').collect();
+            for size in (60..160).step_by(4) {
+                let font = crate::gui::theme::bold(size as f32);
+                let _ = ui
+                    .painter()
+                    .layout_no_wrap(letters.clone(), font, Color32::WHITE);
+            }
+            test(ui.ctx());
+        });
+        output.textures_delta.clear();
+    }
+
+    fn line(ctx: &egui::Context, text: &str) -> Arc<Galley> {
+        let font: FontId = crate::gui::theme::bold(96.0);
+        ctx.fonts_mut(|fonts| fonts.layout_no_wrap(text.into(), font, Color32::WHITE))
+    }
+
+    #[test]
+    fn own_letters_give_the_same_picture() {
+        with_used_fonts(|ctx| {
+            let galley = line(ctx, "ที่รัก 你好 Love น้ำ");
+            let ppp = ctx.pixels_per_point();
+            ctx.fonts(|egui| {
+                let expected = render(&egui.image(), &galley, 3.0, ppp).unwrap();
+                let own = Letters::new(egui).blurred(egui, &galley, 3.0, ppp);
+                assert!(own.unwrap() == expected);
+            });
+        });
+    }
+
+    #[test]
+    #[ignore = "measures time"]
+    fn time_of_a_new_line() {
+        with_used_fonts(|ctx| {
+            let ppp = ctx.pixels_per_point();
+            ctx.fonts(|egui| println!("font texture {:?}", egui.font_image_resolution()));
+            let mut letters = ctx.fonts(|egui| Letters::new(egui));
+            for text in ["ที่รักของฉัน", "รอเธอคนเดียว", "อยู่ตรงนี้"]
+            {
+                let galley = line(ctx, text);
+                ctx.fonts(|egui| {
+                    let start = std::time::Instant::now();
+                    render(&egui.image(), &galley, 3.0, ppp).unwrap();
+                    let copied = start.elapsed();
+                    let start = std::time::Instant::now();
+                    letters.blurred(egui, &galley, 3.0, ppp).unwrap();
+                    println!("copying {copied:?}, own letters {:?}", start.elapsed());
+                });
+            }
+        });
+    }
 
     #[test]
     fn gaussian_spreads_evenly_and_keeps_the_total() {

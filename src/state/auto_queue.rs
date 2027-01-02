@@ -1,6 +1,7 @@
 //! Auto queue: while it is on, songs in the style of those people picked keep
 //! the queue filled, or songs like one that somebody chose for it (`radio.rs`).
-//! People's own songs always go first (`queue::rr_order`).
+//! People's own songs always go first, in the order they were added
+//! (`queue::rr_order`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -284,6 +285,7 @@ impl Shared {
     /// Until the app is closed. Turning it off also forgets the song it follows.
     pub(super) fn switch_auto_queue(&self, on: bool) {
         self.auto_queue.on.store(on, Ordering::Relaxed);
+        self.inner.lock().unwrap().first_come = on;
         if !on {
             self.forget_station();
         }
@@ -405,6 +407,15 @@ mod tests {
         // With the picked songs gone, the last ones are still followed.
         assert!(filler.observe(&Inner::default()).is_empty());
         assert_eq!(ids(filler.find(&shared, 9).await.unwrap()), ["c", "y", "d"]);
+    }
+
+    #[test]
+    fn songs_play_as_they_were_added_while_it_is_on() {
+        let shared = shared(false);
+        for on in [true, false] {
+            shared.switch_auto_queue(on);
+            assert_eq!(shared.inner.lock().unwrap().first_come, on);
+        }
     }
 
     #[test]

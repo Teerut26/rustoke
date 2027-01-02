@@ -1,11 +1,11 @@
 # Graph Report - rustoke  (2027-01-02)
 
 ## Corpus Check
-- 167 files · ~172,665 words
+- 167 files · ~172,666 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 3988 nodes · 11453 edges · 150 communities (141 shown, 9 thin omitted)
+- 3988 nodes · 11453 edges · 151 communities (141 shown, 10 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 793 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -161,6 +161,7 @@
 - serve
 - output.rs
 - tunnel.rs
+- .spawn_bg
 - view.rs
 - thread
 - soundfont.rs
@@ -194,8 +195,8 @@
 - 1-file cycle: `src/state/midi.rs -> src/state/midi.rs`
 - 2-file cycle: `src/gui/mod.rs -> src/gui/recommend_panel.rs -> src/gui/mod.rs`
 - 2-file cycle: `src/gui/fade.rs -> src/gui/mod.rs -> src/gui/fade.rs`
-- 2-file cycle: `src/state/auto_queue.rs -> src/state/queue.rs -> src/state/auto_queue.rs`
 - 2-file cycle: `src/config.rs -> src/state/translation.rs -> src/config.rs`
+- 2-file cycle: `src/state/auto_queue.rs -> src/state/queue.rs -> src/state/auto_queue.rs`
 - 2-file cycle: `src/audio/consumer.rs -> src/audio/engine.rs -> src/audio/consumer.rs`
 - 2-file cycle: `src/audio/engine.rs -> src/audio/snapshot.rs -> src/audio/engine.rs`
 - 2-file cycle: `src/lyrics/translate.rs -> src/model.rs -> src/lyrics/translate.rs`
@@ -208,15 +209,15 @@
 - 5-file cycle: `src/installer/sing.rs -> src/midi/mod.rs -> src/midi/library.rs -> src/midi/testing.rs -> src/model.rs -> src/installer/sing.rs`
 - 5-file cycle: `src/installer/sing.rs -> src/midi/mod.rs -> src/midi/lyrics.rs -> src/midi/testing.rs -> src/model.rs -> src/installer/sing.rs`
 
-## Communities (150 total, 9 thin omitted)
+## Communities (151 total, 10 thin omitted)
 
 ### Community 0 - "library.rs"
 Cohesion: 0.12
 Nodes (41): bare(), Cache, cache_key(), Cached, closeness(), codes(), emk(), emk_names() (+33 more)
 
 ### Community 1 - "Shared"
-Cohesion: 0.04
-Nodes (22): AsyncMutex, Semaphore, LyricFont, ThemeChoice, AtomicBool, AtomicUsize, CancellationToken, Deps (+14 more)
+Cohesion: 0.05
+Nodes (20): AsyncMutex, Semaphore, LyricFont, ThemeChoice, AtomicBool, AtomicUsize, CancellationToken, Deps (+12 more)
 
 ### Community 2 - "player_bar.rs"
 Cohesion: 0.13
@@ -773,13 +774,13 @@ Nodes (5): ensure_soundfont_ready(), install(), CancellationToken, PathBuf, Shar
 ## Knowledge Gaps
 - **71 isolated node(s):** `rustoke`, `build-linux.sh script`, `APPIMAGE_EXTRACT_AND_RUN`, `LDAI_OUTPUT`, `build-macos.sh script` (+66 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `String` connect `String` to `library.rs`, `Shared`, `player_bar.rs`, `config.rs`, `cover.rs`, `server.rs`, `installer/mod.rs`, `player.rs`, `saved_settings_path`, `auto_queue.rs`, `state/lyric_sync.rs`, `RadioPage`, `translate.rs`, `Path`, `main.rs`, `duration`, `download.rs`, `queue.rs`, `process.rs`, `SnapshotShared`, `stems.rs`, `Config`, `Ytm`, `youtube_auth/mod.rs`, `video.rs`, `tests.rs`, `youtube.rs`, `install`, `paths.rs`, `.open_video_streams`, `widgets.rs`, `radio_panel.rs`, `align.rs`, `gui/mod.rs`, `LyricsDialog`, `mic.rs`, `EngineHandle`, `Reactions`, `stage.rs`, `GuiQueueItem`, `sing.rs`, `midi/mod.rs`, `recommend.rs`, `translation.rs`, `microphone.rs`, `Remote`, `pal`, `AddDialog`, `parse.rs`, `Model`, `Client`, `build.rs`, `timing.rs`, `QrPanel`, `sound_controls.rs`, `matching.rs`, `Item`, `super`, `installer/lyric_sync.rs`, `History`, `genie.rs`, `LyricLine`, `midi.rs`, `decode_stream`, `testing.rs`, `lyric_sync/mod.rs`, `beat/worker.rs`, `window.rs`, `midi/lyrics.rs`, `recommend_panel.rs`, `scoring.rs`, `.store`, `Switcher`, `Lyrics`, `mpsc`, `sing/worker.rs`, `Station`, `browser.rs`, `Smf`, `Retry`, `render.rs`, `BlockResampler`, `beats.rs`, `phrases.rs`, `search`, `AudioHost`, `emk.rs`, `Phrase`, `thai.rs`, `result_of`, `ChildConn`, `client.rs`, `.new`, `score.rs`, `.load_lyrics`, `TranslationSetting`, `media.rs`, `.open_sink`, `truncated`, `.search_midi`, `output.rs`, `tunnel.rs`, `view.rs`, `soundfont.rs`?**
-  _High betweenness centrality (0.494) - this node is a cross-community bridge._
+  _High betweenness centrality (0.495) - this node is a cross-community bridge._
 - **Why does `SnapshotShared` connect `SnapshotShared` to `Producer`, `String`, `EngineHandle`, `output.rs`, `consumer.rs`, `Tape`?**
   _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Why does `drawn()` connect `pal` to `setup`, `String`?**

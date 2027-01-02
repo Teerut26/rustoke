@@ -1,4 +1,5 @@
-//! The song queue: adding/removing songs and fair round-robin ordering.
+//! The song queue: adding/removing songs, and their order: fair round-robin, or
+//! first come, first served while the auto queue is on.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,6 +32,9 @@ pub struct Inner {
     pub add_seq: u64,
     pub boost_seq: u64,
     pub defer_seq: u64,
+    /// Songs people picked play in the order they were added instead of their
+    /// owners taking turns. On together with the auto queue.
+    pub first_come: bool,
     /// Cancellation tokens of songs being prepared, by song id.
     pub jobs: HashMap<String, CancellationToken>,
 }
@@ -331,8 +335,9 @@ pub fn owner_order(inner: &Inner, owner_id: &str) -> Vec<usize> {
 }
 
 /// Non-failed pending songs in playing order: the host's "play next" songs, then
-/// fair round-robin (owners take turns; FIFO within owner), then the songs
-/// YouTube refused, and last those of the auto queue.
+/// fair round-robin (owners take turns; FIFO within owner) or, with
+/// `Inner::first_come`, as they were added, then the songs YouTube refused, and
+/// last those of the auto queue.
 pub fn rr_order(inner: &Inner) -> Vec<&Song> {
     let (mut out, mut remaining): (Vec<&Song>, Vec<&Song>) = inner
         .pending
@@ -351,7 +356,11 @@ pub fn rr_order(inner: &Inner) -> Vec<&Song> {
         (
             song.is_filler(),
             song.deferred,
-            last.get(song.owner_id.as_str()).copied().unwrap_or(0),
+            if inner.first_come {
+                0
+            } else {
+                last.get(song.owner_id.as_str()).copied().unwrap_or(0)
+            },
             song.added_seq,
         )
     }) {
@@ -380,21 +389,37 @@ pub fn is_prep_turn(inner: &Inner, song_id: &str) -> bool {
 /// Index of the ready song to start: a "play next" song if there is one,
 /// otherwise the one whose owner has waited longest. A song of the auto queue
 /// does not overtake one somebody picked that is still being prepared, unless
-/// YouTube refused that one.
+/// YouTube refused that one. With `Inner::first_come`, neither does a later song
+/// of somebody else.
 pub fn pick_candidate(inner: &Inner) -> Option<usize> {
     let is_coming = |s: &Song| !s.is_filler() && !s.status.is_failed() && s.deferred.is_none();
     let someone_waits = inner.pending.iter().any(is_coming);
+    // The first song still being prepared that later ones have to wait for.
+    let awaited = inner
+        .pending
+        .iter()
+        .filter(|s| inner.first_come && is_coming(s) && s.boost.is_none() && !s.status.is_ready())
+        .map(|s| s.added_seq)
+        .min();
+    let must_wait = |s: &Song| {
+        s.boost.is_none()
+            && awaited.is_some_and(|first| s.deferred.is_some() || s.added_seq > first)
+    };
     inner
         .pending
         .iter()
         .enumerate()
-        .filter(|(_, s)| s.status.is_ready() && !(s.is_filler() && someone_waits))
+        .filter(|(_, s)| s.status.is_ready() && !(s.is_filler() && someone_waits) && !must_wait(s))
         .min_by_key(|(_, s)| {
             (
                 std::cmp::Reverse(s.boost),
                 s.is_filler(),
                 s.deferred,
-                inner.last_played_seq(&s.owner_id),
+                if inner.first_come {
+                    0
+                } else {
+                    inner.last_played_seq(&s.owner_id)
+                },
                 s.added_seq,
             )
         })
@@ -466,6 +491,39 @@ pub(super) mod tests {
         inner.pending[1].boost = Some(1);
         assert_eq!(pick_candidate(&inner), Some(1));
         assert_eq!(order(&inner), [2, 4, 1]);
+    }
+
+    #[test]
+    fn first_come_is_first_served_with_the_auto_queue() {
+        let mut inner = inner_with(vec![
+            song(1, AUTO_OWNER_ID, SongStatus::Ready),
+            song(2, "a", SongStatus::Downloading),
+            song(3, "a", SongStatus::Ready),
+            song(4, "b", SongStatus::Ready),
+        ]);
+        // a has sung already and b has not, so taking turns puts b first.
+        inner.last_played.insert("a".into(), 1);
+        inner.play_seq = 1;
+        let order =
+            |inner: &Inner| -> Vec<u64> { rr_order(inner).iter().map(|s| s.added_seq).collect() };
+        assert_eq!(order(&inner), [4, 2, 3, 1]);
+        assert_eq!(pick_candidate(&inner), Some(3));
+
+        inner.first_come = true;
+        assert_eq!(order(&inner), [2, 3, 4, 1]);
+        assert_eq!(pick_candidate(&inner), None, "a's song is waited for");
+        inner.pending[1].status = SongStatus::Ready;
+        assert_eq!(pick_candidate(&inner), Some(1));
+        // A failed or refused song holds nobody up.
+        inner.pending[1].status = SongStatus::Failed("x".into());
+        assert_eq!(pick_candidate(&inner), Some(2));
+        inner.pending[1].status = SongStatus::Queued;
+        inner.pending[1].deferred = Some(1);
+        assert_eq!(pick_candidate(&inner), Some(2));
+        // The host's choice does not wait for anyone.
+        inner.pending[1].deferred = None;
+        inner.pending[3].boost = Some(1);
+        assert_eq!(pick_candidate(&inner), Some(3));
     }
 
     #[test]

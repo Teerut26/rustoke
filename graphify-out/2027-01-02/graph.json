@@ -1215,17 +1215,6 @@
       "source_location": ""
     },
     {
-      "id": "src_state_mod_rs_future",
-      "label": "Future",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "future",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
       "id": "src_state_mod_rs_handle",
       "label": "Handle",
       "_origin": "ast",
@@ -1321,17 +1310,6 @@
       "community_name": "Shared",
       "file_type": "code",
       "norm_label": "recommend",
-      "source_file": "",
-      "source_location": ""
-    },
-    {
-      "id": "src_state_mod_rs_send",
-      "label": "Send",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": "send",
       "source_file": "",
       "source_location": ""
     },
@@ -1664,17 +1642,6 @@
       "norm_label": ".skip_current()",
       "source_file": "src/state/mod.rs",
       "source_location": "L404"
-    },
-    {
-      "id": "src_state_mod_shared_spawn_bg",
-      "label": ".spawn_bg()",
-      "_origin": "ast",
-      "community": 1,
-      "community_name": "Shared",
-      "file_type": "code",
-      "norm_label": ".spawn_bg()",
-      "source_file": "src/state/mod.rs",
-      "source_location": "L270"
     },
     {
       "id": "src_state_mod_shared_stage_qr",
@@ -10381,6 +10348,39 @@
       "source_location": "L181"
     },
     {
+      "id": "src_state_mod_rs_future",
+      "label": "Future",
+      "_origin": "ast",
+      "community": 147,
+      "community_name": ".spawn_bg",
+      "file_type": "code",
+      "norm_label": "future",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_mod_rs_send",
+      "label": "Send",
+      "_origin": "ast",
+      "community": 147,
+      "community_name": ".spawn_bg",
+      "file_type": "code",
+      "norm_label": "send",
+      "source_file": "",
+      "source_location": ""
+    },
+    {
+      "id": "src_state_mod_shared_spawn_bg",
+      "label": ".spawn_bg()",
+      "_origin": "ast",
+      "community": 147,
+      "community_name": ".spawn_bg",
+      "file_type": "code",
+      "norm_label": ".spawn_bg()",
+      "source_file": "src/state/mod.rs",
+      "source_location": "L270"
+    },
+    {
       "id": "src_midi_emk_pack_has",
       "label": ".has()",
       "_origin": "ast",
@@ -10961,7 +10961,7 @@
       "file_type": "code",
       "norm_label": "a_song_without_lyrics_gets_what_is_heard()",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L800"
+      "source_location": "L802"
     },
     {
       "id": "src_state_lyric_sync_follow",
@@ -10994,7 +10994,7 @@
       "file_type": "code",
       "norm_label": "less_is_listened_to_while_little_is_separated()",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L858"
+      "source_location": "L860"
     },
     {
       "id": "src_state_lyric_sync_lines_already_shown_stay_and_the_rest_moves",
@@ -11038,7 +11038,7 @@
       "file_type": "code",
       "norm_label": "lyrics_without_times_get_them_when_all_was_heard()",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L924"
+      "source_location": "L926"
     },
     {
       "id": "src_state_lyric_sync_next_job",
@@ -11192,7 +11192,7 @@
       "file_type": "code",
       "norm_label": "songs_in_other_languages_and_without_singing_stay_as_they_are()",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L889"
+      "source_location": "L891"
     },
     {
       "id": "src_state_lyric_sync_times",
@@ -66428,7 +66428,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L801",
+      "source_location": "L803",
       "weight": 1.0
     },
     {
@@ -66440,7 +66440,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L804",
+      "source_location": "L806",
       "weight": 1.0
     },
     {
@@ -66452,7 +66452,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L824",
+      "source_location": "L826",
       "weight": 1.0
     },
     {
@@ -66464,7 +66464,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L825",
+      "source_location": "L827",
       "weight": 1.0
     },
     {
@@ -66476,7 +66476,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L844",
+      "source_location": "L846",
       "weight": 1.0
     },
     {
@@ -66488,7 +66488,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L851",
+      "source_location": "L853",
       "weight": 1.0
     },
     {
@@ -66572,7 +66572,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L859",
+      "source_location": "L861",
       "weight": 1.0
     },
     {
@@ -66584,7 +66584,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L860",
+      "source_location": "L862",
       "weight": 1.0
     },
     {
@@ -66596,7 +66596,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L864",
+      "source_location": "L866",
       "weight": 1.0
     },
     {
@@ -66608,7 +66608,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L883",
+      "source_location": "L885",
       "weight": 1.0
     },
     {
@@ -66836,7 +66836,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L927",
+      "source_location": "L929",
       "weight": 1.0
     },
     {
@@ -66848,7 +66848,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L928",
+      "source_location": "L930",
       "weight": 1.0
     },
     {
@@ -66860,7 +66860,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L931",
+      "source_location": "L933",
       "weight": 1.0
     },
     {
@@ -66872,7 +66872,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L934",
+      "source_location": "L936",
       "weight": 1.0
     },
     {
@@ -66884,7 +66884,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L935",
+      "source_location": "L937",
       "weight": 1.0
     },
     {
@@ -66896,7 +66896,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L936",
+      "source_location": "L938",
       "weight": 1.0
     },
     {
@@ -67016,7 +67016,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L890",
+      "source_location": "L892",
       "weight": 1.0
     },
     {
@@ -67028,7 +67028,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L892",
+      "source_location": "L894",
       "weight": 1.0
     },
     {
@@ -67040,7 +67040,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L904",
+      "source_location": "L906",
       "weight": 1.0
     },
     {
@@ -67052,7 +67052,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L905",
+      "source_location": "L907",
       "weight": 1.0
     },
     {
@@ -67064,7 +67064,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L907",
+      "source_location": "L909",
       "weight": 1.0
     },
     {
@@ -67076,7 +67076,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L916",
+      "source_location": "L918",
       "weight": 1.0
     },
     {
@@ -153310,7 +153310,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L800",
+      "source_location": "L802",
       "weight": 1.0
     },
     {
@@ -153332,7 +153332,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L858",
+      "source_location": "L860",
       "weight": 1.0
     },
     {
@@ -153343,7 +153343,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L889",
+      "source_location": "L891",
       "weight": 1.0
     },
     {
@@ -153354,7 +153354,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/state/lyric_sync.rs",
-      "source_location": "L924",
+      "source_location": "L926",
       "weight": 1.0
     },
     {

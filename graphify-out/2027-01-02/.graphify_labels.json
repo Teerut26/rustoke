@@ -146,6 +146,7 @@
   "144": "serve",
   "145": "output.rs",
   "146": "tunnel.rs",
+  "147": ".spawn_bg",
   "149": "view.rs",
   "150": "thread",
   "151": "soundfont.rs"
