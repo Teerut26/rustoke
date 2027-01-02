@@ -32,7 +32,7 @@ use innertube_rs::Innertube;
 use tokio::sync::{Mutex as AsyncMutex, Notify, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
-use crate::audio::{EngineHandle, EqSetting};
+use crate::audio::{EngineHandle, EqSetting, Normalize};
 use crate::config::{self, Config};
 use crate::installer::{self, InstallState};
 use crate::lyric_style::{LyricLook, LyricStyle};
@@ -145,6 +145,7 @@ pub struct Shared {
     microphone: microphone::Microphone,
     midi: midi::Midi,
     equalizer: Mutex<EqSetting>,
+    normalize: Mutex<Normalize>,
     translation: Mutex<TranslationSetting>,
     /// In percent.
     translation_size: Mutex<u16>,
@@ -228,6 +229,7 @@ impl Shared {
             lyric_writing: AtomicBool::new(!config::load_saved_lyric_writing_off()),
             stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
             equalizer: Mutex::new(EqSetting::default()),
+            normalize: Mutex::default(),
             scoring: scoring::Scoring::new(
                 !config::load_saved_scoring_off(),
                 config::load_saved_score_secs(),
@@ -253,6 +255,7 @@ impl Shared {
         });
         shared.use_separation_model(model);
         shared.set_equalizer(config::load_saved_equalizer());
+        shared.apply_normalize(config::load_saved_normalize());
         shared
     }
 
@@ -402,6 +405,21 @@ impl Shared {
 
     pub fn save_equalizer(&self) -> Result<(), String> {
         config::save_equalizer(self.equalizer())
+    }
+
+    pub fn normalize(&self) -> Normalize {
+        *self.normalize.lock().unwrap()
+    }
+
+    /// Change the level every song is brought to.
+    pub fn set_normalize(&self, level: Normalize) -> Result<(), String> {
+        self.apply_normalize(level);
+        config::save_normalize(level)
+    }
+
+    fn apply_normalize(&self, level: Normalize) {
+        *self.normalize.lock().unwrap() = level;
+        self.engine.set_normalize(level);
     }
 
     /// Skip the current song (desktop control).

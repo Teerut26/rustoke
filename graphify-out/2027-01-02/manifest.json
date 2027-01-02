@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "src/gui/mod.rs": {
-    "mtime": 1798626591.9226007,
-    "seen": 1798866272.002073,
-    "ast_hash": "db847b1e3c071f99e23567396e10fbba",
+    "mtime": 1798891480.540859,
+    "seen": 1798891635.448144,
+    "ast_hash": "2f0795483c4294d5838e62b5d23f94c5",
     "semantic_hash": ""
   },
   "src/gui/qr_panel.rs": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/state/director.rs": {
-    "mtime": 1798532157.4554453,
-    "seen": 1798866272.002143,
-    "ast_hash": "930d733d999cbb13489184752d3e37fb",
+    "mtime": 1798891480.5395708,
+    "seen": 1798891635.448204,
+    "ast_hash": "dbf32829fadfc2a2cb67e792071ac926",
     "semantic_hash": ""
   },
   "src/state/dto.rs": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "src/state/mod.rs": {
-    "mtime": 1798870105.8591912,
-    "seen": 1798872040.1298509,
-    "ast_hash": "b10900b721654fb5d1bca90e9b40ca7a",
+    "mtime": 1798891480.539139,
+    "seen": 1798891635.44821,
+    "ast_hash": "238c01c92c47430511bd52725739ebf8",
     "semantic_hash": ""
   },
   "src/state/pipeline.rs": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "src/state/queue.rs": {
-    "mtime": 1798870105.8510418,
-    "seen": 1798872040.1298518,
-    "ast_hash": "bdfc58c7894ad0ae75ebec2be93652f4",
+    "mtime": 1798891480.9221075,
+    "seen": 1798891635.448211,
+    "ast_hash": "5509cbcac9fa377a01a23f9caf77d6b3",
     "semantic_hash": ""
   },
   "src/state/youtube.rs": {
@@ -546,9 +546,9 @@
     "semantic_hash": ""
   },
   "src/lyrics/mod.rs": {
-    "mtime": 1798119749.231345,
-    "seen": 1798866272.0021062,
-    "ast_hash": "51794f427d478c2af7f472e9b315da39",
+    "mtime": 1798891480.539907,
+    "seen": 1798891635.44817,
+    "ast_hash": "03c177703328bb318b759e05369426b5",
     "semantic_hash": ""
   },
   "src/lyrics/providers/alsong.rs": {
@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "src/gui/blur.rs": {
-    "mtime": 1798172149.818817,
-    "seen": 1798866272.002065,
-    "ast_hash": "b307e12f102b654bea6e989e22eb9f2d",
+    "mtime": 1798891602.1180234,
+    "seen": 1798891635.4481359,
+    "ast_hash": "7648912ee15534a8914d6e5df10e1d3f",
     "semantic_hash": ""
   },
   "src/gui/karaoke.rs": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "src/state/auto_queue.rs": {
-    "mtime": 1798556357.975222,
-    "seen": 1798866272.0021398,
-    "ast_hash": "60316744132df8f13ea97ec2b8ec33da",
+    "mtime": 1798891480.5385199,
+    "seen": 1798891635.448201,
+    "ast_hash": "8b8b9b749ce68bb63aa2aa9b45d20d43",
     "semantic_hash": ""
   },
   "src/gui/cover.rs": {

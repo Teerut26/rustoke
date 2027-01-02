@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::api::{Ytm, client, network_error};
+use crate::audio::YOUTUBE_LUFS;
 use crate::sing::Stems;
 use crate::youtube::{
     CANCELLED_MSG, Incoming, ProgressCallback, fetch_file, fetch_segments, receive, too_long_error,
@@ -136,6 +137,9 @@ impl Ytm {
         }
         if let Some(secs) = length {
             job.stems.expect_secs(secs);
+        }
+        if let Some(lufs) = loudness(&answer, player.formats) {
+            job.stems.set_lufs(lufs);
         }
         let http = client(player.user_agent);
         let mut error = match pick_audio(&answer, player.formats) {
@@ -291,6 +295,28 @@ fn pick_audio<'a>(answer: &'a Value, formats: &[u64]) -> Option<&'a str> {
         .find_map(|&itag| audio_format(answer, itag)?["url"].as_str())
 }
 
+/// How loud the song is in LUFS. YouTube gives it for each format, or else for the
+/// whole video, relative to the level it plays at.
+fn loudness(answer: &Value, formats: &[u64]) -> Option<f32> {
+    let of_format = || {
+        let mut formats = formats
+            .iter()
+            .filter_map(|&itag| audio_format(answer, itag));
+        formats.find_map(|format| format["loudnessDb"].as_f64())
+    };
+    let of_video = || {
+        let config = &answer["playerConfig"]["audioConfig"];
+        let lufs = config["trackAbsoluteLoudnessLkfs"]
+            .as_f64()
+            .or_else(|| config["perceptualLoudnessDb"].as_f64())?;
+        let target = config["loudnessTargetLkfs"].as_f64();
+        Some(lufs - target.unwrap_or(f64::from(YOUTUBE_LUFS)))
+    };
+    of_format()
+        .or_else(of_video)
+        .map(|db| YOUTUBE_LUFS + db as f32)
+}
+
 /// The URI of an HLS master playlist's audio in `group`, in the language of
 /// `track` when the video has dubs.
 fn hls_audio_playlist<'a>(master: &'a str, group: &str, track: Option<&str>) -> Option<&'a str> {
@@ -374,6 +400,26 @@ mod tests {
     }
 
     #[test]
+    fn the_loudness_is_that_of_the_format_or_else_the_video() {
+        let answer = |format: Value, config: Value| {
+            json!({
+                "streamingData": { "adaptiveFormats": [format] },
+                "playerConfig": { "audioConfig": config },
+            })
+        };
+        let format = json!({ "itag": 140, "loudnessDb": 5.5 });
+        let config = json!({ "trackAbsoluteLoudnessLkfs": -9.0, "loudnessTargetLkfs": -14.0 });
+        let both = answer(format, config.clone());
+        assert_eq!(loudness(&both, &[251, 140]), Some(-8.5));
+        let video = answer(json!({ "itag": 140 }), config);
+        assert_eq!(loudness(&video, &[140]), Some(-9.0));
+        let perceived = json!({ "perceptualLoudnessDb": -20.0 });
+        let perceived = answer(json!({ "itag": 140 }), perceived);
+        assert_eq!(loudness(&perceived, &[140]), Some(-20.0));
+        assert_eq!(loudness(&answer(json!({}), json!({})), &[140]), None);
+    }
+
+    #[test]
     fn hls_audio_and_segments_are_found() {
         let master = "#EXTM3U\n\
             #EXT-X-MEDIA:URI=\"https://m/233\",TYPE=AUDIO,GROUP-ID=\"233\"\n\
@@ -414,6 +460,38 @@ mod tests {
             second_host("https://rr1---sn-a.googlevideo.com/x?fvip=4"),
             None
         );
+    }
+
+    /// The songs are measured the way YouTube does it, so both kinds play equally loud.
+    #[tokio::test]
+    #[ignore = "hits live YouTube network"]
+    async fn live_measured_loudness_agrees_with_youtube() {
+        let ytm = Ytm::new();
+        let cancel = CancellationToken::new();
+        let root = std::env::temp_dir().join(format!("rustoke-lufs-{}", uuid::Uuid::new_v4()));
+        for id in ["4RzTAS6njw4", "dQw4w9WgXcQ", "kJQP7kiw5Fk"] {
+            let workdir = root.join(id);
+            std::fs::create_dir_all(&workdir).unwrap();
+            let stems = Arc::new(Stems::new(&workdir, 48_000));
+            let answer = ytm.ask(&VISIONOS, id, false).await.unwrap();
+            let given = loudness(&answer, VISIONOS.formats).unwrap();
+            let job = Job {
+                stems: &stems,
+                cancel: &cancel,
+                on_progress: None,
+            };
+            let http = client(VISIONOS.user_agent);
+            let master = answer["streamingData"]["hlsManifestUrl"].as_str();
+            let done = ytm.fetch_hls(&http, master.unwrap(), &answer, &job).await;
+            if let Err(Failure::Final(e) | Failure::Retry(e)) = done {
+                panic!("{id}: {e}");
+            }
+            stems.finish().unwrap();
+            let measured = stems.loudness().unwrap().lufs;
+            println!("{id}: YouTube {given:.2} LUFS, measured {measured:.2}");
+            assert!((given - measured).abs() < 1.5, "{id}: {given} {measured}");
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// Every route is downloaded and decoded on its own, so a broken fallback

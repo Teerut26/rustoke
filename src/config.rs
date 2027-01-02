@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, OutputDevice};
+use crate::audio::{EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, Normalize, OutputDevice};
 use crate::lyric_style::{LyricStyle, TRANSLATION_SIZE, TRANSLATION_SIZE_RANGE};
 use crate::lyrics::Language;
 use crate::model::{LyricFont, ThemeChoice};
@@ -87,6 +87,8 @@ struct SavedSettings {
     /// Seconds; 0 waits for someone to go on.
     score_secs: Option<u32>,
     equalizer: Option<SavedEqualizer>,
+    /// Level that songs are brought to.
+    normalize: Option<String>,
     output_device: Option<SavedDevice>,
     microphone: Option<SavedDevice>,
     /// Folder of the MIDI karaoke library.
@@ -375,6 +377,22 @@ fn save_equalizer_to(path: &Path, setting: EqSetting) -> std::io::Result<()> {
         custom: setting.custom.to_vec(),
     };
     write_setting(path, "equalizer", serde_json::to_value(saved)?)
+}
+
+/// The level every song is brought to.
+pub fn load_saved_normalize() -> Normalize {
+    load_normalize_from(&saved_settings_path())
+}
+
+fn load_normalize_from(path: &Path) -> Normalize {
+    read_settings(path)
+        .and_then(|s| Normalize::from_key(&s.normalize?))
+        .unwrap_or_default()
+}
+
+pub fn save_normalize(level: Normalize) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "normalize", level.key().into())
+        .map_err(|e| format!("บันทึกระดับความดังเพลงไม่สำเร็จ: {e}"))
 }
 
 /// The speakers chosen in the desktop GUI; `None` follows the system.
@@ -795,6 +813,14 @@ mod tests {
         assert_eq!(load_microphone_from(&path), Some(mic));
         save_microphone_to(&path, None).unwrap();
         assert_eq!(load_microphone_from(&path), None);
+
+        assert_eq!(load_normalize_from(&path), Normalize::Normal);
+        for level in Normalize::ALL {
+            write_setting(&path, "normalize", level.key().into()).unwrap();
+            assert_eq!(load_normalize_from(&path), level);
+        }
+        write_setting(&path, "normalize", "?".into()).unwrap();
+        assert_eq!(load_normalize_from(&path), Normalize::Normal);
 
         // Unknown presets, missing bands and wild gains do not break the rest.
         let odd = serde_json::json!({"on": true, "preset": "?", "custom": [99.0]});

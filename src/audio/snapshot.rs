@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use super::engine::EngineState;
 use super::equalizer::{EQ_BANDS_HZ, EqGains};
+use super::loudness::Loudness;
 use super::tape::Tape;
 use super::{MAX_SPEED, MIN_SPEED};
 
@@ -33,6 +34,9 @@ pub struct EngineSnapshot {
     /// Waiting for more of the song to be downloaded.
     pub buffering: bool,
     pub volume: f32,
+    /// What normalization does to the song, in dB. `None` while it is off or
+    /// does not know how loud the song is.
+    pub normalized_db: Option<f32>,
     pub device_error: Option<String>,
     pub null_output: bool,
 }
@@ -58,6 +62,11 @@ pub(super) struct SnapshotShared {
     volume_bits: AtomicU32,
     /// Gain of each equalizer band in dB.
     equalizer_bits: [AtomicU32; EQ_BANDS_HZ.len()],
+    /// Loudness that songs are brought to; NaN while normalization is off.
+    target_lufs_bits: AtomicU32,
+    /// Loudness of the song; NaN while it is not known.
+    lufs_bits: AtomicU32,
+    lufs_settled: AtomicBool,
     null_output: AtomicBool,
     device_error: Mutex<Option<String>>,
     /// What the audio callback sends to the device.
@@ -66,6 +75,15 @@ pub(super) struct SnapshotShared {
 
 fn load_f32(bits: &AtomicU32) -> f32 {
     f32::from_bits(bits.load(Ordering::Relaxed))
+}
+
+/// A value that may be missing, stored as NaN then.
+fn load_known(bits: &AtomicU32) -> Option<f32> {
+    Some(load_f32(bits)).filter(|v| !v.is_nan())
+}
+
+fn store_known(bits: &AtomicU32, value: Option<f32>) {
+    bits.store(value.unwrap_or(f32::NAN).to_bits(), Ordering::Relaxed);
 }
 
 fn load_f64(bits: &AtomicU64) -> f64 {
@@ -78,7 +96,9 @@ impl SnapshotShared {
             null_output: AtomicBool::new(st.null_output),
             ..Self::default()
         };
+        snap.set_target_lufs(None);
         snap.store(st);
+        snap.store_loudness(st.loudness());
         snap.anchor_position(0.0);
         snap
     }
@@ -113,6 +133,7 @@ impl SnapshotShared {
         self.vocal_pending
             .store(st.vocal_pending(), Ordering::Relaxed);
         self.buffering.store(st.buffering, Ordering::Relaxed);
+        self.store_loudness(st.loudness());
         self.duration_bits
             .store(st.duration_secs().to_bits(), Ordering::Relaxed);
     }
@@ -186,6 +207,7 @@ impl SnapshotShared {
             vocal_pending: self.vocal_pending.load(Ordering::Relaxed),
             buffering: self.buffering.load(Ordering::Relaxed),
             volume: load_f32(&self.volume_bits),
+            normalized_db: self.target_lufs().and_then(|t| self.song_gain_db(t)),
             device_error: self
                 .device_error
                 .lock()
@@ -203,6 +225,35 @@ impl SnapshotShared {
 
     pub(super) fn equalizer(&self) -> EqGains {
         std::array::from_fn(|band| load_f32(&self.equalizer_bits[band]))
+    }
+
+    pub(super) fn store_loudness(&self, loudness: Option<Loudness>) {
+        self.lufs_settled
+            .store(loudness.is_some_and(|l| l.settled), Ordering::Relaxed);
+        store_known(&self.lufs_bits, loudness.map(|l| l.lufs));
+    }
+
+    pub(super) fn set_target_lufs(&self, target: Option<f32>) {
+        store_known(&self.target_lufs_bits, target);
+    }
+
+    fn target_lufs(&self) -> Option<f32> {
+        load_known(&self.target_lufs_bits)
+    }
+
+    fn song_gain_db(&self, target_lufs: f32) -> Option<f32> {
+        let loudness = Loudness {
+            lufs: load_known(&self.lufs_bits)?,
+            settled: self.lufs_settled.load(Ordering::Relaxed),
+        };
+        Some(loudness.gain_db(target_lufs))
+    }
+
+    /// Gain normalization gives the song: `None` while it is off, 0 for a song of
+    /// unknown loudness.
+    pub(super) fn normalize_gain_db(&self) -> Option<f32> {
+        self.target_lufs()
+            .map(|target| self.song_gain_db(target).unwrap_or(0.0))
     }
 
     /// Whether the sound goes nowhere for lack of a device.

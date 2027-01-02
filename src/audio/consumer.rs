@@ -5,6 +5,7 @@ use std::sync::mpsc::Receiver;
 
 use super::StereoFrame;
 use super::equalizer::Equalizer;
+use super::leveler::Leveler;
 use super::snapshot::{SnapshotShared, monotonic_secs};
 use super::tape::{NOWHERE, TapeSample};
 
@@ -17,8 +18,8 @@ pub(super) struct AudioChunk {
     pub(super) last: bool,
 }
 
-/// Real-time consumer state: only pulls pre-rendered chunks, applies the equalizer and
-/// the volume, and publishes the interpolated playback position via atomics. Never touches the
+/// Real-time consumer state: only pulls pre-rendered chunks, applies the equalizer,
+/// the normalization and the volume, and publishes the interpolated playback position via atomics. Never touches the
 /// engine mutex or Rubber Band.
 pub(super) struct AudioConsumer {
     rx: Receiver<AudioChunk>,
@@ -31,6 +32,7 @@ pub(super) struct AudioConsumer {
     /// Here rather than in the engine, so that a change is heard at once and not
     /// after the chunks rendered ahead.
     equalizer: Equalizer,
+    leveler: Leveler,
 }
 
 impl AudioConsumer {
@@ -45,6 +47,7 @@ impl AudioConsumer {
             cur_idx: 0,
             finished: false,
             equalizer: Equalizer::new(rate),
+            leveler: Leveler::new(rate),
         }
     }
 
@@ -55,6 +58,7 @@ impl AudioConsumer {
         self.cur_idx = 0;
         self.finished = false;
         self.equalizer.restart(shared.equalizer());
+        self.leveler.restart(shared.normalize_gain_db());
     }
 
     /// Make sure `current` holds unread frames. Returns false on underrun or
@@ -117,6 +121,7 @@ impl AudioConsumer {
         }
         self.equalizer.set_gains(shared.equalizer());
         let volume = shared.volume().clamp(0.0, 2.0);
+        self.leveler.set(shared.normalize_gain_db(), volume);
         let speed = shared.speed() as f64;
         let start_pos = self.pos_frames;
         let start_time = monotonic_secs();
@@ -129,8 +134,10 @@ impl AudioConsumer {
             let frames = &chunk.frames[self.cur_idx..];
             let n = frames.len().min(rest.len() / channels);
             let (block, tail) = rest.split_at_mut(n * channels);
-            let equalized = frames[..n].iter().map(|f| self.equalizer.process(*f));
-            write_frames(block, channels, equalized, volume);
+            let leveled = frames[..n]
+                .iter()
+                .map(|f| self.leveler.process(self.equalizer.process(*f)));
+            write_frames(block, channels, leveled, volume);
             // Read here: taking a chunk may have moved it to after a seek.
             let first = self.pos_frames;
             shared
@@ -200,6 +207,7 @@ fn mono(frame: &[f32]) -> f32 {
 mod tests {
     use super::super::engine::EngineHandle;
     use super::super::equalizer::{EqPreset, EqSetting};
+    use super::super::loudness::Normalize;
     use super::super::test_support::sine;
     use super::*;
     use std::sync::mpsc::{SyncSender, sync_channel};
@@ -231,6 +239,42 @@ mod tests {
         engine.seek(0.15);
         assert!(!snap.is_ended());
         assert!((engine.snapshot().position_secs - 0.15).abs() < 0.05);
+    }
+
+    /// Loudest sample of the middle of `song` as it is sent to the device.
+    fn peak_played(song: Vec<StereoFrame>, rate: u32, level: Normalize) -> f32 {
+        let engine = EngineHandle::new(rate, true);
+        engine.set_normalize(level);
+        let rx = engine.new_output_receiver();
+        let mut consumer = AudioConsumer::new(rx, f64::from(rate));
+        engine.load_pcm(song).unwrap();
+        let (mut out, mut peak) = (vec![0.0f32; 512 * 2], 0.0f32);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !engine.snap.is_ended() {
+            assert!(Instant::now() < deadline, "playback should finish");
+            consumer.fill_f32(&mut out, 2, &engine.snap);
+            if (0.5..1.5).contains(&engine.snapshot().position_secs) {
+                peak = out.iter().fold(peak, |peak, s| peak.max(s.abs()));
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        peak
+    }
+
+    #[test]
+    fn loud_and_quiet_songs_are_played_equally_loud() {
+        let rate = 44_100;
+        let quieter = |factor: f32| -> Vec<StereoFrame> {
+            let song = sine(rate, 2.0);
+            song.iter().map(|f| f.map(|v| v * factor)).collect()
+        };
+        let peaks = |level| [1.0, 0.3].map(|f| peak_played(quieter(f), rate, level));
+        let [loud, quiet] = peaks(Normalize::Off);
+        assert!(loud / quiet > 3.0, "{loud} {quiet}");
+        let [loud, quiet] = peaks(Normalize::Normal);
+        assert!((loud / quiet - 1.0).abs() < 0.05, "{loud} {quiet}");
+        let [lower, _] = peaks(Normalize::Quiet);
+        assert!((loud / lower - 1.78).abs() < 0.1, "5 dB: {loud} {lower}");
     }
 
     #[test]

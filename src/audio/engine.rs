@@ -12,6 +12,7 @@ use rubberband::{Options, Stretcher};
 
 use super::consumer::AudioChunk;
 use super::equalizer::EqSetting;
+use super::loudness::{Loudness, Normalize, measure};
 use super::snapshot::{EngineSnapshot, SnapshotShared};
 use super::{MAX_SPEED, MIN_SPEED, StereoFrame, Tape};
 use crate::sing::{Length, Stems};
@@ -141,7 +142,7 @@ fn copy_planar(sound: &[StereoFrame], out_l: &mut [f32], out_r: &mut [f32]) {
 
 enum Sound {
     /// Played as it is.
-    Original(Vec<StereoFrame>),
+    Original(Vec<StereoFrame>, Option<Loudness>),
     /// With its vocal turned down. May still be arriving.
     Separated(VocalTrack),
 }
@@ -149,12 +150,20 @@ enum Sound {
 impl Sound {
     fn length(&self) -> Length {
         match self {
-            Self::Original(mix) => Length {
+            Self::Original(mix, _) => Length {
                 frames: mix.len(),
                 arrived: mix.len(),
                 complete: true,
             },
             Self::Separated(vocal) => vocal.stems.length(),
+        }
+    }
+
+    /// Loudness of the whole song, with its singer.
+    fn loudness(&self) -> Option<Loudness> {
+        match self {
+            Self::Original(_, loudness) => *loudness,
+            Self::Separated(vocal) => vocal.stems.loudness(),
         }
     }
 }
@@ -171,7 +180,7 @@ impl LoadedTrack {
         out_l.fill(0.0);
         out_r.fill(0.0);
         match &mut self.sound {
-            Sound::Original(mix) => {
+            Sound::Original(mix, _) => {
                 copy_planar(mix.get(start..).unwrap_or_default(), out_l, out_r);
             }
             Sound::Separated(vocal) => vocal.mix_into(start, vocal_gain, out_l, out_r),
@@ -263,6 +272,10 @@ impl EngineState {
         matches!(sound, Some(Sound::Separated(vocal)) if vocal.duck == 0.0)
     }
 
+    pub(super) fn loudness(&self) -> Option<Loudness> {
+        self.track.as_ref()?.sound.loudness()
+    }
+
     pub(super) fn duration_secs(&self) -> f64 {
         self.total_frames as f64 / self.output_rate.max(1) as f64
     }
@@ -274,7 +287,7 @@ impl EngineState {
         self.pitch_semitones = 0.0;
         self.speed = 1.0;
         self.vocal_gain = match &sound {
-            Sound::Original(_) => 1.0,
+            Sound::Original(..) => 1.0,
             Sound::Separated(vocal) if vocal.stems.guide().is_some() => self.chosen_guide_gain,
             Sound::Separated(_) => self.chosen_vocal_gain,
         };
@@ -618,7 +631,8 @@ impl EngineHandle {
         if mix.is_empty() {
             return Err("ไฟล์เสียงว่างเปล่า".to_string());
         }
-        self.restart_stream(|st| st.load(Sound::Original(mix)));
+        let loudness = measure(&mix, self.output_rate());
+        self.restart_stream(|st| st.load(Sound::Original(mix, loudness)));
         Ok(())
     }
 
@@ -682,6 +696,11 @@ impl EngineHandle {
         self.snap.set_equalizer(setting.applied_gains());
     }
 
+    /// Set the level every song is brought to.
+    pub fn set_normalize(&self, level: Normalize) {
+        self.snap.set_target_lufs(level.target_lufs());
+    }
+
     fn set_paused(&self, next: impl FnOnce(bool) -> bool) {
         self.update(|st| {
             if st.has_track() && !self.snap.is_ended() {
@@ -708,6 +727,8 @@ impl EngineHandle {
             self.snap.set_ended(false);
             self.snap
                 .anchor_position(frame as f64 / st.output_rate.max(1) as f64);
+            // Before the epoch, so that the song starts at its level.
+            self.snap.store_loudness(st.loudness());
             self.snap.begin_epoch(st.epoch, frame as u64);
             self.snap.store(&st);
         }
@@ -737,7 +758,7 @@ mod tests {
         // A short synthetic stereo track run through the engine state directly.
         let rate = 44100u32;
         let mut st = EngineState::new(rate, true);
-        st.load(Sound::Original(sine(rate, 0.5)));
+        st.load(Sound::Original(sine(rate, 0.5), None));
         assert!((st.duration_secs() - 0.5).abs() < 0.01);
 
         let mut rendered = 0usize;

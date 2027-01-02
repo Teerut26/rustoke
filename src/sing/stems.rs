@@ -14,7 +14,7 @@ use std::sync::{Mutex, OnceLock, RwLock};
 
 use super::client::Planar;
 use super::{MODEL_RATE, Model, SEGMENT};
-use crate::audio::StereoFrame;
+use crate::audio::{Loudness, Meter, StereoFrame};
 
 /// The part of a segment that reaches into the next region.
 const OVERLAP: f64 = 0.25;
@@ -42,6 +42,10 @@ pub struct Stems {
     failed: AtomicBool,
     /// The vocal came with the song, so nothing is to be separated.
     guide: OnceLock<Guide>,
+    /// How loud YouTube says the song is, in LUFS.
+    known_lufs: OnceLock<f32>,
+    /// Measures the song as it arrives, when YouTube does not say.
+    meter: Mutex<Meter>,
 }
 
 /// The guide melody of a MIDI song, kept as its vocal.
@@ -59,6 +63,8 @@ struct State {
     /// How much of the song is there.
     arrived: usize,
     complete: bool,
+    /// Loudness measured so far.
+    lufs: Option<f32>,
     /// The model each region was made with.
     made: Vec<Option<&'static str>>,
     /// Song and vocal, while they are loaded for playing.
@@ -104,6 +110,8 @@ impl Stems {
             position: AtomicUsize::new(0),
             failed: AtomicBool::new(false),
             guide: OnceLock::new(),
+            known_lufs: OnceLock::new(),
+            meter: Mutex::new(Meter::new(rate)),
         }
     }
 
@@ -115,6 +123,37 @@ impl Stems {
             let frames = frames.max(state.arrived);
             state.resize(frames, self.step);
         }
+    }
+
+    /// Take the loudness YouTube gives for the song instead of measuring it.
+    pub fn set_lufs(&self, lufs: f32) {
+        let _ = self.known_lufs.set(lufs);
+    }
+
+    /// How loud the song is, as far as that can be told yet.
+    pub fn loudness(&self) -> Option<Loudness> {
+        if let Some(&lufs) = self.known_lufs.get() {
+            return Some(Loudness {
+                lufs,
+                settled: true,
+            });
+        }
+        let state = self.state.read().unwrap();
+        state.lufs.map(|lufs| Loudness {
+            lufs,
+            settled: state.complete,
+        })
+    }
+
+    /// Measure `sound`, which follows what is already there. Returns the loudness
+    /// once there is enough to tell.
+    fn measure(&self, sound: &[StereoFrame]) -> Option<f32> {
+        if self.known_lufs.get().is_some() {
+            return None;
+        }
+        let mut meter = self.meter.lock().unwrap();
+        meter.push(sound);
+        meter.lufs()
     }
 
     /// Add the song's sound from frame `at` on. What is already there stays, so
@@ -129,6 +168,7 @@ impl Stems {
         write_frames(&self.mix, arrived, sound, MIX_SCALE)
             .map_err(|e| format!("บันทึกเสียงเพลงไม่สำเร็จ: {e}"))?;
         let end = arrived + sound.len();
+        let lufs = self.measure(sound);
         let mut state = self.state.write().unwrap();
         if end > state.frames {
             state.resize(end, self.step);
@@ -137,6 +177,7 @@ impl Stems {
             live.mix[arrived..end].copy_from_slice(sound);
         }
         state.arrived = end;
+        state.lufs = lufs;
         Ok(())
     }
 
@@ -498,6 +539,37 @@ mod tests {
         let (stems, dir) = test_song(1.0);
         stems.set_guide(None).unwrap();
         assert_eq!(stems.guide(), Some(Guide::Missing));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_loudness_is_measured_unless_youtube_gives_it() {
+        let (_, dir) = test_song(0.1);
+        let tone = |level: f32| -> Vec<StereoFrame> {
+            (0..MODEL_RATE)
+                .map(|i| [(i as f32 * 0.14).sin() * level; 2])
+                .collect()
+        };
+        let second = MODEL_RATE as usize;
+        let stems = Stems::new(&dir, MODEL_RATE);
+        assert_eq!(stems.loudness(), None);
+        stems.push(0, &tone(0.1)).unwrap();
+        let early = stems.loudness().unwrap();
+        assert!(
+            (early.lufs + 20.0).abs() < 0.5 && !early.settled,
+            "{early:?}"
+        );
+        // A download that starts over is not measured twice.
+        stems.push(0, &tone(1.0)).unwrap();
+        assert_eq!(stems.loudness(), Some(early));
+        stems.push(second, &tone(1.0)).unwrap();
+        stems.finish().unwrap();
+        let whole = stems.loudness().unwrap();
+        assert!(whole.lufs > early.lufs + 10.0 && whole.settled, "{whole:?}");
+
+        stems.set_lufs(-8.5);
+        let (lufs, settled) = (-8.5, true);
+        assert_eq!(stems.loudness(), Some(Loudness { lufs, settled }));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -87,6 +87,12 @@ fn output_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
+fn normalize_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ปรับความดังเพลงให้เท่ากัน", 14.0));
+    ui.add_space(4.0);
+    sound_controls::normalize(ui, view);
+}
+
 fn equalizer_section(ui: &mut Ui, view: &View) {
     ui.label(heading("EQ แต่งเสียงเพลง", 14.0));
     ui.add_space(4.0);
@@ -546,6 +552,8 @@ impl SettingsPanel {
             .show(ui, |ui| match self.group {
                 Group::Sound => {
                     output_section(ui, view);
+                    divider(ui, 16.0);
+                    normalize_section(ui, view);
                     divider(ui, 16.0);
                     equalizer_section(ui, view);
                     divider(ui, 16.0);

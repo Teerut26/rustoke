@@ -1,4 +1,4 @@
-//! Equalizer and choice of speakers, shown both in the settings panel and in the
+//! Loudness of the songs, equalizer and choice of speakers, shown both in the settings panel and in the
 //! popups of the player bar, and the microphone of the settings panel.
 
 use std::time::Duration;
@@ -13,7 +13,8 @@ use super::View;
 use super::theme::*;
 use super::widgets::*;
 use crate::audio::{
-    EQ_BANDS_HZ, EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, MicList, OutputDevice, OutputStatus,
+    EQ_BANDS_HZ, EQ_RANGE_DB, EqPreset, EqSetting, MicDevice, MicList, Normalize, OutputDevice,
+    OutputStatus,
 };
 use crate::config;
 use crate::state::{Hearing, MicTest};
@@ -26,6 +27,62 @@ const EQ_SLIDER_HEIGHT: f32 = 120.0;
 const EQ_LABEL_HEIGHT: f32 = 16.0;
 /// Sliders of an equalizer that is off still work, because moving one turns it on.
 const EQ_OFF_OPACITY: f32 = 0.5;
+
+// ---------------------------------------------------------------------
+// Loudness of the songs
+// ---------------------------------------------------------------------
+
+pub fn normalize(ui: &mut Ui, view: &View) {
+    let current = view.shared.normalize();
+    let song = view.engine.has_track.then_some(view.engine.normalized_db);
+    if let Some(level) = normalize_controls(ui, current, song)
+        && let Err(error) = view.shared.set_normalize(level)
+    {
+        eprintln!("[settings] {error}");
+    }
+}
+
+/// `song` is what is done to the song that is playing. Returns the newly picked level.
+fn normalize_controls(
+    ui: &mut Ui,
+    current: Normalize,
+    song: Option<Option<f32>>,
+) -> Option<Normalize> {
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        for level in Normalize::ALL {
+            let selected = level == current;
+            if ui.selectable_label(selected, level.label()).clicked() && !selected {
+                picked = Some(level);
+            }
+        }
+    });
+    ui.add_space(4.0);
+    wrapped(ui, text(normalize_hint(current), 12.0, pal().dim));
+    if let Some(gain_db) = song.filter(|_| current != Normalize::Off) {
+        ui.add_space(2.0);
+        wrapped(ui, text(song_gain_label(gain_db), 12.0, pal().muted));
+    }
+    picked
+}
+
+fn normalize_hint(level: Normalize) -> &'static str {
+    match level {
+        Normalize::Off => "แต่ละเพลงดังเท่าต้นฉบับ จึงอาจดังไม่เท่ากัน",
+        Normalize::Loud => "ทุกเพลงดังใกล้เคียงกัน ในระดับที่ดังกว่าปกติ 3 dB",
+        Normalize::Normal => "ทุกเพลงดังใกล้เคียงกัน ในระดับเดียวกับ YouTube Music",
+        Normalize::Quiet => "ทุกเพลงดังใกล้เคียงกัน ในระดับที่เบากว่าปกติ 5 dB",
+    }
+}
+
+fn song_gain_label(gain_db: Option<f32>) -> String {
+    match gain_db {
+        None => "เพลงนี้: ยังไม่ทราบความดัง จึงเล่นตามเดิม".to_string(),
+        Some(db) if db.abs() < 0.05 => "เพลงนี้: เล่นตามเดิม ไม่ต้องปรับ".to_string(),
+        Some(db) if db > 0.0 => format!("เพลงนี้: เพิ่มขึ้น {db:.1} dB"),
+        Some(db) => format!("เพลงนี้: ลดลง {:.1} dB", -db),
+    }
+}
 
 // ---------------------------------------------------------------------
 // Equalizer
@@ -455,6 +512,29 @@ mod tests {
         ];
         assert_eq!(hz, expected);
         assert_eq!([0.0, 3.0, -4.5].map(gain_label), ["0", "+3", "-4.5"]);
+    }
+
+    #[test]
+    fn every_other_level_can_be_picked_and_the_song_is_explained() {
+        let mut screen = Screen::new();
+        let mut picks = Vec::new();
+        for x in (4..WIDTH as i32).step_by(8) {
+            screen.click(Pos2::new(x as f32, 10.0), |ui| {
+                picks.extend(normalize_controls(ui, Normalize::Normal, Some(Some(-3.2))));
+            });
+        }
+        picks.dedup();
+        assert_eq!(picks, [Normalize::Off, Normalize::Loud, Normalize::Quiet]);
+        assert!(!screen.ctx.egui_wants_keyboard_input());
+        for level in Normalize::ALL {
+            let used = screen.frame(vec![], |ui| {
+                normalize_controls(ui, level, Some(None));
+            });
+            assert!(used.right() <= WIDTH + 0.5, "{level:?}: {used}");
+        }
+        assert!(song_gain_label(Some(-3.21)).ends_with("ลดลง 3.2 dB"));
+        assert!(song_gain_label(Some(6.0)).ends_with("เพิ่มขึ้น 6.0 dB"));
+        assert_eq!(song_gain_label(Some(-0.01)), song_gain_label(Some(0.0)));
     }
 
     #[test]

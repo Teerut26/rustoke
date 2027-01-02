@@ -2,7 +2,7 @@
 //!
 //! Three columns of two rows each. The side columns have the same width, so
 //! the transport buttons sit exactly in the middle of the window.
-//! The equalizer and the choice of speakers open above the bar.
+//! The loudness of the songs with the equalizer, and the choice of speakers, open above the bar.
 
 use eframe::egui::{
     Align, Button, Color32, Layout, Popup, PopupCloseBehavior, Rect, RectAlign, Response,
@@ -228,14 +228,18 @@ fn volume_controls(ui: &mut Ui, view: &View, enabled: bool) {
         player.set_vocal_gain(gain);
     }
     let hint = if eq_on {
-        "EQ แต่งเสียงเพลง (เปิดอยู่)"
+        "ปรับความดังเพลง / EQ (เปิดอยู่)"
     } else {
-        "EQ แต่งเสียงเพลง"
+        "ปรับความดังเพลง / EQ"
     };
     popup_above(
         &button.on_hover_text(hint),
-        "EQ แต่งเสียงเพลง",
+        "ปรับความดังเพลงให้เท่ากัน",
         |ui| {
+            sound_controls::normalize(ui, view);
+            divider(ui, 12.0);
+            ui.label(heading("EQ แต่งเสียงเพลง", 14.0));
+            ui.add_space(4.0);
             sound_controls::equalizer(ui, view);
         },
     );
@@ -436,6 +440,7 @@ mod tests {
             vocal_pending: true,
             buffering: false,
             volume: 1.0,
+            normalized_db: None,
             device_error: None,
             null_output: false,
         };

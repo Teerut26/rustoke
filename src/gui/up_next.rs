@@ -119,6 +119,7 @@ mod tests {
             vocal_pending: false,
             buffering: false,
             volume: 1.0,
+            normalized_db: None,
             device_error: None,
             null_output: false,
         }
