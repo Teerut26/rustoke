@@ -1,4 +1,5 @@
-//! Streaming conversion of mono sound to the rate the score works at.
+//! Streaming conversion of mono sound to a lower rate: the one the score works at, or that
+//! of speech recognition.
 
 use std::f32::consts::PI;
 
@@ -22,7 +23,11 @@ pub struct Resampler {
 
 impl Resampler {
     pub fn new(rate: u32) -> Self {
-        let step = f64::from(rate) / RATE as f64;
+        Self::between(rate, RATE as u32)
+    }
+
+    pub fn between(from: u32, to: u32) -> Self {
+        let step = f64::from(from) / f64::from(to);
         // Cycles per input sample that still pass.
         let cutoff = 0.45 / step.max(1.0);
         let half = (CROSSINGS / (2.0 * cutoff)).ceil() as usize;

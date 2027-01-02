@@ -8,6 +8,7 @@ mod deps;
 mod director;
 mod dto;
 mod history;
+mod lyric_sync;
 mod lyrics;
 mod microphone;
 mod midi;
@@ -49,6 +50,7 @@ pub use director::director_loop;
 pub use dto::{GuiQueueItem, QueueSnapshot, ServerDto, StateDto};
 use history::History;
 pub use history::HistoryEntry;
+pub use lyric_sync::lyric_sync_loop;
 pub use microphone::{Hearing, MicTest};
 pub use midi::MidiStatus;
 use queue::Inner;
@@ -136,6 +138,7 @@ pub struct Shared {
     lyric_style: Mutex<LyricStyle>,
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
+    lyric_sync: AtomicBool,
     stage_qr: AtomicBool,
     scoring: scoring::Scoring,
     microphone: microphone::Microphone,
@@ -216,6 +219,7 @@ impl Shared {
             lyric_style: Mutex::new(config::load_saved_lyric_style()),
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
+            lyric_sync: AtomicBool::new(!config::load_saved_lyric_sync_off()),
             stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
             equalizer: Mutex::new(EqSetting::default()),
             scoring: scoring::Scoring::new(
@@ -343,6 +347,17 @@ impl Shared {
     pub fn set_beat_counter(&self, on: bool) -> Result<(), String> {
         config::save_beat_counter_off(!on)?;
         self.beat_counter.store(on, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Whether lyrics are timed by the vocal of their song.
+    pub fn lyric_sync(&self) -> bool {
+        self.lyric_sync.load(Ordering::Relaxed)
+    }
+
+    pub fn set_lyric_sync(&self, on: bool) -> Result<(), String> {
+        config::save_lyric_sync_off(!on)?;
+        self.lyric_sync.store(on, Ordering::Relaxed);
         Ok(())
     }
 

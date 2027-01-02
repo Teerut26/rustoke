@@ -13,6 +13,7 @@ mod resample;
 use std::time::Instant;
 
 pub use judge::Judge;
+pub use resample::Resampler;
 
 /// Everything is compared at this rate, in Hz: enough for the notes of a voice.
 const RATE: usize = 12_000;

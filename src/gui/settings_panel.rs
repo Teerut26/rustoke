@@ -205,6 +205,20 @@ fn beat_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
+fn lyric_sync_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ปรับเวลาเนื้อเพลงอัตโนมัติ", 14.0));
+    let mut on = view.shared.lyric_sync();
+    let label = text("เลื่อนเนื้อเพลงให้ตรงกับเสียงร้องจริง", 12.5, pal().text);
+    if ui.checkbox(&mut on, label).changed()
+        && let Err(error) = view.shared.set_lyric_sync(on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(4.0);
+    let hint = "AI ในเครื่องฟังเสียงร้องแล้วปรับเฉพาะเวลาของท่อนที่ยังไม่ถึง ไม่แก้คำร้อง · เพลงไทยและอังกฤษในโหมดคาราโอเกะ (โหลดโมเดลราว 35 MB ต่อภาษาครั้งแรกครั้งเดียว) · ถ้าฟังไม่ออกหรือเนื้อไม่ตรงเพลงจะใช้เวลาเดิม";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
 fn stage_qr_section(ui: &mut Ui, view: &View) {
     ui.label(heading("QR Code ระหว่างร้องเพลง", 14.0));
     let mut on = view.shared.stage_qr();
@@ -528,6 +542,8 @@ impl SettingsPanel {
                     lyric_font_section(ui, view);
                     divider(ui, 16.0);
                     lyric_style_section(ui, view);
+                    divider(ui, 16.0);
+                    lyric_sync_section(ui, view);
                     divider(ui, 16.0);
                     translation_section(ui, view);
                 }

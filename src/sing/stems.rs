@@ -311,6 +311,31 @@ impl Stems {
         Ok(())
     }
 
+    /// The separated vocal from `start_secs` to `end_secs` in mono, or `None` while some of
+    /// it is still to be made.
+    pub fn vocal(&self, start_secs: f64, end_secs: f64) -> Option<Result<Vec<f32>, String>> {
+        let _file = self.file.lock().unwrap();
+        let frame = |secs: f64| (secs.max(0.0) * f64::from(self.rate)) as usize;
+        let (start, end) = {
+            let state = self.state.read().unwrap();
+            let (start, end) = (frame(start_secs), frame(end_secs).min(state.frames));
+            if start < end {
+                let made = state.made.get(start / self.step..=(end - 1) / self.step)?;
+                made.iter().all(Option::is_some).then_some(())?;
+            }
+            (start, end.max(start))
+        };
+        if start == end {
+            return Some(Ok(Vec::new()));
+        }
+        let sound = self.read_vocal(start, end - start);
+        Some(
+            sound
+                .map(|sound| sound.iter().map(|[l, r]| (l + r) / 2.0).collect())
+                .map_err(|e| format!("อ่านเสียงร้องที่แยกไว้ไม่สำเร็จ: {e}")),
+        )
+    }
+
     fn read_vocal(&self, start: usize, frames: usize) -> io::Result<Vec<StereoFrame>> {
         read_frames(&self.vocals, start, frames, VOCAL_SCALE)
     }
@@ -578,6 +603,24 @@ mod tests {
         assert!(same(&stems.read_vocal(0, frames).unwrap()));
         stems.unload();
         assert_eq!(ahead(7), (0, usize::MAX));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_part_of_the_vocal_is_there_once_all_of_it_is_made() {
+        let (stems, dir) = test_song(20.0);
+        let step = stems.step() as f64 / f64::from(stems.rate);
+        stems.fake(1..3, 0.25);
+        assert!(stems.vocal(0.0, step).is_none());
+        assert!(stems.vocal(step * 2.5, step * 3.5).is_none());
+        let part = stems.vocal(step * 1.5, step * 2.5).unwrap().unwrap();
+        assert!(part.len().abs_diff(stems.step()) <= 1);
+        assert!(part.iter().all(|v| (v - 0.25).abs() < 1e-3));
+        // Nothing comes after the end.
+        stems.fake(4..5, 0.25);
+        let end = stems.vocal(19.0, 30.0).unwrap().unwrap();
+        assert_eq!(end.len(), stems.rate as usize);
+        assert!(stems.vocal(25.0, 30.0).unwrap().unwrap().is_empty());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

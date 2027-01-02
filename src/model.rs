@@ -142,6 +142,15 @@ impl Lyrics {
                 .unwrap_or("")
                 .is_empty()
     }
+
+    /// Whether `other` has the same lines, whatever their times.
+    pub fn same_words(&self, other: &Lyrics) -> bool {
+        let texts = |lyrics: &'_ Lyrics| -> Vec<String> {
+            let lines = lyrics.synced.iter();
+            lines.map(|line| line.text.clone()).collect()
+        };
+        self.plain == other.plain && texts(self) == texts(other)
+    }
 }
 
 /// Estimated time to sing a line, in milliseconds.

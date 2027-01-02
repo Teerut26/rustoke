@@ -10,6 +10,7 @@ mod gui;
 mod installer;
 mod keep_awake;
 mod lyric_style;
+mod lyric_sync;
 mod lyrics;
 mod media;
 mod media_session;
@@ -93,6 +94,12 @@ fn run(cfg: Config) -> Result<(), String> {
             .name("rustoke-beats".to_string())
             .spawn(move || state::beat_loop(&beats.0, &beats.1))
             .expect("spawn beat thread");
+        // Nor are lyrics shown anywhere else.
+        let lyrics = (shared.clone(), runtime.handle().clone());
+        std::thread::Builder::new()
+            .name("rustoke-lyric-sync".to_string())
+            .spawn(move || state::lyric_sync_loop(&lyrics.0, &lyrics.1))
+            .expect("spawn lyric sync thread");
         // Neither is there a stage to show a score on.
         let scoring = shared.clone();
         std::thread::Builder::new()

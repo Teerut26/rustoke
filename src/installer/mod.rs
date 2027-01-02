@@ -3,6 +3,7 @@
 
 mod cloudflared;
 mod ffmpeg;
+mod lyric_sync;
 mod paths;
 mod process;
 mod sing;
@@ -17,6 +18,7 @@ use crate::sing::{Model, files};
 use crate::state::{Shared, refresh_dependencies};
 
 pub use ffmpeg::ensure_ffmpeg_ready;
+pub use lyric_sync::ensure_lyric_sync_ready;
 pub use paths::{app_data_dir, resolve_cloudflared, resolve_ffmpeg};
 use process::or_cancelled;
 pub use sing::{ensure_beat_ready, ensure_separation_ready, remove_damaged};
@@ -27,6 +29,7 @@ pub use soundfont::ensure_soundfont_ready;
 enum Tool {
     Cloudflared,
     Ffmpeg,
+    LyricSync,
     Separation,
     SoundFont,
 }
@@ -36,6 +39,7 @@ impl Tool {
         match self {
             Tool::Cloudflared => "cloudflared",
             Tool::Ffmpeg => "ffmpeg",
+            Tool::LyricSync => "lyric_sync",
             Tool::Separation => "separation",
             Tool::SoundFont => "soundfont",
         }
@@ -45,6 +49,7 @@ impl Tool {
         match self {
             Tool::Cloudflared => "cloudflared",
             Tool::Ffmpeg => "ffmpeg",
+            Tool::LyricSync => "ตัวฟังเสียงร้อง",
             Tool::Separation => "ตัวตัดเสียงร้อง",
             Tool::SoundFont => "ชุดเสียงดนตรี",
         }
@@ -248,6 +253,8 @@ async fn install_tool(
     match tool {
         Tool::Cloudflared => cloudflared::install(shared, cancel).await,
         Tool::Ffmpeg => ffmpeg::install(shared, cancel).await,
+        // Only downloaded once a song needs it, in that song's language.
+        Tool::LyricSync => Ok(()),
         Tool::Separation => sing::install(shared, model, cancel).await,
         Tool::SoundFont => soundfont::install(shared, cancel).await.map(drop),
     }

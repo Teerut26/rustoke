@@ -39,9 +39,10 @@ fn next_song(inner: &Inner, language: Language) -> Option<(String, Arc<Lyrics>)>
     Some((song.id.clone(), song.lyrics.clone()))
 }
 
-/// Keep a translation unless the lyrics were replaced in the meantime.
+/// Keep a translation unless the lyrics were replaced in the meantime. Lines that only
+/// moved still mean the same.
 fn keep(song: &mut Song, lyrics: &Arc<Lyrics>, translation: Translation) {
-    if Arc::ptr_eq(&song.lyrics, lyrics) {
+    if Arc::ptr_eq(&song.lyrics, lyrics) || song.lyrics.same_words(lyrics) {
         song.translation = Some(Arc::new(translation));
     }
 }
