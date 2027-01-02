@@ -77,6 +77,8 @@ struct SavedSettings {
     #[serde(default)]
     lyric_sync_off: bool,
     #[serde(default)]
+    lyric_writing_off: bool,
+    #[serde(default)]
     stage_qr: bool,
     #[serde(default)]
     auto_queue: bool,
@@ -254,6 +256,16 @@ pub fn load_saved_lyric_sync_off() -> bool {
 pub fn save_lyric_sync_off(off: bool) -> Result<(), String> {
     write_setting(&saved_settings_path(), "lyric_sync_off", off.into())
         .map_err(|e| format!("บันทึกการตั้งค่าปรับเวลาเนื้อเพลงไม่สำเร็จ: {e}"))
+}
+
+/// Whether the host turned off making lyrics, or their times, by listening to the vocal.
+pub fn load_saved_lyric_writing_off() -> bool {
+    read_settings(&saved_settings_path()).is_some_and(|s| s.lyric_writing_off)
+}
+
+pub fn save_lyric_writing_off(off: bool) -> Result<(), String> {
+    write_setting(&saved_settings_path(), "lyric_writing_off", off.into())
+        .map_err(|e| format!("บันทึกการตั้งค่าทำเนื้อเพลงไม่สำเร็จ: {e}"))
 }
 
 /// Whether the host wants the QR code on the stage while a song plays.

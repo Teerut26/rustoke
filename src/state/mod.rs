@@ -139,6 +139,7 @@ pub struct Shared {
     theme: Mutex<ThemeChoice>,
     beat_counter: AtomicBool,
     lyric_sync: AtomicBool,
+    lyric_writing: AtomicBool,
     stage_qr: AtomicBool,
     scoring: scoring::Scoring,
     microphone: microphone::Microphone,
@@ -220,6 +221,7 @@ impl Shared {
             theme: Mutex::new(config::load_saved_theme()),
             beat_counter: AtomicBool::new(!config::load_saved_beat_counter_off()),
             lyric_sync: AtomicBool::new(!config::load_saved_lyric_sync_off()),
+            lyric_writing: AtomicBool::new(!config::load_saved_lyric_writing_off()),
             stage_qr: AtomicBool::new(config::load_saved_stage_qr()),
             equalizer: Mutex::new(EqSetting::default()),
             scoring: scoring::Scoring::new(
@@ -358,6 +360,17 @@ impl Shared {
     pub fn set_lyric_sync(&self, on: bool) -> Result<(), String> {
         config::save_lyric_sync_off(!on)?;
         self.lyric_sync.store(on, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Whether songs without lyrics, or without their times, get them from the vocal.
+    pub fn lyric_writing(&self) -> bool {
+        self.lyric_writing.load(Ordering::Relaxed)
+    }
+
+    pub fn set_lyric_writing(&self, on: bool) -> Result<(), String> {
+        config::save_lyric_writing_off(!on)?;
+        self.lyric_writing.store(on, Ordering::Relaxed);
         Ok(())
     }
 

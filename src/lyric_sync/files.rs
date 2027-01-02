@@ -59,6 +59,14 @@ impl Asset {
     }
 }
 
+/// Tells languages apart.
+pub const LANGUAGE: Asset = Asset {
+    file: "tinylid.bin",
+    url: tinyasr!("tinylid.bin"),
+    sha256: "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+    size: 4_443_098,
+};
+
 /// What understands `tongue`.
 pub fn words(tongue: Tongue) -> &'static Asset {
     match tongue {
@@ -67,16 +75,17 @@ pub fn words(tongue: Tongue) -> &'static Asset {
     }
 }
 
-pub fn plan(tongue: Tongue) -> [&'static Asset; 2] {
-    [&VOICE, words(tongue)]
+/// What is needed to understand `tongue`, or to find out which language is sung.
+pub fn plan(tongue: Option<Tongue>) -> [&'static Asset; 2] {
+    [&VOICE, tongue.map_or(&LANGUAGE, words)]
 }
 
-pub fn installed(tongue: Tongue) -> bool {
+pub fn installed(tongue: Option<Tongue>) -> bool {
     plan(tongue).into_iter().all(Asset::in_place)
 }
 
 /// Delete the files, so that they are downloaded again.
-pub fn remove(tongue: Tongue) {
+pub fn remove(tongue: Option<Tongue>) {
     for asset in plan(tongue) {
         let _ = std::fs::remove_file(asset.path());
     }

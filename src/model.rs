@@ -277,6 +277,19 @@ impl PlayMode {
     }
 }
 
+/// What listening to the vocal did to the lyrics of a song.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// Lines were moved; the one that moved most by this many milliseconds.
+    Moved(i64),
+    /// Lyrics without times got them.
+    Timed,
+    /// There were none. They are being written down.
+    Writing,
+    /// All that was heard is written down.
+    Written,
+}
+
 #[derive(Clone)]
 pub struct Song {
     pub id: String,
@@ -305,8 +318,8 @@ pub struct Song {
     pub key: i32,
     /// Lyric timing correction; positive shows lines later.
     pub lyrics_offset_ms: i64,
-    /// The largest move of a line when they were timed by the vocal. `None`: they were not.
-    pub lyrics_synced_ms: Option<i64>,
+    /// What was made of them by listening to the vocal.
+    pub lyrics_heard: Option<Heard>,
     /// Set by the host to play this song next; the highest goes first.
     pub boost: Option<u64>,
     /// Set when YouTube refused the song: it waits behind all others, the

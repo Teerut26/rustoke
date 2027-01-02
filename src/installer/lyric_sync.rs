@@ -1,4 +1,4 @@
-//! Downloads what times lyrics by the vocal.
+//! Downloads what times and writes lyrics by the vocal.
 
 use std::fs::File;
 use std::io::{self, BufReader, Read};
@@ -14,11 +14,12 @@ use super::{InstallError, Tool};
 use crate::lyric_sync::{Tongue, files};
 use crate::state::Shared;
 
-/// Make sure lyrics in `tongue` can be timed. Uses the same lock as the background
+/// Make sure singing in `tongue` is understood, or with `None`, that its language can be told.
+/// Uses the same lock as the background
 /// installer so concurrent downloads do not collide.
 pub async fn ensure_lyric_sync_ready(
     shared: &Shared,
-    tongue: Tongue,
+    tongue: Option<Tongue>,
     cancel: &CancellationToken,
 ) -> Result<(), String> {
     let _guard = or_cancelled(cancel, shared.install_lock.lock()).await?;

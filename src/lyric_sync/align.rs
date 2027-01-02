@@ -147,8 +147,9 @@ fn shift(lines: &[Vec<Letter>], heard: &[Letter]) -> f64 {
     (at as f64 - middle as f64) * SHIFT_STEP
 }
 
-/// Pairs of written and heard letters, in order: the best way to line them up.
-fn pairs(written: &[Letter], heard: &[Letter], shift: f64) -> Vec<(usize, usize)> {
+/// Pairs of written and heard letters, in order: the best way to line them up. Without a
+/// `shift` the times written do not count.
+fn pairs(written: &[Letter], heard: &[Letter], shift: Option<f64>) -> Vec<(usize, usize)> {
     #[derive(Clone, Copy, PartialEq)]
     enum Step {
         Both,
@@ -164,7 +165,7 @@ fn pairs(written: &[Letter], heard: &[Letter], shift: f64) -> Vec<(usize, usize)
         let mut diagonal = std::mem::replace(&mut above[0], left);
         steps[row] = Step::Written;
         for (j, other) in heard.iter().enumerate() {
-            let off = (other.at - letter.at - shift).abs();
+            let off = shift.map_or(0.0, |shift| (other.at - letter.at - shift).abs());
             let both = if off > BAND_SECS {
                 f32::MIN
             } else if letter.c == other.c {
@@ -285,7 +286,7 @@ pub fn line_times(
         .flat_map(|(line, letters)| letters.iter().map(move |_| line))
         .collect();
     let letters: Vec<Letter> = written.iter().flatten().copied().collect();
-    let pairs = pairs(&letters, heard, shift);
+    let pairs = pairs(&letters, heard, Some(shift));
 
     let mut found = Vec::new();
     for run in pairs.chunk_by(|a, b| owners[a.0] == owners[b.0]) {
@@ -323,6 +324,73 @@ pub fn line_times(
         let time = line.t_ms + (late(index) * 1000.0).round() as i64;
         // Lines stay in order.
         times.push(time.max(times.last().copied().unwrap_or(0)));
+    }
+    Some(times)
+}
+
+/// When each of `lines` is sung, for lyrics without times, or `None` if too little of them was
+/// heard. All of the song must have been listened to. `heard` is in order.
+pub fn place(lines: &[&str], heard: &[Letter]) -> Option<Vec<i64>> {
+    let written: Vec<Vec<Letter>> = lines.iter().map(|line| spread(line, 0.0, 0.0)).collect();
+    let owned = |(line, letters): (usize, &Vec<Letter>)| vec![line; letters.len()];
+    let owners: Vec<usize> = written.iter().enumerate().flat_map(owned).collect();
+    let letters: Vec<Letter> = written.iter().flatten().copied().collect();
+    let pairs = pairs(&letters, heard, None);
+    if (pairs.len() as f64) < SONG_SHARE * letters.len() as f64 {
+        return None;
+    }
+    // Time to sing up to each line, and how long a letter takes in it.
+    let sung = |line: &str| secs(line.chars().map(char_ms).sum());
+    let mut before = vec![0.0];
+    for line in lines {
+        before.push(before[before.len() - 1] + sung(line));
+    }
+    let mut found: Vec<(usize, f64)> = Vec::new();
+    let mut first = 0;
+    for run in pairs.chunk_by(|a, b| owners[a.0] == owners[b.0]) {
+        let line = owners[run[0].0];
+        let start = owners.partition_point(|owner| *owner < line);
+        let total = written[line].len();
+        if total < MIN_LETTERS || (run.len() as f64) < LINE_SHARE * total as f64 {
+            continue;
+        }
+        // Its start may be misheard: back from the first letter that was not.
+        let skipped = (run[0].0 - start) as f64 / total as f64;
+        let back = skipped * sung(lines[line]);
+        // Not before what was heard of the lines before it.
+        let earliest = found.last().map_or(0.0, |(_, at)| *at);
+        let at = (heard[run[0].1].at - back).max(earliest);
+        // A breath in between: it starts after that.
+        let from = heard[first..=run[0].1]
+            .iter()
+            .rev()
+            .take_while(|l| l.at >= at);
+        let at = from.last().map_or(at, |letter| letter.at);
+        first = run[0].1;
+        found.push((line, at));
+    }
+    if found.len() < MIN_LINES {
+        return None;
+    }
+    let time = |line: usize| {
+        let after = found.partition_point(|(other, _)| *other < line);
+        match (after.checked_sub(1).map(|i| found[i]), found.get(after)) {
+            (_, Some((this, at))) if *this == line => *at,
+            (None, Some((b, at))) => at - (before[*b] - before[line]),
+            (Some((a, at)), None) => at + before[line] - before[a],
+            // Not recognized: between the lines around it.
+            (Some((a, from)), Some((b, to))) => {
+                let way = (before[line] - before[a]) / (before[*b] - before[a]).max(0.001);
+                // Sung right after the one before, if there is time for more.
+                (from + (to - from) * way).min(from + (before[line] - before[a]) * 2.0)
+            }
+            (None, None) => 0.0,
+        }
+    };
+    let mut times: Vec<i64> = Vec::with_capacity(lines.len());
+    for line in 0..lines.len() {
+        let at = (time(line) * 1000.0).round() as i64;
+        times.push(at.max(times.last().copied().unwrap_or(0)));
     }
     Some(times)
 }

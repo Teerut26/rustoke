@@ -11,7 +11,7 @@ use super::queue::{Inner, rr_order};
 use crate::config;
 use crate::installer::app_data_dir;
 use crate::lyrics::{Language, Translation, sweep_translations, translate};
-use crate::model::{Lyrics, Song};
+use crate::model::{Heard, Lyrics, Song};
 
 /// How long to wait before looking for new lyrics again.
 const POLL: Duration = Duration::from_millis(500);
@@ -34,6 +34,8 @@ fn next_song(inner: &Inner, language: Language) -> Option<(String, Arc<Lyrics>)>
         let done = song.translation.as_ref();
         !song.mode.is_video()
             && !song.lyrics.is_empty()
+            // More lines are coming: ask for all of them at once.
+            && song.lyrics_heard != Some(Heard::Writing)
             && done.is_none_or(|done| done.language != language)
     })?;
     Some((song.id.clone(), song.lyrics.clone()))

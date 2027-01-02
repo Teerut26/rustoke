@@ -219,6 +219,20 @@ fn lyric_sync_section(ui: &mut Ui, view: &View) {
     wrapped(ui, text(hint, 12.0, pal().dim));
 }
 
+fn lyric_writing_section(ui: &mut Ui, view: &View) {
+    ui.label(heading("ทำเนื้อเพลงจากเสียงร้อง", 14.0));
+    let mut on = view.shared.lyric_writing();
+    let label = text("ให้ AI ทำเนื้อเพลงไปก่อน เมื่อหาเนื้อไม่เจอ", 12.5, pal().text);
+    if ui.checkbox(&mut on, label).changed()
+        && let Err(error) = view.shared.set_lyric_writing(on)
+    {
+        eprintln!("[settings] {error}");
+    }
+    ui.add_space(4.0);
+    let hint = "AI ในเครื่องฟังเสียงร้องแล้วเขียนเนื้อให้ อาจมีคำเพี้ยนหรือหายบ้าง โดยเฉพาะเพลงไทย · ถ้าเจอเนื้อที่ไม่มีเวลา จะใช้คำเดิมแล้วใส่เวลาให้ · เพลงไทยและอังกฤษในโหมดคาราโอเกะ";
+    wrapped(ui, text(hint, 12.0, pal().dim));
+}
+
 fn stage_qr_section(ui: &mut Ui, view: &View) {
     ui.label(heading("QR Code ระหว่างร้องเพลง", 14.0));
     let mut on = view.shared.stage_qr();
@@ -544,6 +558,8 @@ impl SettingsPanel {
                     lyric_style_section(ui, view);
                     divider(ui, 16.0);
                     lyric_sync_section(ui, view);
+                    divider(ui, 16.0);
+                    lyric_writing_section(ui, view);
                     divider(ui, 16.0);
                     translation_section(ui, view);
                 }

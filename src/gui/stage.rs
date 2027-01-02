@@ -19,7 +19,7 @@ use super::yuv::YuvPicture;
 use super::{Requests, View};
 use crate::lyric_style::LyricLook;
 use crate::lyrics::Translation;
-use crate::model::Song;
+use crate::model::{Heard, Song};
 use crate::state::Shared;
 use crate::video::Picture;
 
@@ -28,6 +28,8 @@ const VIDEO_ASPECT: f32 = 16.0 / 9.0;
 /// which is often shown much bigger.
 const MAIN_MAX_LINE: f32 = 72.0;
 const DISPLAY_MAX_LINE: f32 = 160.0;
+const AI_LYRICS: &str = "เนื้อเพลงจาก AI";
+const AI_LYRICS_HINT: &str = "ไม่พบเนื้อเพลง AI จึงฟังเสียงร้องแล้วเขียนให้ อาจมีคำที่ไม่ตรง";
 /// Beside the title of the song.
 const COVER_SIZE: f32 = 48.0;
 
@@ -75,7 +77,11 @@ pub fn show_display(
 ) {
     ui.vertical_centered(|ui| {
         truncated(ui, heading(&song.title, 26.0));
-        truncated(ui, text(song_meta(song), 17.0, pal().muted));
+        let mut meta = song_meta(song);
+        if by_ai(song) {
+            meta = format!("{} {AI_LYRICS} อาจไม่ตรง · {meta}", icons::WAVEFORM);
+        }
+        truncated(ui, text(meta, 17.0, pal().muted));
     });
     ui.add_space(12.0);
     let area = ui.available_rect_before_wrap();
@@ -169,8 +175,8 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
     {
         view.shared.shift_lyrics(&song.id, 1);
     }
-    let (label, hint) = timing_label(song.lyrics_offset_ms, song.lyrics_synced_ms);
-    let changed = song.lyrics_offset_ms != 0 || song.lyrics_synced_ms.is_some();
+    let (label, hint) = timing_label(song.lyrics_offset_ms, song.lyrics_heard);
+    let changed = song.lyrics_offset_ms != 0 || song.lyrics_heard.is_some();
     let color = if changed { pal().accent } else { pal().muted };
     if ui
         .add(egui::Label::new(text(label, 12.0, color)).sense(Sense::click()))
@@ -188,26 +194,40 @@ fn timing_buttons(ui: &mut Ui, view: &View, song: &Song) {
     }
 }
 
-/// What is between the timing buttons, and its hint: `offset_ms` was set by hand,
-/// `synced_ms` is the largest move of a line by the automatic timing.
-fn timing_label(offset_ms: i64, synced_ms: Option<i64>) -> (String, String) {
+/// What is between the timing buttons, and its hint. `offset_ms` was set by hand.
+fn timing_label(offset_ms: i64, heard: Option<Heard>) -> (String, String) {
     let secs = |ms: i64| format!("{:+.1} วิ", ms as f64 / 1000.0);
-    let synced = synced_ms.map(|ms| {
-        let most = secs(ms);
-        format!("ปรับเวลาเนื้อเพลงตามเสียงร้องให้แล้ว (มากสุด {most}) · ปิดได้ในหน้าตั้งค่า")
+    let made = heard.map(|heard| match heard {
+        Heard::Moved(most) => (
+            "ปรับตามเสียงร้อง",
+            format!("ปรับเวลาเนื้อเพลงตามเสียงร้องให้แล้ว (มากสุด {})", secs(most)),
+        ),
+        Heard::Timed => (
+            "ใส่เวลาตามเสียงร้อง",
+            "เนื้อเพลงนี้ไม่มีเวลา AI ฟังเสียงร้องแล้วใส่ให้".to_string(),
+        ),
+        Heard::Writing | Heard::Written => (AI_LYRICS, AI_LYRICS_HINT.to_string()),
     });
-    match (offset_ms, synced) {
+    match (offset_ms, made) {
         (0, None) => ("จังหวะเนื้อ".into(), "กดเพื่อคืนค่าเดิม".into()),
-        (0, Some(hint)) => (format!("{} ปรับตามเสียงร้อง", icons::WAVEFORM), hint),
+        (0, Some((label, hint))) => (
+            format!("{} {label}", icons::WAVEFORM),
+            format!("{hint} · ปิดได้ในหน้าตั้งค่า"),
+        ),
         (by_hand, None) => (secs(by_hand), "กดเพื่อคืนค่าเดิม".into()),
-        (by_hand, Some(hint)) => (
+        (by_hand, Some((_, hint))) => (
             format!("{} {}", icons::WAVEFORM, secs(by_hand)),
             format!(
-                "{hint}\nเลื่อนเองเพิ่มอีก {} · กดเพื่อยกเลิกส่วนที่เลื่อนเอง",
+                "{hint} · ปิดได้ในหน้าตั้งค่า\nเลื่อนเองเพิ่มอีก {} · กดเพื่อยกเลิกส่วนที่เลื่อนเอง",
                 secs(by_hand)
             ),
         ),
     }
+}
+
+/// The lyrics shown were written down by listening.
+fn by_ai(song: &Song) -> bool {
+    matches!(song.lyrics_heard, Some(Heard::Writing | Heard::Written)) && !song.lyrics.is_empty()
 }
 
 /// Texture holding the newest video frame of the current song.
@@ -371,6 +391,13 @@ fn lyrics_view(
             ui.label(text(icons::MUSIC_NOTES, 32.0, pal().dim));
             ui.label(heading("กำลังหาเนื้อเพลง...", 18.0));
         });
+    } else if song.lyrics_heard == Some(Heard::Writing) {
+        centered_block(ui, "lyrics_writing", 480.0, |ui| {
+            ui.label(text(icons::WAVEFORM, 32.0, pal().dim));
+            ui.label(heading("ไม่พบเนื้อเพลง · AI กำลังฟังเสียงร้อง...", 18.0));
+            let note = "เนื้อเพลงจะขึ้นเมื่อฟังออก อาจมีคำที่ไม่ตรง";
+            wrapped(ui, text(note, 13.0, pal().muted));
+        });
     } else {
         centered_block(ui, "no_lyrics", 480.0, |ui| {
             ui.label(text(icons::MUSIC_NOTES, 32.0, pal().dim));
@@ -392,8 +419,15 @@ mod tests {
         assert_eq!(label(0, None), "จังหวะเนื้อ");
         assert_eq!(label(-500, None), "-0.5 วิ");
         let synced = format!("{} ปรับตามเสียงร้อง", icons::WAVEFORM);
-        assert_eq!(label(0, Some(600)), synced);
-        assert_eq!(label(500, Some(600)), format!("{} +0.5 วิ", icons::WAVEFORM));
-        assert!(timing_label(0, Some(600)).1.contains("+0.6 วิ"));
+        assert_eq!(label(0, Some(Heard::Moved(600))), synced);
+        assert_eq!(
+            label(500, Some(Heard::Moved(600))),
+            format!("{} +0.5 วิ", icons::WAVEFORM)
+        );
+        assert!(
+            timing_label(0, Some(Heard::Moved(600)))
+                .1
+                .contains("+0.6 วิ")
+        );
     }
 }
